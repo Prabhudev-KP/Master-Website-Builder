@@ -1,0 +1,50 @@
+import {defaultBrand,validateBrand} from './branding.ts';
+import type {Brand} from './branding.ts';
+import {sample,validateTrial} from './trial.ts';
+import type {TrialData} from './trial.ts';
+export type Preset='cafe'|'portfolio'|'landing'|'blank';
+export type WorkspaceProject={id:string;preset:Preset;brand:Brand;data:TrialData;updated:number};
+export const projectKey='mwb-workspace-v2';
+export function starter(preset:Preset,brand:Brand):TrialData{
+  const data=structuredClone(sample);
+  data.root={props:{title:brand.name}};
+  const header=data.content[0]!;
+  if(header.type==='Header'){
+    header.props.logo=[{type:'Logo',props:{id:'logo',name:brand.name}}];
+    header.props.navigation=[{type:'NavItem',props:{id:'nav-home',label:'Home'}},{type:'NavItem',props:{id:'nav-content',label:preset==='cafe'?'Menu':'About'}}];
+  }
+  const hero=data.content[1]!;
+  if(hero.type==='Hero'){hero.props.eyebrow=brand.name;hero.props.title=brand.tagline||'Welcome to '+brand.name;hero.props.description=preset==='cafe'?'Discover our menu and visit us.':preset==='portfolio'?'Explore my work, ideas and experience.':'Discover what we do.';}
+  if(preset==='blank')data.content=[];
+  else if(preset!=='cafe')data.content=[header,hero,{type:'Paragraph',props:{id:'intro',text:preset==='portfolio'?'Add your featured projects and experience here.':'Tell visitors about your product or service here.'}}];
+  return validateTrial(data);
+}
+export function newProject(preset:Preset,brand:Brand):WorkspaceProject{
+  return {id:crypto.randomUUID(),preset,brand:validateBrand(brand),data:starter(preset,brand),updated:Date.now()};
+}
+export function loadProjects():WorkspaceProject[]{
+  const raw=localStorage.getItem(projectKey);
+  if(raw){const items=JSON.parse(raw) as WorkspaceProject[];if(!Array.isArray(items))throw new Error('Invalid project list');return items.map(p=>{if(!['cafe','portfolio','landing','blank'].includes(p.preset)||typeof p.id!=='string'||typeof p.updated!=='number')throw new Error('Invalid project metadata');return {...p,brand:validateBrand(p.brand),data:validateTrial(p.data)};});}
+  const legacy=localStorage.getItem('mwb-editor-lab-v1');
+  if(legacy)return [{id:'legacy-cafe',preset:'cafe',brand:defaultBrand,data:validateTrial(JSON.parse(legacy)),updated:Date.now()}];
+  return [];
+}
+export function moveChoices(input:TrialData):{id:string;label:string}[]{
+  const result:{id:string;label:string}[]=[];
+  function walk(items:TrialData['content'],prefix=''){
+    for(const item of items){const p=item.props;result.push({id:p.id,label:prefix+item.type+' · '+('name'in p?p.name:'label'in p?p.label:'title'in p?p.title:p.id)});
+      if(item.type==='Header'){walk(item.props.logo as TrialData['content'],'Header / ');walk(item.props.navigation as TrialData['content'],'Header / ');}
+      if(item.type==='Menu')walk(item.props.items as TrialData['content'],'Menu / ');
+    }
+  }walk(input.content);return result;
+}
+export function moveSibling(input:TrialData,id:string,direction:-1|1):TrialData{
+  const copy=validateTrial(input);
+  function walk(items:TrialData['content']):boolean{
+    const idx=items.findIndex(i=>i.props.id===id);if(idx>=0){const target=idx+direction;if(target>=0&&target<items.length)[items[idx],items[target]]=[items[target]!,items[idx]!];return true;}
+    for(const i of items){
+      if(i.type==='Header'&&(walk(i.props.logo as TrialData['content'])||walk(i.props.navigation as TrialData['content'])))return true;
+      if(i.type==='Menu'&&walk(i.props.items as TrialData['content']))return true;
+    }return false;
+  }walk(copy.content);return validateTrial(copy);
+}

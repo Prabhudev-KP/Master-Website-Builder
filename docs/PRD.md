@@ -60,3 +60,7 @@ Assume personal use first, portable outputs and no mandatory recurring service. 
 ## Approved additions
 
 All 22 recommended features are now included in the [approved feature register](ADDONS.md), with milestone assignments and acceptance evidence. Their scope expands the roadmap without changing the first proof or making future provider accounts mandatory.
+
+## Brand-first setup (approved 28 December 2026)
+
+P02 and P04 now include a guided identity step before the visual editor. Choose an available starter, enter a brand name and optional tagline, and optionally upload a raster logo. Extract dominant colours locally from the processed logo, or derive a deterministic palette suggestion from the name. Offer independently editable accent, secondary, background and text colours, light/dark appearances, two typography choices, logo sizing, a live sample preview and a contrast warning. Reopening brand settings must preserve unrelated edited content. Existing explicitly edited logo and hero text should not be overwritten by a brand change. Show unavailable catalogue entries as planned. No external image lookup or AI account required.

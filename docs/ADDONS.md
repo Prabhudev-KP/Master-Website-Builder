@@ -28,3 +28,5 @@ Approved by Dev on 28 December 2026. These are part of the product scope. Their 
 | A22 | Domain management | M7+ | Verified ownership, DNS/TLS setup guidance and rollback. |
 
 The initial build proves A04, A07 and A08 in a limited static scope. It does not advertise the full list as implemented.
+
+A11 now starts during the project creation flow. Logo import, brand name and tagline, suggested palette, appearance, typography, logo size, live preview, saved brand settings and revision-independent edits are included in the M2 scope. An independent reusable brand-kit library remains planned.

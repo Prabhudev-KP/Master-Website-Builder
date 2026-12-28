@@ -49,7 +49,7 @@ test('editor lab: nested editing, pointer reorder, local restore and mobile prev
     await page.getByRole('button',{name:'↷ Redo',exact:true}).click();
     await frame.getByText('Rava dosa',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Save draft'}).click();
-    assert.equal(await page.locator('.status').innerText(),'Draft saved locally');
+    await page.getByText('Draft saved locally',{exact:true}).waitFor();
     await page.reload();
     await page.getByRole('button',{name:/Copperleaf Café.*Local draft/}).click();
     await frame.getByText('Rava dosa',{exact:true}).waitFor();
@@ -88,6 +88,7 @@ test('editor lab: nested editing, pointer reorder, local restore and mobile prev
     await frame.getByText('Filter coffee',{exact:true}).waitFor();
     assert.deepEqual(await frame.locator('h3').allTextContents(),['Filter coffee','Rava dosa']);
     await page.getByRole('button',{name:'Save draft'}).click();
+    await page.getByText('Draft saved locally',{exact:true}).waitFor();
     await page.reload();
     await page.getByRole('button',{name:/Copperleaf Café.*Local draft/}).click();
     await frame.getByText('Rava dosa',{exact:true}).waitFor();

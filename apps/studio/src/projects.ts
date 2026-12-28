@@ -25,11 +25,23 @@ export function newProject(preset:Preset,brand:Brand):WorkspaceProject{
   return {id:crypto.randomUUID(),preset,brand:validateBrand(brand),data:starter(preset,brand),updated:Date.now()};
 }
 export function validateOptions(o:unknown):ExportOptions{if(!o)return {...defaultExportOptions};const v=o as ExportOptions;if(typeof v.basket!=='boolean'||typeof v.message!=='boolean'||typeof v.destination!=='string'||v.destination.length>15||!/^[0-9]*$/.test(v.destination)||v.message&&!v.basket)throw new Error('Invalid export preferences');return {...v};}
+export function validateProject(input:unknown):WorkspaceProject{
+  if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Invalid project');
+  const p=input as WorkspaceProject;
+  if(!['cafe','portfolio','landing','blank'].includes(p.preset)||typeof p.id!=='string'||!p.id||p.id.length>120||!Number.isSafeInteger(p.updated)||p.updated<0)throw new Error('Invalid project metadata');
+  return {id:p.id,preset:p.preset,brand:validateBrand(p.brand),data:validateTrial(p.data),updated:p.updated,exportOptions:validateOptions(p.exportOptions)};
+}
+export function validateProjects(input:unknown):WorkspaceProject[]{
+  if(!Array.isArray(input)||input.length>500)throw new Error('Invalid project list (maximum 500 projects)');
+  const projects=input.map(validateProject);
+  if(new Set(projects.map(p=>p.id)).size!==projects.length)throw new Error('Duplicate project ID');
+  return projects;
+}
 export function loadProjects():WorkspaceProject[]{
   const raw=localStorage.getItem(projectKey);
-  if(raw){const items=JSON.parse(raw) as WorkspaceProject[];if(!Array.isArray(items))throw new Error('Invalid project list');return items.map(p=>{if(!['cafe','portfolio','landing','blank'].includes(p.preset)||typeof p.id!=='string'||typeof p.updated!=='number')throw new Error('Invalid project metadata');return {...p,brand:validateBrand(p.brand),data:validateTrial(p.data),exportOptions:validateOptions(p.exportOptions)};});}
+  if(raw!==null)return validateProjects(JSON.parse(raw));
   const legacy=localStorage.getItem('mwb-editor-lab-v1');
-  if(legacy)return [{id:'legacy-cafe',preset:'cafe',brand:defaultBrand,data:validateTrial(JSON.parse(legacy)),updated:Date.now()}];
+  if(legacy!==null)return [validateProject({id:'legacy-cafe',preset:'cafe',brand:defaultBrand,data:JSON.parse(legacy),updated:Date.now()})];
   return [];
 }
 export function moveChoices(input:TrialData):{id:string;label:string}[]{

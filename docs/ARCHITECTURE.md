@@ -9,7 +9,7 @@ Start with one TypeScript workspace managed by pnpm. Keep the domain model indep
 | Studio | React, Vite, TypeScript, CSS custom properties | Local SPA with fast iteration. Inspect keyboard, mobile and theme behaviour. |
 | Visual editor | Trial Puck behind an adapter | Verify nested slots, linked instances, undo grouping and JSON round trips. Compare GrapesJS if HTML import dominates, or dnd-kit plus custom inspector if fine-grained editing fails. Choose one after a timed prototype. |
 | Domain | Zod, versioned JSON, pure TypeScript resolver | Same validation for studio, AI, imports and export. No React dependency here. |
-| Persistence | IndexedDB via Dexie, portable backup ZIP | Local operation without login. Test quota failure, concurrent tabs, restore and migrations. Browser storage alone is not a backup. |
+| Persistence | Native IndexedDB (implemented v0.0.4), versioned JSON workspace backup | Local operation without login. Test quota failure, concurrent tabs, restore and migrations. Browser storage alone is not a backup. |
 | First exporter | Trusted templates producing semantic HTML, CSS and selected JS modules, zipped locally | No package installation required to preview a simple site. Shared block contracts, fixture screenshots and interaction tests prevent preview drift. |
 | Later targets | Astro for content-heavy MPA builds, Vite/React for SPA, optional Workers and managed PostgreSQL/Supabase for server features | Prototype only after the static contract is stable. Do not bundle a server by default. |
 | Quality | Vitest, Playwright, axe-core, Lighthouse, GitHub Actions | Unit, browser, accessibility, performance and clean-export gates. |
@@ -57,6 +57,10 @@ Example: order.message requires basket and destination. Basket requires purchasa
 ### Implemented bridge in v0.0.3
 
 The studio adapter converts its controlled editor snapshot to validated schema v1, including nested header slots, menu records, brand tokens and optional raster logo. The pure static renderer runs in both browser and Node; the Node wrapper and browser ZIP adapter compute SHA-256 file hashes. The generated preview uses a sandboxed iframe with its own CSP and no external enquiry navigation. Only selected runtime modules are emitted. A separate editable JSON download can be imported as a new draft for the supported single-page static subset. The editor snapshot and LocalStorage are still provisional; multi-page editing, immutable revisions, IndexedDB, richer asset metadata and migration/recovery remain outstanding.
+
+### Local persistence in v0.0.4
+
+Use native IndexedDB with separate project and metadata object stores, one record per validated editor draft, and a migration marker written in the same transaction as migrated LocalStorage data. Retain legacy data for manual recovery. Saves use a serialized per-session queue and check the last committed revision inside the write transaction; a stale tab is rejected instead of silently replacing data. Draft content remains in memory if a transaction fails. The UI exposes pending and failed saves, retry, raw recovery and copy/backup options. Version 1 workspace JSON backups preserve the editor snapshot and assets, including export-draft settings; restores validate everything and add copies atomically. Browser storage is not a permanent backup or synchronization service. The portable Project schema stays separate from provisional editor data. Future migrations must preserve both contract versions.
 
 ## Admin and extension lifecycle
 

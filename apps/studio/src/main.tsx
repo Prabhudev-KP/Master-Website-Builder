@@ -1,4 +1,4 @@
-import { StrictMode, useMemo, useRef, useState } from 'react';
+import { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Puck } from '@puckeditor/core';
 import '@puckeditor/core/no-external.css';
@@ -7,11 +7,13 @@ import { sample,validateTrial } from './trial.ts';
 import type { TrialData } from './trial.ts';
 import { contrast,defaultBrand,mix,paletteFrom,readLogo,suggestName } from './branding.ts';
 import type { Brand,Palette } from './branding.ts';
-import {loadProjects,moveChoices,moveSibling,newProject,projectKey,validateOptions} from './projects.ts';
+import {loadProjects,moveChoices,moveSibling,newProject,validateProject,validateOptions} from './projects.ts';
 import type {Preset,WorkspaceProject} from './projects.ts';
 import {makeConfig} from './config.tsx';
 import {catalogue} from './catalogue.ts';
-import {ExportPanel} from './ExportPanel.tsx';
+import {ExportPanel,download} from './ExportPanel.tsx';
+import {openWorkspace,makeBackup,parseBackup,copyProject,rawRecovery,backupLimit,storageMessage} from './storage.ts';
+import type {WorkspaceStore} from './storage.ts';
 import {fromPortable} from './portable.ts';
 import type {ExportOptions} from './projects.ts';
 
@@ -54,42 +56,103 @@ function Setup({preset,onBack,onCreate,existing}:{preset:Preset;onBack:()=>void;
   <aside className="preview-panel"><div className="section-title"><h2>Live brand preview</h2><span className="pill">Auto-updated</span></div><Preview brand={brand} preset={preset}/><p className="muted">A sample layout to preview your brand. Your chosen starter will open in the editor.</p></aside>
  </div></div>;
 }
-function Editor({project,onUpdate,onBack,onBrand}:{project:WorkspaceProject;onUpdate:(p:WorkspaceProject)=>boolean;onBack:()=>void;onBrand:(p:WorkspaceProject)=>void}){
- const [status,setStatus]=useState('Local draft');const [current,setCurrent]=useState(()=>validateTrial(project.data));const currentRef=useRef(current);const modifiedAt=useRef(project.updated);
+function Editor({project,onUpdate,onBack,onBrand,saveStatus,onBackup,onRetry}:{project:WorkspaceProject;onUpdate:(p:WorkspaceProject)=>void;saveStatus:SaveState|undefined;onBackup:()=>void;onRetry:()=>void;onBack:()=>void;onBrand:(p:WorkspaceProject)=>void}){
+ const [validationError,setValidationError]=useState('');const [current,setCurrent]=useState(()=>validateTrial(project.data));const currentRef=useRef(current);const modifiedAt=useRef(project.updated);
  const past=useRef<TrialData[]>([]);const future=useRef<TrialData[]>([]);const [epoch,setEpoch]=useState(0);const [mountData,setMountData]=useState(()=>validateTrial(project.data));const [selected,setSelected]=useState('');
  const config=useMemo(()=>makeConfig(project.brand),[project.brand]);
  const [exportOpen,setExportOpen]=useState(false);const [options,setOptions]=useState(()=>validateOptions(project.exportOptions));const optsRef=useRef(options);
  function changeOptions(v:ExportOptions){optsRef.current=validateOptions(v);setOptions(optsRef.current);persist(currentRef.current);}
- function persist(data:TrialData){modifiedAt.current=Math.max(Date.now(),modifiedAt.current+1);setStatus(onUpdate({...project,data,exportOptions:optsRef.current,updated:modifiedAt.current})?'Draft saved locally':'Draft not saved · storage error');}
+ function persist(data:TrialData){modifiedAt.current=Math.max(Date.now(),modifiedAt.current+1);setValidationError('');onUpdate({...project,data,exportOptions:optsRef.current,updated:modifiedAt.current});}
  function publish(data:TrialData,record=true,remount=false){
    try{const valid=validateTrial(data);if(JSON.stringify(valid)===JSON.stringify(currentRef.current)){if(!record)persist(valid);return;}
    if(record){past.current.push(validateTrial(currentRef.current));if(past.current.length>50)past.current.shift();future.current=[];}
    currentRef.current=valid;setCurrent(valid);persist(valid);
    if(remount){setMountData(validateTrial(valid));setEpoch(n=>n+1);}
-   }catch(e){setStatus('Draft not saved · '+(e instanceof Error?e.message:'invalid data'));}
+   }catch(e){setValidationError('Draft not saved · '+(e instanceof Error?e.message:'invalid data'));}
  }
  function history(dir:'undo'|'redo'){const from=dir==='undo'?past:future,to=dir==='undo'?future:past;const next=from.current.pop();if(next){to.current.push(validateTrial(currentRef.current));publish(next,false,true);}}
  const choices=moveChoices(current);
- return <div className="app-shell"><div inert={exportOpen}><div className="topline"><button className="editor-back" onClick={onBack}>← Projects</button><button className="editor-back" onClick={()=>onBrand({...project,data:currentRef.current,exportOptions:optsRef.current,updated:modifiedAt.current})}>Brand settings</button><div className="brand"><Mark/><div><strong>{project.brand.name}</strong><span className="subtitle">Visual workspace</span></div></div><div className="editor-history"><button onClick={()=>history('undo')} disabled={!past.current.length}>↶ Undo</button><button onClick={()=>history('redo')} disabled={!future.current.length}>↷ Redo</button></div><button className="export-button" onClick={()=>setExportOpen(true)}>Review & export</button><div role="status" className="status">{status}</div></div>
+ return <div className="app-shell"><div inert={exportOpen}><div className="topline"><button className="editor-back" onClick={onBack}>← Projects</button><button className="editor-back" onClick={()=>onBrand({...project,data:currentRef.current,exportOptions:optsRef.current,updated:modifiedAt.current})}>Brand settings</button><div className="brand"><Mark/><div><strong>{project.brand.name}</strong><span className="subtitle">Visual workspace</span></div></div><div className="editor-history"><button onClick={()=>history('undo')} disabled={!past.current.length}>↶ Undo</button><button onClick={()=>history('redo')} disabled={!future.current.length}>↷ Redo</button></div><button className="export-button" onClick={()=>setExportOpen(true)}>Review & export</button><div role="status" className="status">{validationError||saveStatus?.message||'Draft saved locally'}</div></div>
+ {saveStatus?.kind==='error'&&<div className="storage-alert" role="alert"><span>{saveStatus.message} Your current edits are still in this session.</span><button className="secondary" onClick={onRetry}>Retry save</button><button className="secondary" onClick={onBackup}>Download backup</button></div>}
  <div className="movebar"><label>Move component <select aria-label="Move component" value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Choose a component</option>{choices.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></label><button disabled={!selected} onClick={()=>publish(moveSibling(currentRef.current,selected,-1),true,true)}>↑ Move up</button><button disabled={!selected} onClick={()=>publish(moveSibling(currentRef.current,selected,1),true,true)}>↓ Move down</button><span>Keyboard-accessible ordering within the same section</span></div>
  <Puck key={epoch} config={config} data={mountData} onChange={d=>publish(d as TrialData)} onPublish={d=>persist(validateTrial(d))} headerTitle={project.brand.name} headerPath="/" height="calc(100vh - 102px)" viewports={[{width:390,height:'auto',label:'Mobile'},{width:768,height:'auto',label:'Tablet'},{width:1440,height:'auto',label:'Desktop'}]} renderHeaderActions={({state})=><button className="save" onClick={()=>persist(validateTrial(state.data))}>Save draft</button>}/></div>
  {exportOpen&&<ExportPanel project={{...project,data:current,updated:modifiedAt.current}} options={options} onChange={changeOptions} onClose={()=>setExportOpen(false)}/> }
  </div>;
 }
+type SaveState={kind:'saving'|'saved'|'error';message:string};
 function App(){
- const [initial]=useState(()=>{try{return {projects:loadProjects(),error:''};}catch{return {projects:[] as WorkspaceProject[],error:'Existing drafts could not be read. Stored data has been left unchanged.'};}});
- const [projects,setProjects]=useState(initial.projects);const projectsRef=useRef(initial.projects);const [error,setError]=useState(initial.error);const [active,setActive]=useState<WorkspaceProject|null>(null);const [editingBrand,setEditingBrand]=useState<WorkspaceProject|null>(null);const [preset,setPreset]=useState<Preset|null>(null);const [query,setQuery]=useState('');const [section,setSection]=useState<'overview'|'catalogue'>('overview');
- function save(p:WorkspaceProject){const next=[p,...projectsRef.current.filter(x=>x.id!==p.id)];try{if(initial.error)throw new Error('Unreadable storage');localStorage.setItem(projectKey,JSON.stringify(next));projectsRef.current=next;setProjects(next);return true;}catch{setError('Unable to save locally. Existing saved drafts are unchanged.');return false;}}
- function create(p:WorkspaceProject){if(!save(p))throw new Error('Could not save project. Check browser storage.');setActive(p);setPreset(null);setEditingBrand(null);}
- async function importFile(file:File|undefined){if(!file)return;try{if(file.size>2_000_000)throw new Error('Project JSON must be under 2 MB.');const p=fromPortable(JSON.parse(await file.text()));create(p);setError('');}catch(e){setError(e instanceof Error?e.message:'Project import failed');}}
- function demo(){const p={...newProject('cafe',defaultBrand),data:validateTrial(sample)};create(p);}
- if(active)return <Editor key={active.id} project={active} onUpdate={save} onBack={()=>setActive(null)} onBrand={p=>{setEditingBrand(p);setPreset(p.preset);setActive(null);}}/>;
- return <div className="dashboard"><aside className="sidebar"><div className="side-brand"><Mark/><div><b>Master</b><span>Website Builder</span></div></div><div className="side-workspace">WORKSPACE</div><button className={section==='overview'?'nav active':'nav'} onClick={()=>{setSection('overview');setPreset(null);setEditingBrand(null);}}>▦ <span>Overview</span></button><button className={section==='catalogue'?'nav active':'nav'} onClick={()=>{setSection('catalogue');setPreset(null);setEditingBrand(null);}}>▤ <span>Website catalogue</span></button><button className="nav" onClick={()=>{setSection('overview');setPreset(null);setEditingBrand(null);setTimeout(()=>document.getElementById('projects')?.scrollIntoView({behavior:'smooth'}),0);}}>▣ <span>My projects</span></button><div className="sidebar-bottom"><span className="online-dot"/> Local workspace<small>v0.0.3 · Drafts stay on this device</small></div></aside>
- <main className="dashboard-main"><header className="dashboard-header"><span>Workspace <b>/ {preset?'New project':section==='catalogue'?'Catalogue':'Overview'}</b></span><span className="local-pill"><i/> Local-first</span></header><div className="dashboard-content">
+ const [projects,setProjects]=useState<WorkspaceProject[]>([]);const projectsRef=useRef<WorkspaceProject[]>([]);
+ const [states,setStates]=useState<Record<string,SaveState>>({});const statesRef=useRef<Record<string,SaveState>>({});
+ const [ready,setReady]=useState(false);const [storageError,setStorageError]=useState('');const [notice,setNotice]=useState('');const [error,setError]=useState('');
+ const storeRef=useRef<WorkspaceStore|null>(null);const versions=useRef(new Map<string,number>());const queue=useRef(Promise.resolve());
+ const [working,setWorking]=useState(false);const [active,setActive]=useState<WorkspaceProject|null>(null);const [editingBrand,setEditingBrand]=useState<WorkspaceProject|null>(null);const [preset,setPreset]=useState<Preset|null>(null);const [query,setQuery]=useState('');const [section,setSection]=useState<'overview'|'catalogue'>('overview');
+ const [confirmDelete,setConfirmDelete]=useState<string|null>(null);
+ function setList(next:WorkspaceProject[]){projectsRef.current=next;setProjects(next);}
+ function status(id:string,state:SaveState){const next={...statesRef.current,[id]:state};statesRef.current=next;setStates(next);}
+ useEffect(()=>{
+   let live=true;let opened:WorkspaceStore|undefined;
+   void openWorkspace().then(result=>{
+     opened=result.store;if(!live){opened.close();return;}
+     storeRef.current=opened;versions.current=new Map(result.projects.map(p=>[p.id,p.updated]));setList(result.projects);
+     if(result.migrated)setNotice('Migrated '+result.migrated+' existing draft'+(result.migrated===1?'':'s')+' to IndexedDB. Original recovery data is unchanged.');
+   }).catch(e=>{if(!live)return;setStorageError(storageMessage(e));try{const legacy=loadProjects();setList(legacy);for(const p of legacy)status(p.id,{kind:'error',message:'Storage unavailable · legacy recovery copy'});}catch{/* raw recovery remains available */}}).finally(()=>{if(live)setReady(true);});
+   return ()=>{live=false;opened?.close();};
+ },[]);
+ useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(Object.values(statesRef.current).some(s=>s.kind!=='saved')){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',warn);return ()=>window.removeEventListener('beforeunload',warn);},[]);
+ function enqueue(p:WorkspaceProject){
+   status(p.id,{kind:'saving',message:'Saving draft…'});
+   queue.current=queue.current.then(async()=>{
+     try{
+       if(!storeRef.current)throw new Error('IndexedDB unavailable. Download a backup before closing.');
+       await storeRef.current.save(p,versions.current.get(p.id)??null);versions.current.set(p.id,p.updated);
+       if(projectsRef.current.find(x=>x.id===p.id)?.updated===p.updated)status(p.id,{kind:'saved',message:'Draft saved locally'});
+     }catch(e){if(projectsRef.current.find(x=>x.id===p.id)?.updated===p.updated)status(p.id,{kind:'error',message:storageMessage(e)});}
+   });
+ }
+ function save(input:WorkspaceProject){
+   const prior=projectsRef.current.find(p=>p.id===input.id);
+   const p=validateProject({...input,updated:Math.max(input.updated,(prior?.updated??-1)+1)});
+   if(!prior&&projectsRef.current.length>=500)throw new Error('Workspace can hold up to 500 projects.');
+   setList([p,...projectsRef.current.filter(x=>x.id!==p.id)]);enqueue(p);return p;
+ }
+ function create(p:WorkspaceProject){const saved=save(p);setActive(saved);setPreset(null);setEditingBrand(null);setError('');}
+ async function importFile(file:File|undefined){if(!file)return;try{if(file.size>2_000_000)throw new Error('Project JSON must be under 2 MB.');create(fromPortable(JSON.parse(await file.text())));}catch(e){setError(e instanceof Error?e.message:'Project import failed');}}
+ function backup(only?:WorkspaceProject){try{const payload=JSON.stringify(makeBackup(only?[only]:projectsRef.current));if(new TextEncoder().encode(payload).length>backupLimit)throw new Error('Workspace backup exceeds 50 MB. Download individual project backups instead.');download(only?'mwb-project-backup.json':'mwb-workspace-backup.json',payload,'application/json');setNotice('Workspace backup prepared. Keep it in a safe place.');}catch(e){setError(storageMessage(e));}}
+ async function recover(){try{download('mwb-raw-recovery.json',JSON.stringify(await rawRecovery(),null,2),'application/json');}catch(e){setError(storageMessage(e));}}
+ async function restore(file:File|undefined){
+   if(!file)return;setWorking(true);setError('');
+   try{
+     if(file.size>backupLimit)throw new Error('Workspace backup must be under 50 MB.');
+     const incoming=parseBackup(JSON.parse(await file.text()));
+     if(!storeRef.current)throw new Error('IndexedDB unavailable. Keep your backup file and retry after restoring browser storage.');
+     await queue.current;
+     if(projectsRef.current.length+incoming.length>500)throw new Error('Workspace can hold up to 500 projects.');
+     const copies=await storeRef.current.addCopies(incoming);for(const p of copies)versions.current.set(p.id,p.updated);
+     setList([...copies,...projectsRef.current]);setNotice('Restored '+copies.length+' project'+(copies.length===1?'':'s')+' as independent copies. Existing drafts were not overwritten.');
+   }catch(e){setError(storageMessage(e));}finally{setWorking(false);}
+ }
+ function duplicate(p:WorkspaceProject){try{save(copyProject(p));setNotice('Project duplicated as an independent draft.');}catch(e){setError(storageMessage(e));}}
+ async function remove(p:WorkspaceProject){
+   setWorking(true);setError('');
+   try{
+     await queue.current;
+     const version=versions.current.get(p.id);
+     if(version!==undefined){if(!storeRef.current)throw new Error('Storage unavailable');await storeRef.current.remove(p.id,version);versions.current.delete(p.id);}
+     setList(projectsRef.current.filter(x=>x.id!==p.id));const next={...statesRef.current};delete next[p.id];statesRef.current=next;setStates(next);setNotice('Project removed.');
+   }catch(e){setError(storageMessage(e));}finally{setConfirmDelete(null);setWorking(false);}
+ }
+ function retry(p:WorkspaceProject){const latest=projectsRef.current.find(x=>x.id===p.id);if(latest)enqueue(latest);}
+ function demo(){try{create({...newProject('cafe',defaultBrand),data:validateTrial(sample)});}catch(e){setError(storageMessage(e));}}
+ if(!ready)return <main className="storage-loading"><Mark/><h1>Opening your workspace…</h1><p>Checking local projects and migrating older drafts.</p></main>;
+ if(active)return <Editor key={active.id} project={active} onUpdate={save} saveStatus={states[active.id]} onRetry={()=>retry(active)} onBackup={()=>backup()} onBack={()=>setActive(null)} onBrand={p=>{setEditingBrand(p);setPreset(p.preset);setActive(null);}}/>;
+ return <div className="dashboard"><aside className="sidebar"><div className="side-brand"><Mark/><div><b>Master</b><span>Website Builder</span></div></div><div className="side-workspace">WORKSPACE</div><button className={section==='overview'?'nav active':'nav'} onClick={()=>{setSection('overview');setPreset(null);setEditingBrand(null);}}>▦ <span>Overview</span></button><button className={section==='catalogue'?'nav active':'nav'} onClick={()=>{setSection('catalogue');setPreset(null);setEditingBrand(null);}}>▤ <span>Website catalogue</span></button><button className="nav" onClick={()=>{setSection('overview');setPreset(null);setEditingBrand(null);setTimeout(()=>document.getElementById('projects')?.scrollIntoView({behavior:'smooth'}),0);}}>▣ <span>My projects</span></button><div className="sidebar-bottom"><span className="online-dot"/> Local workspace<small>v0.0.4 · Drafts stay on this device</small></div></aside>
+ <main className="dashboard-main"><header className="dashboard-header"><span>Workspace <b>/ {preset?'New project':section==='catalogue'?'Catalogue':'Overview'}</b></span><span className="local-pill"><i/> {storageError?"Memory only":"IndexedDB · Local-first"}</span></header><div className="dashboard-content">
+ {storageError&&<div className="storage-alert" role="alert"><span>Storage unavailable: {storageError} New edits remain in memory until backed up.</span><button className="secondary" onClick={()=>void recover()}>Download raw recovery data</button></div>}
  {error&&<p className="warning" role="alert">{error}</p>}
+ {notice&&<p className="storage-notice" role="status">{notice}</p>}
  {preset?<Setup key={preset} preset={preset} existing={editingBrand??undefined} onBack={()=>{setPreset(null);setEditingBrand(null);}} onCreate={create}/>:<>
  <div className="welcome"><div><div className="eyebrow">YOUR WEBSITE STUDIO</div><h1>Build something<br/>worth visiting.</h1><p>Choose a starting point, bring your brand, and make it your own.</p><div className="home-actions"><button className="primary" onClick={()=>setPreset('blank')}>+ New blank project</button><label className="secondary import-button">Import project JSON<input aria-label="Import project JSON" type="file" accept="application/json,.json" onChange={e=>{void importFile(e.target.files?.[0]);e.target.value='';}}/></label></div></div><div className="hero-art" aria-hidden="true"><div className="art-window"><div className="art-bar"><i/><i/><i/></div><div className="art-content"><div className="art-copy"><i/><b/><b/><span/></div><div className="art-image"><div/><div/></div></div><div className="art-row"><i/><i/><i/></div></div><div className="art-float"><i/><i/><i/><i/></div></div></div>
- {section==='overview'&&<section id="projects" className="home-section"><div className="section-title"><h2>Your projects</h2><span className="muted">{projects.length} saved</span></div>{projects.length?<div className="project-grid">{projects.map(p=><button key={p.id} className="project-card" onClick={()=>setActive(p)}><span className="project-cover" style={{background:p.brand.palette.background,color:p.brand.palette.accent}}>{p.brand.logo?<img src={p.brand.logo} alt=""/>:<strong>{p.brand.name.slice(0,2).toUpperCase()}</strong>}</span><span><b>{p.brand.name}</b><small>{presets.find(x=>x.id===p.preset)?.title} · Local draft</small></span><span>→</span></button>)}</div>:<div className="empty"><div><b>No projects yet</b><p>Try the editable café sample or create a project below.</p></div><button className="secondary" onClick={demo}>Open sample project</button></div>}</section>}
+ {section==='overview'&&<section id="projects" className="home-section"><div className="section-title"><h2>Your projects</h2><span className="muted">{projects.length} project{projects.length===1?'':'s'}</span></div><div className="workspace-tools"><div><strong>Workspace backup</strong><p className="muted">Save all drafts, including brand assets and incomplete export settings. Restore creates new copies.</p></div><div className="home-actions"><button className="secondary" onClick={()=>backup()} disabled={!projects.length||working}>Download workspace backup</button><label className="secondary import-button">Restore workspace backup<input aria-label="Restore workspace backup" type="file" accept="application/json,.json" disabled={working} onChange={e=>{void restore(e.target.files?.[0]);e.target.value='';}}/></label></div></div>{projects.length?<div className="project-grid">{projects.map(p=><div key={p.id} className="project-tile"><button className="project-card" disabled={working} onClick={()=>setActive(p)}><span className="project-cover" style={{background:p.brand.palette.background,color:p.brand.palette.accent}}>{p.brand.logo?<img src={p.brand.logo} alt=""/>:<strong>{p.brand.name.slice(0,2).toUpperCase()}</strong>}</span><span><b>{p.brand.name}</b><small>{presets.find(x=>x.id===p.preset)?.title} · Local draft</small><small className={states[p.id]?.kind==='error'?'unsaved':''}>{states[p.id]?.message||'Saved on device'}</small></span><span>→</span></button><div className="project-actions"><button disabled={working} onClick={()=>duplicate(p)} aria-label={'Duplicate '+p.brand.name}>Duplicate</button><button disabled={working} onClick={()=>backup(p)} aria-label={'Backup '+p.brand.name}>Backup</button>{states[p.id]?.kind==='error'&&<button disabled={working} onClick={()=>retry(p)}>Retry save</button>}<button disabled={working} onClick={()=>setConfirmDelete(p.id)} aria-label={'Delete '+p.brand.name}>Delete</button></div>{confirmDelete===p.id&&<div className="delete-confirm"><p>Remove this draft? Download a backup first if needed.</p><button className="secondary" onClick={()=>setConfirmDelete(null)}>Cancel</button><button className="danger" disabled={working} onClick={()=>void remove(p)}>Confirm delete</button></div>}</div>)}</div>:<div className="empty"><div><b>No projects yet</b><p>Try the editable café sample or create a project below.</p></div><button className="secondary" onClick={demo}>Open sample project</button></div>}</section>}
  <section className="home-section"><div className="section-title"><div><h2>Choose a starting point</h2><p className="muted">Available visual starters</p></div><input className="search" aria-label="Search website types" placeholder="Search website types…" value={query} onChange={e=>setQuery(e.target.value)}/></div>
  <div className="template-grid">{presets.filter(p=>(p.title+' '+p.desc+' '+p.tags.join(' ')).toLowerCase().includes(query.toLowerCase())).map(p=><button key={p.id} className="template-card" onClick={()=>setPreset(p.id)}><div className={'template-art '+p.symbol}><span/><span/><span/><i/></div><div className="template-body"><div className="section-title"><b>{p.title}</b><span>↗</span></div><p>{p.desc}</p><div className="tags">{p.tags.map(t=><span key={t}>{t}</span>)}</div></div></button>)}</div>
  <div className="section-title catalogue-heading"><h2>Full catalogue</h2><span className="muted">Other categories are planned</span></div><div className="catalogue-grid">{catalogue.filter(c=>c.toLowerCase().includes(query.toLowerCase())).map(c=><div key={c} className="catalogue-item">{c}<span>Planned</span></div>)}</div></section></>}

@@ -1,6 +1,6 @@
 # Delivery plan and model handoff
 
-**28 December 2026 · M0 complete, M1 foundation verified, M2 portable export bridge verified.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
+**28 December 2026 · M0 complete, M1 foundation verified, M2 portable export and local storage verified.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
 
 ## Milestones
 
@@ -27,7 +27,7 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 
 ## Model handoff prompt
 
-> Work on Prabhudev-KP/Master-Website-Builder. Read README.md and docs/PRD.md, CATALOG.md, ARCHITECTURE.md, ADDONS.md, PROGRESS.md and ROADMAP.md. Check the current GitHub branch, repository instructions and latest Notion status. Continue from the current progress record. The branded editor now converts to portable Project JSON and selective static ZIP. Next implement IndexedDB-backed storage, migration, quota handling and backup/restore in M2, then multi-page authoring. Use synthetic fixtures. Preserve the portable document and selected-only export requirements. Implement and test one task at a time. Record the commit, commands, results, remaining risks and next task in the tracker. Do not introduce payments, cloud accounts, AI keys or production deployments in M1. If Notion is unavailable, report the unsynced update explicitly.
+> Work on Prabhudev-KP/Master-Website-Builder. Read README.md and docs/PRD.md, CATALOG.md, ARCHITECTURE.md, ADDONS.md, PROGRESS.md and ROADMAP.md. Check the current GitHub branch, repository instructions and latest Notion status. Continue from the current progress record. The branded editor now converts to portable Project JSON and selective static ZIP. IndexedDB project storage, migration, quota handling and backup/restore are integrated. Next implement multi-page authoring and shared components in M2. Use synthetic fixtures. Preserve the portable document and selected-only export requirements. Implement and test one task at a time. Record the commit, commands, results, remaining risks and next task in the tracker. Do not introduce payments, cloud accounts, AI keys or production deployments in M1. If Notion is unavailable, report the unsynced update explicitly.
 
 ## Operating record
 

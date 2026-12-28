@@ -1,6 +1,6 @@
 # Development progress · 28 December 2026
 
-Version 0.0.3. Foundation verified; portable project and selective export bridge integrated. M2 remains in progress.
+Version 0.0.4. Foundation verified; portable export and IndexedDB project storage integrated. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -21,7 +21,7 @@ Version 0.0.3. Foundation verified; portable project and selective export bridge
 - The editor uses the separate trial format. M2 must integrate it with the portable Project schema and selective export, introduce IndexedDB, migrations, quotas and backup/recovery, and extend device fields, shared components and asset editing. LocalStorage is not a production backup. Undo history is local to the editor session. Native Puck undo is hidden; explicit commands provide tested behaviour.
 - `pnpm check` covers typecheck/lint and 18 unit tests. `pnpm test:browser` and `pnpm test:studio` cover static exports and the new UI, respectively. No production deployment, payment or paid AI connection.
 
-## v0.0.3 — portable project and selective export
+## v0.0.3 — portable project and selective export (historical)
 
 - Builder-owned single-page café, portfolio, landing and blank projects convert into the validated, versioned Project schema and can be imported as a new local draft.
 - Brand colours, type, logo, nested navigation, menu items, mobile header settings and component order flow into generated HTML/CSS. Used logo assets are included as PNG; unused assets are omitted.
@@ -29,6 +29,14 @@ Version 0.0.3. Foundation verified; portable project and selective export bridge
 - Vite production build, 22 unit tests, static export browser suite and studio browser suite cover edited projects, ZIP inspection, actual generated-site interactions, mobile width, logo, feature removal and project reimport.
 - Scope remains single-page static output and supported block types. LocalStorage draft storage and in-session history remain. No broad code import, live payments, multi-page authoring, IndexedDB recovery or production hosting yet. Legacy v1 fixtures remain supported.
 
+## v0.0.4 — local storage and recovery
+
+- Native IndexedDB v1 stores individual validated projects. A migration transaction imports older LocalStorage drafts once and records completion atomically; older raw data is retained.
+- Changes queue asynchronous saves and display saving, saved or error status. Version-checked writes and deletes reject stale edits from another tab; different projects do not overwrite a shared list. Failed edits remain in memory with retry and backup controls, and closing a tab with unsaved data triggers a browser warning when supported.
+- Dashboard includes per-project backup, duplicate and confirmed deletion, plus a versioned full workspace JSON backup. Restore validates the complete input, creates fresh IDs, and commits all copies in one transaction. Includes original editor data, brand/logo and incomplete export choices. No private backup data enters the deployment ZIP.
+- Corrupt legacy data or blocked database startup leaves original storage intact and enables raw recovery download. Workspace backup limit 50 MB per file and 500 projects; larger workspaces can use individual backup files. Backup is origin-specific, not cloud sync.
+- Verification: 24 unit tests, studio and static browser regression suites, and storage browser suite covering migration, saved edits after reload, cross-tab conflict, simulated quota failure and successful retry, clean-profile backup restore, deletion without migration resurrection, and raw corrupt-data recovery.
+
 ## Next task
 
-M2: implement IndexedDB-backed storage with migration of existing local drafts, recovery and quota handling, durable project backup/restore, followed by multi-page authoring and shared component editing.
+M2: multi-page authoring and shared components, including page tree, navigation, per-page content, synced header/footer and independent route exports. M2 remains in progress; versioned undo history and advanced asset library remain planned.

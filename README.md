@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.3 · 28 December 2026** · Visual workspace development underway
+**v0.0.4 · 28 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -15,6 +15,14 @@ Build a site by choosing its purpose, adding only the features it needs, editing
 7. [Editor evaluation and screenshot](docs/EDITOR-TRIAL.md)
 
 **First proof** — export a portfolio and a café menu using the same editor. Add a basket to the café, remove it, and prove the basket disappeared from the exported source and build. A visual toggle alone does not pass.
+
+## Project storage and backups
+
+The studio saves drafts to IndexedDB on the current browser origin. On first run it atomically migrates existing v0.0.2/v0.0.3 LocalStorage drafts (or the legacy editor lab), keeping the original recovery data untouched. Changes autosave with explicit saving/saved/error status. If a second tab has committed a newer draft, the stale tab cannot overwrite it; keep its in-memory edits by duplicating or downloading a backup. Reload to see changes from other tabs.
+
+Use **Download workspace backup** or **Backup** on an individual project to download versioned editable draft data including logos and incomplete settings. **Restore workspace backup** imports validated projects as independent copies; it never overwrites existing projects. Portable project JSON import and deployable ZIP remain separate. The workspace supports up to 500 projects and 50 MB per backup file; use individual backups for larger workspaces. Browser storage can be cleared or evicted, and changing port, host or browser profile creates a different origin. Store backup files separately and privately.
+
+If storage is full, download a backup, free space without deleting the builder's data, and retry. If startup data is unreadable, the builder offers a raw recovery download and memory-only editing rather than replacing stored data. Raw recovery is for manual inspection, not directly restorable as a normal backup.
 
 ## Working agreement
 
@@ -40,6 +48,7 @@ pnpm build
 pnpm exec playwright install chromium
 pnpm test:browser
 pnpm test:studio
+pnpm test:storage
 ```
 
 Optional: set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an existing compatible Chromium executable. See progress for remaining gates. No database, paid AI account, production deployment or payment service is required.

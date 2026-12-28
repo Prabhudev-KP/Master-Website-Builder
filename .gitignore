@@ -1,0 +1,9 @@
+node_modules/
+demo-output/
+coverage/
+.env
+.env.*
+!.env.example
+.DS_Store
+
+apps/*/dist/

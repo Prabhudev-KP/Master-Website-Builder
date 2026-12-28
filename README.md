@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**Planning baseline · 28 December 2026** · Application implementation pending
+**v0.0.1 · 28 December 2026** · M1 foundation in progress
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -10,6 +10,9 @@ Build a site by choosing its purpose, adding only the features it needs, editing
 2. [Category and feature catalogue](docs/CATALOG.md)
 3. [Architecture, security and verification](docs/ARCHITECTURE.md)
 4. [Delivery plan and next-session instructions](docs/ROADMAP.md)
+5. [Approved additional features](docs/ADDONS.md)
+6. [Development progress and evidence](docs/PROGRESS.md)
+7. [Editor evaluation and screenshot](docs/EDITOR-TRIAL.md)
 
 **First proof** — export a portfolio and a café menu using the same editor. Add a basket to the café, remove it, and prove the basket disappeared from the exported source and build. A visual toggle alone does not pass.
 
@@ -17,4 +20,26 @@ Build a site by choosing its purpose, adding only the features it needs, editing
 
 GitHub holds versioned specifications, implementation, tests and release evidence. The private Notion tracker holds working notes, priorities and decisions. Use milestone IDs in both. Keep customer material, private references, tokens and project snapshots containing personal data out of this public repository. Use synthetic fixtures.
 
-There is no runnable application in this revision. The technical choices are proposals until tested.
+## Run locally
+
+Requires Node 24 and pnpm 11.25.0. From the repository root:
+
+```sh
+corepack enable
+corepack prepare pnpm@11.25.0 --activate
+pnpm install --frozen-lockfile
+pnpm check
+pnpm demo
+pnpm dev
+```
+
+Open the localhost address printed by Vite to test the visual editor lab. The editor uses a separate trial format; save/edit/reorder are experimental, and editor export is not connected yet. To explore independent generated websites, the demo command writes three directories under `demo-output/`; serve one with any local static HTTP server. The adjacent manifest JSON contains feature explanations and file hashes. Use the demo message basket only as a simulation. Do not send enquiries to the synthetic number.
+
+```sh
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:browser
+pnpm test:studio
+```
+
+Optional: set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an existing compatible Chromium executable. See progress for remaining gates. No database, paid AI account, production deployment or payment service is required.

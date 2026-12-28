@@ -1,0 +1,55 @@
+// The editor trial format is intentionally separate from the portable Project schema.
+import type { Data, Slot } from '@puckeditor/core';
+export type TrialProps = {
+  Header:{logo:Slot;navigation:Slot;compact:'yes'|'no'};
+  Logo:{name:string};
+  NavItem:{label:string};
+  Hero:{eyebrow:string;title:string;description:string};
+  Menu:{title:string;items:Slot;columns:'1'|'2'};
+  Dish:{name:string;description:string;price:number};
+  Paragraph:{text:string};
+};
+export type TrialData = Data<TrialProps>;
+export const sample:TrialData={
+  root:{props:{title:'Copperleaf Café'}},
+  content:[
+    {type:'Header',props:{id:'header',compact:'yes',logo:[{type:'Logo',props:{id:'logo',name:'Copperleaf'}}],navigation:[
+      {type:'NavItem',props:{id:'nav-menu',label:'Menu'}},{type:'NavItem',props:{id:'nav-about',label:'About'}},
+    ]}},
+    {type:'Hero',props:{id:'hero',eyebrow:'COPPERLEAF CAFÉ / SAMPLE PROJECT',title:'Good food, slow mornings.',description:'Freshly prepared South Indian favourites, coffee and a quiet place to unwind.'}},
+    {type:'Menu',props:{id:'menu',title:'Today’s menu',columns:'2',items:[
+      {type:'Dish',props:{id:'dish-dosa',name:'Masala dosa',description:'Golden crêpe with spiced potato.',price:120}},
+      {type:'Dish',props:{id:'dish-coffee',name:'Filter coffee',description:'Strong coffee with warm milk.',price:60}},
+    ]}},
+  ],
+};
+
+const record = (value:unknown):value is Record<string,unknown> => !!value && typeof value==='object' && !Array.isArray(value);
+const str=(value:unknown):value is string=>typeof value==='string'&&value.length<=4000;
+export function validateTrial(input:unknown):TrialData {
+  if(!record(input)||!Array.isArray(input.content)||!record(input.root))throw new Error('Invalid editor snapshot');
+  if(input.zones && (!record(input.zones)||Object.keys(input.zones).length))throw new Error('Legacy drop zones are unsupported');
+  const seen=new Set<string>();
+  const types=['Header','Logo','NavItem','Hero','Menu','Dish','Paragraph'];
+  const slots=(value:unknown,allowed:string[],depth:number)=>{
+    if(!Array.isArray(value)||value.length>100||depth>12)throw new Error('Invalid component slot');
+    for(const item of value){
+      if(!record(item)||typeof item.type!=='string'||!allowed.includes(item.type)||!record(item.props))throw new Error('Invalid component type');
+      const p=item.props;
+      if(typeof p.id!=='string'||p.id.length>120||seen.has(p.id)||!p.id||seen.size>=1000)throw new Error('Duplicate or invalid component ID');
+      seen.add(p.id);
+      const requireStrings=(keys:string[])=>{for(const k of keys)if(!str(p[k]))throw new Error('Invalid field '+k);};
+      switch(item.type){
+        case 'Header':if(!['yes','no'].includes(String(p.compact)))throw new Error('Invalid header setting');slots(p.logo,['Logo'],depth+1);slots(p.navigation,['NavItem'],depth+1);break;
+        case 'Logo':requireStrings(['name']);break;
+        case 'NavItem':requireStrings(['label']);break;
+        case 'Hero':requireStrings(['eyebrow','title','description']);break;
+        case 'Menu':requireStrings(['title']);if(!['1','2'].includes(String(p.columns)))throw new Error('Invalid columns');slots(p.items,['Dish'],depth+1);break;
+        case 'Dish':requireStrings(['name','description']);if(typeof p.price!=='number'||!Number.isFinite(p.price)||p.price<0||p.price>1e6)throw new Error('Invalid price');break;
+        case 'Paragraph':requireStrings(['text']);break;
+      }
+    }
+  };
+  slots(input.content,types,0);
+  return structuredClone(input) as TrialData;
+}

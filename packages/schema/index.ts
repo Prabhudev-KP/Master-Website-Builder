@@ -1,0 +1,97 @@
+import { z } from 'zod';
+
+const id = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/);
+const featureId = z.string().regex(/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/);
+const text = z.string().min(1).max(4000);
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const route = z.string().regex(/^\/(?:[a-z0-9-]+\/)*[a-z0-9-]*$/).refine(v => v === '/' || !v.endsWith('/'), 'Use canonical route without trailing slash');
+const mail = z.string().email().max(254);
+const name = z.string().min(1).max(120);
+const money = z.number().int().min(0).max(100_000_000);
+const block = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('heading'), text, level: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),
+  z.strictObject({ type: z.literal('paragraph'), text }),
+  z.strictObject({ type: z.literal('section'), children: z.array(id).max(100) }),
+  z.strictObject({ type: z.literal('projects'), source: id }),
+  z.strictObject({ type: z.literal('menuList'), source: id }),
+  z.strictObject({ type: z.literal('contact'), email: mail, label: name }),
+]);
+const collection = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('menu'), items: z.array(z.strictObject({ id, name, description: text, priceMinor: money })).max(1000) }),
+  z.strictObject({ type: z.literal('projects'), items: z.array(z.strictObject({ id, name, description: text })).max(1000) }),
+]);
+
+export const ProjectSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  projectId: id,
+  revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  preset: featureId,
+  catalogVersion: z.literal('1'),
+  title: name,
+  locale: z.enum(['en-IN', 'en-US', 'kn-IN']),
+  currency: z.enum(['INR', 'USD']),
+  target: z.strictObject({ delivery: z.enum(['static','dynamic']), navigation: z.enum(['mpa','spa']), pwa: z.boolean() }),
+  requested: z.array(featureId).max(100),
+  excluded: z.array(featureId).max(100),
+  providers: z.record(featureId, featureId),
+  theme: z.strictObject({ accent: color, background: color, foreground: color }),
+  pages: z.array(z.strictObject({ id, path: route, title: name, root: z.array(id).max(100) })).min(1).max(100),
+  nodes: z.record(id, block),
+  collections: z.record(id, collection),
+  order: z.strictObject({ destination: z.string().regex(/^[1-9][0-9]{7,14}$/).optional() }).optional(),
+}).superRefine((p, ctx) => {
+  const issue = (message: string, path: (string|number)[]) => ctx.addIssue({ code: 'custom', message, path });
+  const unique = (values: string[], path: (string|number)[]) => {
+    if (new Set(values).size !== values.length) issue('Duplicate identifiers', path);
+  };
+  unique(p.pages.map(x => x.id), ['pages']);
+  unique(p.pages.map(x => x.path), ['pages']);
+  unique(p.requested, ['requested']);
+  unique(p.excluded, ['excluded']);
+  for (const item of p.requested) if (p.excluded.includes(item)) issue('Feature requested and excluded', ['requested']);
+  if (!p.pages.some(x => x.path === '/')) issue('Home route required', ['pages']);
+  if (Object.keys(p.nodes).length > 1000) issue('Too many nodes', ['nodes']);
+  for (const [key, c] of Object.entries(p.collections)) unique(c.items.map(x=>x.id), ['collections',key,'items']);
+  const seen = new Set<string>();
+  const stack = new Set<string>();
+  function visit(key: string, depth: number) {
+    if (depth > 32) { issue('Block depth exceeds 32', ['nodes',key]); return; }
+    if (stack.has(key)) { issue('Block cycle', ['nodes',key]); return; }
+    if (seen.has(key)) { issue('Block used more than once', ['nodes',key]); return; }
+    if (!Object.hasOwn(p.nodes,key)) { issue('Missing block', ['nodes',key]); return; }
+    const b = p.nodes[key]!;
+    seen.add(key); stack.add(key);
+    if (b.type === 'section') b.children.forEach(child=>visit(child,depth+1));
+    if (b.type === 'menuList' || b.type === 'projects') {
+      const c = Object.hasOwn(p.collections,b.source) ? p.collections[b.source] : undefined;
+      if (!c || c.type !== (b.type === 'menuList' ? 'menu' : 'projects')) issue('Invalid collection binding', ['nodes',key,'source']);
+    }
+    stack.delete(key);
+  }
+  p.pages.forEach(page=>page.root.forEach(key=>visit(key,0)));
+  for (const key of Object.keys(p.nodes)) if (!seen.has(key)) issue('Unreachable block', ['nodes',key]);
+});
+
+export type Project = z.infer<typeof ProjectSchema>;
+export type Block = z.infer<typeof block>;
+
+// Future migrations run on copies in sequence before validation. Never discard unknown versions.
+export function parseProject(input: unknown): Project {
+  if (!input || typeof input !== 'object' || !('schemaVersion' in input) || input.schemaVersion !== 1)
+    throw new Error('Unsupported project schema; keep original document for recovery.');
+  return ProjectSchema.parse(input);
+}
+
+export const FeatureSchema = z.strictObject({
+  id: featureId, version: z.literal('1'), label: name,
+  requires: z.array(featureId),
+  alternatives: z.array(z.strictObject({ key: featureId, options: z.array(featureId).min(2) })),
+  conflicts: z.array(featureId),
+  targets: z.array(z.enum(['static-mpa','static-spa','dynamic-mpa','dynamic-spa'])).min(1),
+  cost: z.enum(['free','provider']), available: z.boolean(),
+  provides: z.array(featureId),
+  files: z.array(z.string()),
+  safeguards: z.array(z.string()),
+  tests: z.array(z.string()),
+});
+export type Feature = z.infer<typeof FeatureSchema>;

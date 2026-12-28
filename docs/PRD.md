@@ -56,3 +56,7 @@ Proposed measures, collected in observed tests without default telemetry:
 ## Decisions to revisit
 
 Assume personal use first, portable outputs and no mandatory recurring service. Before hosted use decide who owns tenant data, retention, backup recovery and provider spend. Before public release choose a repository license and review third-party redistribution terms. Before dynamic commerce select region, provider, tax and fulfilment rules with the operator. These decisions do not block the static proof.
+
+## Approved additions
+
+All 22 recommended features are now included in the [approved feature register](ADDONS.md), with milestone assignments and acceptance evidence. Their scope expands the roadmap without changing the first proof or making future provider accounts mandatory.

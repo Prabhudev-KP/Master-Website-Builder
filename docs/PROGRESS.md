@@ -1,6 +1,6 @@
 # Development progress · 28 December 2026
 
-Version 0.0.4. Foundation verified; portable export and IndexedDB project storage integrated. M2 remains in progress.
+Version 0.0.5. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -29,7 +29,7 @@ Version 0.0.4. Foundation verified; portable export and IndexedDB project storag
 - Vite production build, 22 unit tests, static export browser suite and studio browser suite cover edited projects, ZIP inspection, actual generated-site interactions, mobile width, logo, feature removal and project reimport.
 - Scope remains single-page static output and supported block types. LocalStorage draft storage and in-session history remain. No broad code import, live payments, multi-page authoring, IndexedDB recovery or production hosting yet. Legacy v1 fixtures remain supported.
 
-## v0.0.4 — local storage and recovery
+## v0.0.4 — local storage and recovery (historical)
 
 - Native IndexedDB v1 stores individual validated projects. A migration transaction imports older LocalStorage drafts once and records completion atomically; older raw data is retained.
 - Changes queue asynchronous saves and display saving, saved or error status. Version-checked writes and deletes reject stale edits from another tab; different projects do not overwrite a shared list. Failed edits remain in memory with retry and backup controls, and closing a tab with unsaved data triggers a browser warning when supported.
@@ -37,6 +37,15 @@ Version 0.0.4. Foundation verified; portable export and IndexedDB project storag
 - Corrupt legacy data or blocked database startup leaves original storage intact and enables raw recovery download. Workspace backup limit 50 MB per file and 500 projects; larger workspaces can use individual backup files. Backup is origin-specific, not cloud sync.
 - Verification: 24 unit tests, studio and static browser regression suites, and storage browser suite covering migration, saved edits after reload, cross-tab conflict, simulated quota failure and successful retry, clean-profile backup restore, deletion without migration resurrection, and raw corrupt-data recovery.
 
+## v0.0.5 — multi-page authoring and shared layout
+
+- Page workspace adds, edits, duplicates and removes up to 50 pages with stable IDs, unique canonical routes, SEO page title and description. Existing home data and older workspace backups remain supported.
+- Shared header and footer edit in a dedicated scope. Enabling it transfers the first existing home header/footer (or creates defaults). Shared layout changes propagate to every generated route. Explicit page-target navigation survives route changes and deletion disables dangling links.
+- Portable schema v1 has backward-compatible optional page descriptions and shared header/footer references. Nodes in different page scopes have distinct exported IDs; shared nodes are rendered once per route. New portable documents are not supported by earlier studio versions.
+- Generated preview supports internal route navigation and same-page anchors with no external requests. Independently served ZIP routes use relative CSS, logo and navigation paths. Basket and enquiry scripts are emitted only when selected and only loaded by menu pages; basket state is page-local.
+- Tests: 26 unit tests and four browser suites, including shared layout undo/redo, page edit and duplication/deletion, nested-route navigation, SEO metadata, mobile viewport, selected-feature ZIP, portable round trip, storage and legacy regression checks.
+- Limits: shared layout authoring is a dedicated scope; page body editor does not render shared components until generated preview. Undo history resets on scope switches. Only existing supported visual blocks plus footer, single shared header/footer, static output and 50-page cap. No general linked component library, cross-page basket state, production hosting or dynamic services yet.
+
 ## Next task
 
-M2: multi-page authoring and shared components, including page tree, navigation, per-page content, synced header/footer and independent route exports. M2 remains in progress; versioned undo history and advanced asset library remain planned.
+M2: expand the visual component library and per-component styling/spacing controls, reusable section compositions, and media asset management. Then review M2 exit criteria and prepare pilot categories in M3.

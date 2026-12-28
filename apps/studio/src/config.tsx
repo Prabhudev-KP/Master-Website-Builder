@@ -2,12 +2,13 @@ import type {Config} from '@puckeditor/core';
 import type {TrialProps} from './trial.ts';
 import type {Brand} from './branding.ts';
 import {mix} from './branding.ts';
-export function makeConfig(brand:Brand):Config<TrialProps>{
+import type {PageMeta} from './pages.ts';
+export function makeConfig(brand:Brand,pages:PageMeta[]=[]):Config<TrialProps>{
 const colors={canvas:brand.palette.background,ink:brand.palette.foreground,accent:brand.palette.accent,line:mix(brand.palette.background,brand.palette.foreground,.18)};
 const frame = {fontFamily:brand.font==='classic'?'Georgia, serif':'system-ui, sans-serif',color:colors.ink,background:colors.canvas};
 return {
   categories:{
-    layout:{title:'Layout',components:['Header','Hero','Menu']},
+    layout:{title:'Layout',components:['Header','Hero','Menu','Footer']},
     content:{title:'Content',components:['Logo','NavItem','Dish','Paragraph']},
   },
   root:{render:({children})=><div style={{...frame,minHeight:'100vh'}}>{children}</div>},
@@ -22,7 +23,7 @@ return {
       </header>,
     },
     Logo:{label:'Brand name',fields:{name:{type:'text'}},defaultProps:{name:'Copperleaf'},render:({name})=><div style={{display:'flex',alignItems:'center',gap:10,fontSize:23,fontWeight:800,color:colors.accent}}>{brand.logo&&<img src={brand.logo} alt={name+' logo'} style={{width:brand.logoSize,height:brand.logoSize,objectFit:'contain'}}/>}{name}</div>},
-    NavItem:{label:'Navigation item',fields:{label:{type:'text'},target:{type:'select',label:'Link to',options:[{label:'No link',value:'none'},{label:'Page top',value:'home'},{label:'Menu section',value:'menu'},{label:'About section',value:'about'}]}},defaultProps:{label:'New link',target:'none'},render:({label})=><span style={{fontSize:14,fontWeight:600,padding:'8px 4px',display:'inline-block'}}>{label}</span>},
+    NavItem:{label:'Navigation item',fields:{label:{type:'text'},target:{type:'select',label:'Link to',options:[{label:'No link',value:'none'},{label:'Page top',value:'home'},{label:'Menu section',value:'menu'},{label:'About section',value:'about'},...pages.map(p=>({label:p.title+' ('+p.path+')',value:'page:'+p.id}))]}},defaultProps:{label:'New link',target:'none'},render:({label})=><span style={{fontSize:14,fontWeight:600,padding:'8px 4px',display:'inline-block'}}>{label}</span>},
     Hero:{
       fields:{eyebrow:{type:'text'},title:{type:'textarea'},description:{type:'textarea'}},
       defaultProps:{eyebrow:'WELCOME',title:'Your headline',description:'Add a short description.'},
@@ -47,6 +48,7 @@ return {
         <h3 style={{margin:'0 0 6px',fontSize:18}}>{name}</h3><p style={{fontSize:13,margin:'0 0 14px',opacity:.85}}>{description}</p><strong style={{color:colors.accent}}>{new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(price)}</strong>
       </article>,
     },
+    Footer:{fields:{text:{type:'textarea'}},defaultProps:{text:brand.name},render:({text})=><footer style={{padding:'24px clamp(18px,5vw,64px)',borderTop:'1px solid '+colors.line,overflowWrap:'anywhere'}}>{text}</footer>},
     Paragraph:{fields:{text:{type:'textarea'}},defaultProps:{text:'Add your text.'},render:({text})=><p style={{margin:20,lineHeight:1.7,overflowWrap:'anywhere'}}>{text}</p>},
   },
 };

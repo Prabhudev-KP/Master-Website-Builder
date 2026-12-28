@@ -21,4 +21,5 @@ jobs:
       - run: pnpm build
       - run: pnpm test:studio
       - run: pnpm test:storage
+      - run: pnpm test:pages
       - run: pnpm demo

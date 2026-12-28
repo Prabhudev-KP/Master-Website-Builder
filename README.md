@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.4 · 28 December 2026** · Visual workspace development underway
+**v0.0.5 · 28 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -15,6 +15,12 @@ Build a site by choosing its purpose, adding only the features it needs, editing
 7. [Editor evaluation and screenshot](docs/EDITOR-TRIAL.md)
 
 **First proof** — export a portfolio and a café menu using the same editor. Add a basket to the café, remove it, and prove the basket disappeared from the exported source and build. A visual toggle alone does not pass.
+
+## Multi-page editing
+
+Open a draft and choose **Pages & layout**. Create pages with unique URLs (including nested paths), titles and SEO descriptions. Use **Active page** to switch between independently editable page bodies. Page settings allow duplicate, rename, URL editing and confirmed deletion; deleting a page clears links targeting its stable ID. The home route cannot be deleted or moved.
+
+Enable shared header and footer to move the first home header into a dedicated shared layout and create a footer if missing. Edit the shared layout in its own scope; **Add missing page links** inserts links to all pages without overwriting existing items. Nav items can target specific page IDs, so URL changes update the generated links automatically. Page bodies do not display shared components in the visual editor; the full generated preview displays them. Undo/redo applies within the currently selected editor scope and resets when switching scopes. The generated static ZIP includes one index.html per route; serve it with a static HTTP server. Shared header/footer, page routes and per-page SEO are included in portable JSON and workspace backups. Keep v0.0.5 backups separate from older builder versions, which do not understand the new page fields.
 
 ## Project storage and backups
 
@@ -49,6 +55,7 @@ pnpm exec playwright install chromium
 pnpm test:browser
 pnpm test:studio
 pnpm test:storage
+pnpm test:pages
 ```
 
 Optional: set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an existing compatible Chromium executable. See progress for remaining gates. No database, paid AI account, production deployment or payment service is required.

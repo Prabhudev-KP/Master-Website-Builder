@@ -3,6 +3,7 @@ import {renderStatic} from '../../../packages/export-static/render.ts';
 import {resolveFeatures} from '../../../packages/resolver/index.ts';
 import {toPortable,buildWebsite,previewHTML} from './portable.ts';
 import type {WorkspaceProject,ExportOptions} from './projects.ts';
+import {pageList} from './pages.ts';
 import type {Project} from '../../../packages/schema/index.ts';
 export function download(name:string,data:string|Uint8Array,type:string){
   const blob=new Blob([typeof data==='string'?data:Uint8Array.from(data)],{type});
@@ -13,16 +14,18 @@ export function ExportPanel({project,options,onChange,onClose}:{project:Workspac
   const dialog=useRef<HTMLDivElement>(null);
   useEffect(()=>{const previous=document.activeElement as HTMLElement|null;dialog.current?.querySelector('button')?.focus();return ()=>{previous?.focus();};},[]);
   const [mobile,setMobile]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
-  const hasMenu=project.data.content.some(n=>n.type==='Menu');
+  const [pageId,setPageId]=useState('home');const [anchor,setAnchor]=useState('');const iframe=useRef<HTMLIFrameElement>(null);
+  const hasMenu=pageList(project).some(p=>p.data.content.some(n=>n.type==='Menu'));
+  useEffect(()=>{const listener=(e:MessageEvent)=>{if(e.source===iframe.current?.contentWindow&&e.origin==='null'&&e.data?.type==='mwb-preview-page'&&pageList(project).some(p=>p.id===e.data.id)){setAnchor(typeof e.data.anchor==='string'?e.data.anchor:'');setPageId(e.data.id);}};window.addEventListener('message',listener);return ()=>window.removeEventListener('message',listener);},[project]);
   const result=useMemo(()=>{
     let p:Project|undefined;
     try{
       p=toPortable(project,options);
       const features=resolveFeatures(p).selected;
       const rendered=renderStatic(p);
-      return {p,features,rendered,html:previewHTML(p),error:''};
+      return {p,features,rendered,html:previewHTML(p,pageId,anchor),error:''};
     }catch(e){return {p,error:e instanceof Error?e.message:'Unable to build this project'};}
-  },[project,options]);
+  },[project,options,pageId,anchor]);
   const files=result.rendered?[...result.rendered.files,...result.rendered.binaryFiles].sort(([a],[b])=>a.localeCompare(b)):[];
   async function handleExport(kind:'zip'|'manifest'){
     if(!result.p||result.error)return;
@@ -46,6 +49,6 @@ export function ExportPanel({project,options,onChange,onClose}:{project:Workspac
   <button className="secondary full" disabled={!result.p} onClick={()=>result.p&&download(slug(project.brand.name)+'-project.json',JSON.stringify(result.p,null,2),'application/json')}>Save editable project JSON <span>↓</span></button>
   <button className="secondary full" disabled={busy||!!result.error} onClick={()=>void handleExport('manifest')}>Download build report <span>↓</span></button>
   {notice&&<p role="status" className="muted">{notice}</p>}<p className="muted">ZIP contains deployable files only. Store the project JSON separately for re-import. Hosting is a separate step.</p>
-  </section></aside><main className="export-card exported-preview"><div className="section-title"><div><h2>Generated website</h2><p className="muted">Interactive isolated preview. External enquiry links are disabled here.</p></div><div className="preview-switch"><button className={!mobile?'selected':''} onClick={()=>setMobile(false)}>Desktop</button><button className={mobile?'selected':''} onClick={()=>setMobile(true)}>Mobile</button></div></div>
-  {result.html?<iframe title="Generated website preview" sandbox="allow-scripts" srcDoc={result.html} style={{width:mobile?'min(390px, 100%)':'100%'}}/>:<div className="export-empty">Resolve the export issue to preview your website.</div>}</main></div></div>;
+  </section></aside><main className="export-card exported-preview"><div className="section-title"><div><h2>Generated website</h2><p className="muted">Interactive isolated preview. External enquiry links are disabled here.</p></div><div className="preview-switch"><select aria-label="Preview page" value={pageId} onChange={e=>{setAnchor('');setPageId(e.target.value);}}>{pageList(project).map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select><button className={!mobile?'selected':''} onClick={()=>setMobile(false)}>Desktop</button><button className={mobile?'selected':''} onClick={()=>setMobile(true)}>Mobile</button></div></div>
+  {result.html?<iframe ref={iframe} title="Generated website preview" sandbox="allow-scripts" srcDoc={result.html} style={{width:mobile?'min(390px, 100%)':'100%'}}/>:<div className="export-empty">Resolve the export issue to preview your website.</div>}</main></div></div>;
 }

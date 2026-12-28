@@ -2,10 +2,12 @@ import {defaultBrand,validateBrand} from './branding.ts';
 import type {Brand} from './branding.ts';
 import {sample,validateTrial} from './trial.ts';
 import type {TrialData} from './trial.ts';
+import {validateSite} from './pages.ts';
+import type {SitePages} from './pages.ts';
 export type Preset='cafe'|'portfolio'|'landing'|'blank';
 export type ExportOptions={basket:boolean;message:boolean;destination:string};
 export const defaultExportOptions:ExportOptions={basket:false,message:false,destination:''};
-export type WorkspaceProject={id:string;preset:Preset;brand:Brand;data:TrialData;updated:number;exportOptions?:ExportOptions};
+export type WorkspaceProject={id:string;preset:Preset;brand:Brand;data:TrialData;updated:number;exportOptions?:ExportOptions;site?:SitePages};
 export const projectKey='mwb-workspace-v2';
 export function starter(preset:Preset,brand:Brand):TrialData{
   const data=structuredClone(sample);
@@ -29,7 +31,7 @@ export function validateProject(input:unknown):WorkspaceProject{
   if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Invalid project');
   const p=input as WorkspaceProject;
   if(!['cafe','portfolio','landing','blank'].includes(p.preset)||typeof p.id!=='string'||!p.id||p.id.length>120||!Number.isSafeInteger(p.updated)||p.updated<0)throw new Error('Invalid project metadata');
-  return {id:p.id,preset:p.preset,brand:validateBrand(p.brand),data:validateTrial(p.data),updated:p.updated,exportOptions:validateOptions(p.exportOptions)};
+  const data=validateTrial(p.data);return {id:p.id,preset:p.preset,brand:validateBrand(p.brand),data,updated:p.updated,exportOptions:validateOptions(p.exportOptions),...(p.site!==undefined?{site:validateSite(p.site,data)}:{})};
 }
 export function validateProjects(input:unknown):WorkspaceProject[]{
   if(!Array.isArray(input)||input.length>500)throw new Error('Invalid project list (maximum 500 projects)');

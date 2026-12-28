@@ -3,11 +3,12 @@ import type { Data, Slot } from '@puckeditor/core';
 export type TrialProps = {
   Header:{logo:Slot;navigation:Slot;compact:'yes'|'no'};
   Logo:{name:string};
-  NavItem:{label:string;target?:'home'|'menu'|'about'|'none'};
+  NavItem:{label:string;target?:'home'|'menu'|'about'|'none'|`page:${string}`};
   Hero:{eyebrow:string;title:string;description:string};
   Menu:{title:string;items:Slot;columns:'1'|'2'};
   Dish:{name:string;description:string;price:number};
   Paragraph:{text:string};
+  Footer:{text:string};
 };
 export type TrialData = Data<TrialProps>;
 export const sample:TrialData={
@@ -30,7 +31,7 @@ export function validateTrial(input:unknown):TrialData {
   if(!record(input)||!Array.isArray(input.content)||!record(input.root))throw new Error('Invalid editor snapshot');
   if(input.zones && (!record(input.zones)||Object.keys(input.zones).length))throw new Error('Legacy drop zones are unsupported');
   const seen=new Set<string>();
-  const types=['Header','Logo','NavItem','Hero','Menu','Dish','Paragraph'];
+  const types=['Header','Logo','NavItem','Hero','Menu','Dish','Paragraph','Footer'];
   const slots=(value:unknown,allowed:string[],depth:number)=>{
     if(!Array.isArray(value)||value.length>100||depth>12)throw new Error('Invalid component slot');
     for(const item of value){
@@ -42,11 +43,11 @@ export function validateTrial(input:unknown):TrialData {
       switch(item.type){
         case 'Header':if(!['yes','no'].includes(String(p.compact)))throw new Error('Invalid header setting');slots(p.logo,['Logo'],depth+1);slots(p.navigation,['NavItem'],depth+1);break;
         case 'Logo':requireStrings(['name']);break;
-        case 'NavItem':requireStrings(['label']);if(p.target!==undefined&&!['home','menu','about','none'].includes(String(p.target)))throw new Error('Invalid navigation target');break;
+        case 'NavItem':requireStrings(['label']);if(p.target!==undefined&&!['home','menu','about','none'].includes(String(p.target))&&!(typeof p.target==='string'&&/^page:[a-z][a-z0-9_-]{0,63}$/.test(p.target)))throw new Error('Invalid navigation target');break;
         case 'Hero':requireStrings(['eyebrow','title','description']);break;
         case 'Menu':requireStrings(['title']);if(!['1','2'].includes(String(p.columns)))throw new Error('Invalid columns');slots(p.items,['Dish'],depth+1);break;
         case 'Dish':requireStrings(['name','description']);if(typeof p.price!=='number'||!Number.isFinite(p.price)||p.price<0||p.price>1e6)throw new Error('Invalid price');break;
-        case 'Paragraph':requireStrings(['text']);break;
+        case 'Footer':case 'Paragraph':requireStrings(['text']);break;
       }
     }
   };

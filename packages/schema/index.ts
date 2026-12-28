@@ -15,7 +15,8 @@ const block = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('paragraph'), text:optionalText }),
   z.strictObject({ type: z.literal('header'), logo: z.array(id).max(100), navigation:z.array(id).max(100), compact:z.boolean() }),
   z.strictObject({ type: z.literal('logo'), name:optionalText }),
-  z.strictObject({ type: z.literal('navItem'), label:optionalText, target:z.enum(['home','menu','about','none']) }),
+  z.strictObject({ type: z.literal('navItem'), label:optionalText, target:z.union([z.enum(['home','menu','about','none']),z.string().regex(/^page:[a-z][a-z0-9_-]{0,63}$/)]) }),
+  z.strictObject({ type: z.literal('footer'), text:optionalText }),
   z.strictObject({ type: z.literal('hero'), eyebrow:optionalText, title:optionalText, description:optionalText }),
   z.strictObject({ type: z.literal('dish'), name:optionalText, description:optionalText, priceMinor:money }),
   z.strictObject({ type: z.literal('section'), children: z.array(id).max(100) }),
@@ -43,7 +44,8 @@ export const ProjectSchema = z.strictObject({
   providers: z.record(featureId, featureId),
   theme: z.strictObject({ accent: color, background: color, foreground: color, secondary:color.optional(), font:z.enum(['modern','classic']).optional() }),
   branding:z.strictObject({name,tagline:z.string().max(180),logo:png,logoSize:z.number().int().min(24).max(96),mode:z.enum(['light','dark'])}).optional(),
-  pages: z.array(z.strictObject({ id, path: route, title: name, root: z.array(id).max(100) })).min(1).max(100),
+  pages: z.array(z.strictObject({ id, path: route, title: name, description:z.string().max(320).optional(), root: z.array(id).max(100) })).min(1).max(100),
+  shared:z.strictObject({header:id.optional(),footer:id.optional()}).optional(),
   nodes: z.record(id, block),
   collections: z.record(id, collection),
   order: z.strictObject({ destination: z.string().regex(/^[1-9][0-9]{7,14}$/).optional() }).optional(),
@@ -78,6 +80,8 @@ export const ProjectSchema = z.strictObject({
     stack.delete(key);
   }
   p.pages.forEach(page=>page.root.forEach(key=>visit(key,0)));
+  for(const type of ['header','footer'] as const){const key=p.shared?.[type];if(key){if(p.nodes[key]?.type!==type)issue('Invalid shared layout type',['shared',type]);visit(key,0);}}
+  for(const [key,b] of Object.entries(p.nodes))if(b.type==='navItem'&&b.target.startsWith('page:')&&!p.pages.some(page=>page.id===b.target.slice(5)))issue('Missing navigation page',['nodes',key,'target']);
   for (const key of Object.keys(p.nodes)) if (!seen.has(key)) issue('Unreachable block', ['nodes',key]);
 });
 

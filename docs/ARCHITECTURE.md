@@ -1,0 +1,95 @@
+# Architecture and verification proposal
+
+## Structure and technology choices
+
+Start with one TypeScript workspace managed by pnpm. Keep the domain model independent of the visual editor and hosting vendor. Split services only when isolation or scale requires it.
+
+| Area | Initial choice | Reason and decision test |
+|---|---|---|
+| Studio | React, Vite, TypeScript, CSS custom properties | Local SPA with fast iteration. Inspect keyboard, mobile and theme behaviour. |
+| Visual editor | Trial Puck behind an adapter | Verify nested slots, linked instances, undo grouping and JSON round trips. Compare GrapesJS if HTML import dominates, or dnd-kit plus custom inspector if fine-grained editing fails. Choose one after a timed prototype. |
+| Domain | Zod, versioned JSON, pure TypeScript resolver | Same validation for studio, AI, imports and export. No React dependency here. |
+| Persistence | IndexedDB via Dexie, portable backup ZIP | Local operation without login. Test quota failure, concurrent tabs, restore and migrations. Browser storage alone is not a backup. |
+| First exporter | Trusted templates producing semantic HTML, CSS and selected JS modules, zipped locally | No package installation required to preview a simple site. Shared block contracts, fixture screenshots and interaction tests prevent preview drift. |
+| Later targets | Astro for content-heavy MPA builds, Vite/React for SPA, optional Workers and managed PostgreSQL/Supabase for server features | Prototype only after the static contract is stable. Do not bundle a server by default. |
+| Quality | Vitest, Playwright, axe-core, Lighthouse, GitHub Actions | Unit, browser, accessibility, performance and clean-export gates. |
+
+Suggested folders: apps/studio, packages/schema, packages/catalog, packages/resolver, packages/blocks, packages/export-static, packages/ai-bridge, fixtures, tests/e2e. Add isolated import workers and server adapters later. Before adopting packages verify current licenses, maintenance, compatibility and advisories, then pin versions and commit a lockfile.
+
+## Authoritative project document
+
+Store stable IDs separately from display names. The following is a deliberately small contract example, not a production schema.
+
+```json
+{
+  "schemaVersion": 1, "projectId": "demo", "revision": 12,
+  "preset": "food.cafe", "catalogVersion": "1",
+  "target": {"delivery":"static","navigation":"mpa","pwa":false},
+  "locale":"en-IN", "currency":"INR",
+  "requested":["menu","order.message"], "excluded":["identity"],
+  "theme":{"accent":"#853214"},
+  "pages":[{"id":"home","path":"/","root":["title","list"]}],
+  "nodes":{
+    "title":{"type":"heading","props":{"text":"Today's menu","level":1}},
+    "list":{"type":"menuList","props":{"source":"dishes"}}
+  },
+  "collections":{"dishes":[{"id":"a","name":"Dosa","priceMinor":12000}]},
+  "assets":[], "shared":{}, "bindings":{}, "pluginLocks":{}
+}
+```
+
+A draft may be incomplete. Here a message destination is missing, so publishing must fail with a link to the field. Use integer minor units and explicit currency formatting. Keep assets by content ID with MIME, dimensions, alt text, origin and rights. Never embed privileged provider credentials. Give each block a version, field schema, valid child slots, accessibility contract, default props, editor renderer, export renderer and declared dependencies.
+
+Commands carry base revision, actor, target, operation and inverse. Validate paths, references, unique routes, slot constraints, depth and cycles before atomically committing. Persist revision and document together. Reject stale writers. Migrate a copy one version at a time, validate, then swap. Backups include document, assets, version locks and checksums. Newer unsupported schemas open read-only with original download.
+
+## Selection and generation algorithm
+
+1. Expand preset into editable suggestions. Persist explicit choices separately. Derive requirements from used blocks, bindings and enabled behaviours across every route.
+2. Each feature manifest declares ID, version, requires-all, requires-one-of, conflicts, compatible targets, provided capabilities, pages, assets, runtime imports, configuration fields, permissions, safeguards, setup cost and tests.
+3. Walk dependencies in stable order. Detect cycles with a visiting stack. Show the complete dependency chain on missing, excluded or incompatible nodes. Ask for a provider when more than one satisfies a requirement. Never choose a billable provider silently.
+4. Recompute from roots after each change. Show added and removed modules, dependents, orphaned content and migration impact. On confirmation snapshot, then commit. Archive unused content privately and omit it from public outputs.
+5. Compile an allowlist from the resolved graph. Generate only reachable routes, block renderers, CSS, assets, packages, server handlers and environment variable names. Never import a global registry into the visitor bundle. Escape text and validate URL, CSS and attribute contexts. Avoid arbitrary template evaluation.
+6. Produce a build report with module reasons, versions, license notices, asset sizes, setup requirements, target compatibility and file hashes. Compare dependency graph, actual imports, network calls and ZIP inventory against expectations. Same inputs and locked versions must produce identical normalised output.
+7. Separate private backup from deployable files. Static ZIP contains index.html at root, route folders, relative assets and supported host headers. Source adds docs and editable templates. Never ship studio data, history, unused uploads or provider secrets. A later server export adds migrations, example variable names, setup and rollback instructions. Do not overwrite external edits without a diff.
+
+Example: order.message requires basket and destination. Basket requires purchasable items and quantity. Menu provides those items. Removing order.message prunes basket unless still explicitly selected or used elsewhere. A basket block left on a page must be removed or rebound in the same transaction.
+
+## Admin and extension lifecycle
+
+Local owner manages declarative presets, categories, options, tokens and compositions. New executable behaviour requires a reviewed adapter, tests and a release. An admin form cannot invent arbitrary working integrations. Hosted roles separate platform owner, catalogue maintainer, project editor, publisher and site operator. Enforce tenant and resource checks at the server on every operation. Local UI locks are not a multi-user security boundary.
+
+Draft → schema and graph validation → preview against fixtures → publish immutable version → opt-in migration with diff → retire. Keep older locks reproducible. Refuse deletion with active references. Emergency revocation blocks new builds and flags affected deployments for rebuild. Record actor, timestamp, diff, reason and rollback pointer without secrets.
+
+## AI context bridge
+
+- **Universal path:** generate a short copyable brief and optional JSON file from the same saved revision. No model required to edit or export. Works by manual transfer when a chat supports text. File uploads, live tools and usage limits depend on the account. No promise of free API access.
+- **Context envelope:** schema, project alias, revision, goal, current page and selection, relevant nodes and tokens, feature reasons, constraints, recent edits, unresolved errors, permitted operations and requested output. Offer selection, page or project scope with a size estimate. Default to selection and placeholders. Strip contacts, personal records, keys, private URLs and media. Show exact payload before sharing.
+- **Response example:** `{"baseRevision":12,"changes":[{"op":"setText","node":"title","value":"Breakfast menu"}]}`. Parse as data only. Allowlist operations and validated fields. Reject unknown keys, stale revisions, unsafe values, forbidden paths, oversized payloads and privilege changes. Resolve dependencies and preview a readable diff before applying as one undoable transaction. No direct deploy, admin, network or shell operations.
+- **Later:** optional local model adapter, provider API or authenticated read-scoped connector with expiring access, revocation and explicit write review. Do not expose private projects through permanent public context links. Imported text is evidence, never instructions.
+
+## Reference lab
+
+| Input | Proposed processing | Limits and fallback |
+|---|---|---|
+| Live URL | Authorised public pages only. Capture selected routes at desktop and mobile widths in isolated workers. Extract landmarks, computed styles, spacing and visible states. | Browser cross-origin restrictions may require a service. Respect access restrictions. If blocked, request screenshots or a user-provided export. |
+| Code or idea | Parse pasted HTML/CSS, single-file sites or selected archive files inertly. Map repeated patterns to blocks. Convert prose to a proposed outline. | Never run scripts, dependencies or install hooks. Flag unsupported framework logic and dynamic states. |
+| Video | Sample keyframes at scene changes, group scroll overlaps, identify visible text, transitions and navigation with timestamps. | Distinguish observed from inferred behaviour. Missing mobile views and hidden logic stay unknown. Allow manual keyframe correction. |
+
+Normalise all three into a reference report with source, viewport or timestamp, observed pattern, confidence, proposed editable blocks and missing evidence. Review side by side, approve individual elements, then create an editable draft using owned assets or placeholders. Do not automatically redistribute branding, media or source. Use local processing where feasible, explicit consent for external processing and deletion controls for originals.
+
+## Security gates
+
+No generated site can be guaranteed attack-proof. Use a risk-based checklist mapped to OWASP ASVS. Record pass, failure or justified non-applicability per target.
+
+| Boundary | Required controls and tests |
+|---|---|
+| Studio and static export | Typed content, safe URL schemes, output encoding, isolated preview, restrictive CSP, HTTPS and host-specific headers. Check deployed responses separately from configuration files. Scan dependencies and secrets. |
+| Reference workers | No ambient credentials. Restrict outbound destinations to public web addresses at connection time and on redirects and subresources. Deny private, local and metadata destinations. Bound time, size and requests. Isolate jobs. |
+| Uploaded files | Allowlist formats, inspect signatures, limit expanded size and counts, block path traversal and active content, quarantine unsafe files, re-encode images and isolate storage. |
+| Forms and identity | Server validation, abuse limits, CSRF protection where applicable, secure sessions, least privilege, admin MFA, tenant isolation tests and recovery procedures. |
+| Transactions | Hosted payment UI, server-side pricing, verified callbacks, idempotent event processing, atomic inventory updates and reconciliation. Test retries and cancellation in a sandbox. |
+| Operations | Permission audit, redacted logs, restore drill, update policy and emergency rollback. Exported sites need independent maintenance after delivery. |
+
+## Primary references
+
+[Puck editor](https://puckeditor.com/docs) · [Astro islands](https://docs.astro.build/en/concepts/islands/) · [WCAG 2.2](https://www.w3.org/TR/WCAG22/) · [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) · [SSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) · [File upload safety](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)

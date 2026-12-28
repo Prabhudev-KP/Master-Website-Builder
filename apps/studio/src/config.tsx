@@ -22,7 +22,7 @@ return {
       </header>,
     },
     Logo:{label:'Brand name',fields:{name:{type:'text'}},defaultProps:{name:'Copperleaf'},render:({name})=><div style={{display:'flex',alignItems:'center',gap:10,fontSize:23,fontWeight:800,color:colors.accent}}>{brand.logo&&<img src={brand.logo} alt={name+' logo'} style={{width:brand.logoSize,height:brand.logoSize,objectFit:'contain'}}/>}{name}</div>},
-    NavItem:{label:'Navigation item',fields:{label:{type:'text'}},defaultProps:{label:'New link'},render:({label})=><span style={{fontSize:14,fontWeight:600,padding:'8px 4px',display:'inline-block'}}>{label}</span>},
+    NavItem:{label:'Navigation item',fields:{label:{type:'text'},target:{type:'select',label:'Link to',options:[{label:'No link',value:'none'},{label:'Page top',value:'home'},{label:'Menu section',value:'menu'},{label:'About section',value:'about'}]}},defaultProps:{label:'New link',target:'none'},render:({label})=><span style={{fontSize:14,fontWeight:600,padding:'8px 4px',display:'inline-block'}}>{label}</span>},
     Hero:{
       fields:{eyebrow:{type:'text'},title:{type:'textarea'},description:{type:'textarea'}},
       defaultProps:{eyebrow:'WELCOME',title:'Your headline',description:'Add a short description.'},
@@ -44,7 +44,7 @@ return {
       label:'Menu item',fields:{name:{type:'text'},description:{type:'textarea'},price:{type:'number',min:0,max:1000000}},
       defaultProps:{name:'New dish',description:'Add a description.',price:100},
       render:({name,description,price})=><article style={{border:'1px solid '+colors.line,borderRadius:14,padding:18,background:colors.canvas,minWidth:0,overflowWrap:'anywhere'}}>
-        <h3 style={{margin:'0 0 6px',fontSize:18}}>{name}</h3><p style={{fontSize:13,margin:'0 0 14px',opacity:.85}}>{description}</p><strong style={{color:colors.accent}}>{new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(price)}</strong>
+        <h3 style={{margin:'0 0 6px',fontSize:18}}>{name}</h3><p style={{fontSize:13,margin:'0 0 14px',opacity:.85}}>{description}</p><strong style={{color:colors.accent}}>{new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(price)}</strong>
       </article>,
     },
     Paragraph:{fields:{text:{type:'textarea'}},defaultProps:{text:'Add your text.'},render:({text})=><p style={{margin:20,lineHeight:1.7,overflowWrap:'anywhere'}}>{text}</p>},

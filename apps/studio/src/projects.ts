@@ -3,7 +3,9 @@ import type {Brand} from './branding.ts';
 import {sample,validateTrial} from './trial.ts';
 import type {TrialData} from './trial.ts';
 export type Preset='cafe'|'portfolio'|'landing'|'blank';
-export type WorkspaceProject={id:string;preset:Preset;brand:Brand;data:TrialData;updated:number};
+export type ExportOptions={basket:boolean;message:boolean;destination:string};
+export const defaultExportOptions:ExportOptions={basket:false,message:false,destination:''};
+export type WorkspaceProject={id:string;preset:Preset;brand:Brand;data:TrialData;updated:number;exportOptions?:ExportOptions};
 export const projectKey='mwb-workspace-v2';
 export function starter(preset:Preset,brand:Brand):TrialData{
   const data=structuredClone(sample);
@@ -11,7 +13,7 @@ export function starter(preset:Preset,brand:Brand):TrialData{
   const header=data.content[0]!;
   if(header.type==='Header'){
     header.props.logo=[{type:'Logo',props:{id:'logo',name:brand.name}}];
-    header.props.navigation=[{type:'NavItem',props:{id:'nav-home',label:'Home'}},{type:'NavItem',props:{id:'nav-content',label:preset==='cafe'?'Menu':'About'}}];
+    header.props.navigation=[{type:'NavItem',props:{id:'nav-home',label:'Home',target:'home'}},{type:'NavItem',props:{id:'nav-content',label:preset==='cafe'?'Menu':'About',target:preset==='cafe'?'menu':'about'}}];
   }
   const hero=data.content[1]!;
   if(hero.type==='Hero'){hero.props.eyebrow=brand.name;hero.props.title=brand.tagline||'Welcome to '+brand.name;hero.props.description=preset==='cafe'?'Discover our menu and visit us.':preset==='portfolio'?'Explore my work, ideas and experience.':'Discover what we do.';}
@@ -22,9 +24,10 @@ export function starter(preset:Preset,brand:Brand):TrialData{
 export function newProject(preset:Preset,brand:Brand):WorkspaceProject{
   return {id:crypto.randomUUID(),preset,brand:validateBrand(brand),data:starter(preset,brand),updated:Date.now()};
 }
+export function validateOptions(o:unknown):ExportOptions{if(!o)return {...defaultExportOptions};const v=o as ExportOptions;if(typeof v.basket!=='boolean'||typeof v.message!=='boolean'||typeof v.destination!=='string'||v.destination.length>15||!/^[0-9]*$/.test(v.destination)||v.message&&!v.basket)throw new Error('Invalid export preferences');return {...v};}
 export function loadProjects():WorkspaceProject[]{
   const raw=localStorage.getItem(projectKey);
-  if(raw){const items=JSON.parse(raw) as WorkspaceProject[];if(!Array.isArray(items))throw new Error('Invalid project list');return items.map(p=>{if(!['cafe','portfolio','landing','blank'].includes(p.preset)||typeof p.id!=='string'||typeof p.updated!=='number')throw new Error('Invalid project metadata');return {...p,brand:validateBrand(p.brand),data:validateTrial(p.data)};});}
+  if(raw){const items=JSON.parse(raw) as WorkspaceProject[];if(!Array.isArray(items))throw new Error('Invalid project list');return items.map(p=>{if(!['cafe','portfolio','landing','blank'].includes(p.preset)||typeof p.id!=='string'||typeof p.updated!=='number')throw new Error('Invalid project metadata');return {...p,brand:validateBrand(p.brand),data:validateTrial(p.data),exportOptions:validateOptions(p.exportOptions)};});}
   const legacy=localStorage.getItem('mwb-editor-lab-v1');
   if(legacy)return [{id:'legacy-cafe',preset:'cafe',brand:defaultBrand,data:validateTrial(JSON.parse(legacy)),updated:Date.now()}];
   return [];

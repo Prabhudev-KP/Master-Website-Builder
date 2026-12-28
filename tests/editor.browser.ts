@@ -5,12 +5,21 @@ import type { AddressInfo } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
+import {unzipSync,strFromU8} from 'fflate';
 
 test('editor lab: nested editing, pointer reorder, local restore and mobile preview',async()=>{
   const root=resolve('apps/studio/dist');
+  let generated:Record<string,Uint8Array>={};
   const server=createServer(async(req,res)=>{
     try{
       const raw=(req.url??'/').split('?')[0]!;
+      if(raw.startsWith('/generated/')){
+        const path=raw.slice('/generated/'.length)||'index.html';
+        const content=generated[path];if(!content||path==='_headers'){res.writeHead(404).end();return;}
+        res.setHeader('Content-Type',path.endsWith('.png')?'image/png':path.endsWith('.css')?'text/css':path.endsWith('.js')?'application/javascript':'text/html; charset=utf-8');
+        for(const line of strFromU8(generated['_headers']!).split('\n').slice(1)){const i=line.indexOf(':');if(i>0)res.setHeader(line.slice(0,i).trim(),line.slice(i+1).trim());}
+        res.end(content);return;
+      }
       const file=resolve(root,raw==='/'?'index.html':'.'+raw);
       if(!file.startsWith(root+'/')&&!file.startsWith(root+'\\')){res.writeHead(403).end();return;}
       const content=await readFile(file);
@@ -83,6 +92,29 @@ test('editor lab: nested editing, pointer reorder, local restore and mobile prev
     await page.getByRole('button',{name:/Copperleaf Café.*Local draft/}).click();
     await frame.getByText('Rava dosa',{exact:true}).waitFor();
     assert.deepEqual(await frame.locator('h3').allTextContents(),['Filter coffee','Rava dosa']);
+    await page.getByRole('button',{name:'Review & export'}).click();
+    const preview=page.frameLocator('iframe[title="Generated website preview"]');
+    await preview.getByText('Rava dosa',{exact:true}).waitFor();
+    await page.getByLabel('WhatsApp enquiry').check();
+    await page.getByLabel('WhatsApp destination').fill('15550100100');
+    await preview.getByRole('button',{name:'Add Rava dosa'}).click();
+    assert.match(await preview.locator('[data-total]').innerText(),/120\.00/);
+    if(process.env.MWB_SCREENSHOTS)await page.screenshot({path:process.env.MWB_SCREENSHOTS+'/export.png',fullPage:true});
+    const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/Download website ZIP/}).click()]);
+    generated=unzipSync(await readFile((await download.path())!));
+    assert.ok(generated['assets/message.js']);
+    const site=await browser.newPage({viewport:{width:390,height:800}});
+    await site.goto(base+'/generated/');
+    await site.getByRole('button',{name:'Add Rava dosa'}).click();
+    await site.getByRole('button',{name:'Add Rava dosa'}).click();
+    assert.match(await site.locator('[data-total]').innerText(),/240\.00/);
+    assert.equal(await site.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    assert.match(await site.locator('[data-enquiry]').getAttribute('href')??'',/https:\/\/wa\.me\/15550100100/);
+    await site.close();
+    await page.getByLabel('Shopping basket').uncheck();
+    const [plain]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/Download website ZIP/}).click()]);
+    assert.equal(Object.keys(unzipSync(await readFile((await plain.path())!))).some(k=>k.endsWith('.js')),false);
+    await page.getByRole('button',{name:'← Back to editor'}).click();
     await page.getByRole('button',{name:'← Projects'}).click();
     await page.getByRole('button',{name:/Portfolio/}).click();
     await page.getByPlaceholder('e.g. Copperleaf Café').fill('Dev Studio');
@@ -107,6 +139,18 @@ test('editor lab: nested editing, pointer reorder, local restore and mobile prev
     await page.getByRole('button',{name:'Brand settings'}).click();
     await page.getByPlaceholder('e.g. Copperleaf Café').fill('Dev Design');
     await page.getByRole('button',{name:/Save brand & open editor/}).click();
+    await frame.getByAltText('Dev Design logo').waitFor();
+    await frame.getByText('Build with confidence',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Review & export'}).click();
+    await preview.getByAltText('Dev Design logo').waitFor();
+    const [portfolioZip]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/Download website ZIP/}).click()]);
+    generated=unzipSync(await readFile((await portfolioZip.path())!));
+    assert.ok(generated['assets/logo.png']);assert.equal(Object.keys(generated).some(k=>k.endsWith('.js')),false);
+    const [json]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/Save editable project JSON/}).click()]);
+    const backup=await readFile((await json.path())!);
+    await page.getByRole('button',{name:'← Back to editor'}).click();
+    await page.getByRole('button',{name:'← Projects'}).click();
+    await page.getByLabel('Import project JSON').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:backup});
     await frame.getByAltText('Dev Design logo').waitFor();
     await frame.getByText('Build with confidence',{exact:true}).waitFor();
     await page.getByRole('button',{name:'← Projects'}).click();

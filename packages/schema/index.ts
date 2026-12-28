@@ -8,16 +8,23 @@ const route = z.string().regex(/^\/(?:[a-z0-9-]+\/)*[a-z0-9-]*$/).refine(v => v 
 const mail = z.string().email().max(254);
 const name = z.string().min(1).max(120);
 const money = z.number().int().min(0).max(100_000_000);
+const optionalText = z.string().max(4000);
+const png = z.string().max(500000).refine(v=>{if(v==='')return true;if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v))return false;try{return atob(v.slice(22)).startsWith('\x89PNG\r\n\x1a\n');}catch{return false;}},'Invalid PNG logo');
 const block = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('heading'), text, level: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),
-  z.strictObject({ type: z.literal('paragraph'), text }),
+  z.strictObject({ type: z.literal('paragraph'), text:optionalText }),
+  z.strictObject({ type: z.literal('header'), logo: z.array(id).max(100), navigation:z.array(id).max(100), compact:z.boolean() }),
+  z.strictObject({ type: z.literal('logo'), name:optionalText }),
+  z.strictObject({ type: z.literal('navItem'), label:optionalText, target:z.enum(['home','menu','about','none']) }),
+  z.strictObject({ type: z.literal('hero'), eyebrow:optionalText, title:optionalText, description:optionalText }),
+  z.strictObject({ type: z.literal('dish'), name:optionalText, description:optionalText, priceMinor:money }),
   z.strictObject({ type: z.literal('section'), children: z.array(id).max(100) }),
   z.strictObject({ type: z.literal('projects'), source: id }),
-  z.strictObject({ type: z.literal('menuList'), source: id }),
+  z.strictObject({ type: z.literal('menuList'), source: id, title:optionalText.optional(), columns:z.enum(['1','2']).optional() }),
   z.strictObject({ type: z.literal('contact'), email: mail, label: name }),
 ]);
 const collection = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('menu'), items: z.array(z.strictObject({ id, name, description: text, priceMinor: money })).max(1000) }),
+  z.strictObject({ type: z.literal('menu'), items: z.array(z.strictObject({ id, name:optionalText, description:optionalText, priceMinor: money })).max(1000) }),
   z.strictObject({ type: z.literal('projects'), items: z.array(z.strictObject({ id, name, description: text })).max(1000) }),
 ]);
 
@@ -34,7 +41,8 @@ export const ProjectSchema = z.strictObject({
   requested: z.array(featureId).max(100),
   excluded: z.array(featureId).max(100),
   providers: z.record(featureId, featureId),
-  theme: z.strictObject({ accent: color, background: color, foreground: color }),
+  theme: z.strictObject({ accent: color, background: color, foreground: color, secondary:color.optional(), font:z.enum(['modern','classic']).optional() }),
+  branding:z.strictObject({name,tagline:z.string().max(180),logo:png,logoSize:z.number().int().min(24).max(96),mode:z.enum(['light','dark'])}).optional(),
   pages: z.array(z.strictObject({ id, path: route, title: name, root: z.array(id).max(100) })).min(1).max(100),
   nodes: z.record(id, block),
   collections: z.record(id, collection),
@@ -62,6 +70,7 @@ export const ProjectSchema = z.strictObject({
     const b = p.nodes[key]!;
     seen.add(key); stack.add(key);
     if (b.type === 'section') b.children.forEach(child=>visit(child,depth+1));
+    if(b.type==='header'){for(const [keys,type] of [[b.logo,'logo'],[b.navigation,'navItem']] as const)for(const child of keys){if(p.nodes[child]?.type!==type)issue('Invalid header slot type',['nodes',key]);visit(child,depth+1);}}
     if (b.type === 'menuList' || b.type === 'projects') {
       const c = Object.hasOwn(p.collections,b.source) ? p.collections[b.source] : undefined;
       if (!c || c.type !== (b.type === 'menuList' ? 'menu' : 'projects')) issue('Invalid collection binding', ['nodes',key,'source']);

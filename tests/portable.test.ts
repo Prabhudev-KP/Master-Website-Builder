@@ -1,0 +1,55 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {unzipSync,strFromU8} from 'fflate';
+import {toPortable,fromPortable,buildWebsite,previewHTML} from '../apps/studio/src/portable.ts';
+import {newProject} from '../apps/studio/src/projects.ts';
+import {defaultBrand} from '../apps/studio/src/branding.ts';
+import {exportStatic} from '../packages/export-static/index.ts';
+import {parseProject} from '../packages/schema/index.ts';
+const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII=';
+const brand={...defaultBrand,name:'Mysuru Brew',logo:png,tagline:'Made for mornings'};
+test('branded editor conversion preserves ordering, menu data, colours and logo asset',()=>{
+ const draft=newProject('cafe',brand);
+ const p=toPortable(draft);
+ const before=exportStatic(p);
+ assert.equal(p.branding?.logo,png);
+ assert.equal(p.theme.secondary,brand.palette.secondary);
+ assert.deepEqual(p.pages[0]?.root,['header','hero','menu']);
+ assert.equal(before.binaryFiles.get('assets/logo.png')?.[0],137);
+ assert.match(before.files.get('index.html')!,/Mysuru Brew/);
+ assert.match(before.files.get('index.html')!,/Made for mornings/);
+ assert.match(before.files.get('index.html')!,/href="#menu"/);
+ assert.doesNotMatch(before.files.get('index.html')!,/data-basket|<script/);
+ const restored=fromPortable(JSON.parse(JSON.stringify(p)));
+ assert.deepEqual(restored.brand,brand);
+ const after=exportStatic(toPortable(restored));
+ assert.deepEqual(after,before);
+});
+test('select only required basket/message JS and keep project JSON outside deployment ZIP',async()=>{
+ const draft=newProject('cafe',brand);
+ const p=toPortable(draft,{basket:true,message:true,destination:'15550100100'});
+ const browser=await buildWebsite(p);
+ const files=unzipSync(browser.zip);
+ assert.deepEqual(Object.keys(files).sort(),['_headers','assets/basket.css','assets/basket.js','assets/logo.png','assets/message.js','assets/site.css','index.html']);
+ assert.match(strFromU8(files['index.html']!),/data-enquiry="15550100100"/);
+ assert.equal(browser.manifest.files.find(f=>f.path==='assets/logo.png')?.sha256,exportStatic(p).manifest.files.find(f=>f.path==='assets/logo.png')?.sha256);
+ const plain=unzipSync((await buildWebsite(toPortable(draft))).zip);
+ assert.equal(Object.keys(plain).some(k=>k.endsWith('.js')),false);
+ assert.doesNotMatch(strFromU8(plain['index.html']!),/15550100100/);
+ assert.deepEqual(await buildWebsite(p),browser);
+ assert.throws(()=>exportStatic(toPortable(draft,{basket:true,message:true,destination:''})),/destination/);
+});
+test('blank and portfolio omit menu, basket, unused brand asset and unselected JS',()=>{
+ const p=toPortable(newProject('blank',brand));
+ const out=exportStatic(p);assert.equal(out.binaryFiles.size,0);assert.deepEqual(out.manifest.features.map(f=>f.id),['core']);
+ assert.doesNotMatch(out.files.get('index.html')!,/visual-hero|visual-header|<script/);
+ assert.throws(()=>exportStatic(toPortable(newProject('portfolio',brand),{basket:true,message:false,destination:''})),/Basket needs/);
+});
+test('reject malformed asset and unsupported imports; escape edited text in source and preview',()=>{
+ const p=toPortable(newProject('cafe',brand));
+ assert.throws(()=>parseProject({...p,branding:{...p.branding,logo:'data:image/png;base64,YmFk'}}),/Invalid PNG/);
+ assert.throws(()=>fromPortable({...p,requested:['payment']}),/outside/);
+ const changed=parseProject({...p,nodes:{...p.nodes,hero:{type:'hero',eyebrow:'<img src=x>',title:'<script>alert(1)</script>',description:'test'}}});
+ assert.match(exportStatic(changed).files.get('index.html')!,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+ const html=previewHTML(changed);assert.match(html,/Content-Security-Policy/);assert.doesNotMatch(html,/<script>alert\(1\)/);
+});

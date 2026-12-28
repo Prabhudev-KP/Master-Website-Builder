@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.2 · 28 December 2026** · Visual workspace development underway
+**v0.0.3 · 28 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -33,7 +33,7 @@ pnpm demo
 pnpm dev
 ```
 
-Open the localhost address printed by Vite to access the new dashboard, choose a starter, upload a logo, customize the brand palette and open the visual workspace. The editor uses a separate trial format; save/edit/reorder and brand setup are available as early prototypes, and editor export is not connected yet. To explore independent generated websites, the demo command writes three directories under `demo-output/`; serve one with any local static HTTP server. The adjacent manifest JSON contains feature explanations and file hashes. Use the demo message basket only as a simulation. Do not send enquiries to the synthetic number.
+Open the localhost address printed by Vite to access the new dashboard, choose a starter, upload a logo, customize the brand palette and open the visual workspace. Save, edit and reorder components, then choose **Review & export**. Select shopping basket or WhatsApp enquiry only when required by your café. Preview the generated site, download a standalone website ZIP, build report or editable project JSON. Extract the ZIP and serve it with a static HTTP server. Use **Import project JSON** on the dashboard to restore a supported builder project into a new local copy. The JSON may include private brand assets and contact details; keep it separate from public hosting files. To explore independent generated websites, the demo command writes three directories under `demo-output/`; serve one with any local static HTTP server. The adjacent manifest JSON contains feature explanations and file hashes. Use the demo message basket only as a simulation. Do not send enquiries to the synthetic number.
 
 ```sh
 pnpm build

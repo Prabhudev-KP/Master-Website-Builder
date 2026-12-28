@@ -3,7 +3,7 @@ import type { Data, Slot } from '@puckeditor/core';
 export type TrialProps = {
   Header:{logo:Slot;navigation:Slot;compact:'yes'|'no'};
   Logo:{name:string};
-  NavItem:{label:string};
+  NavItem:{label:string;target?:'home'|'menu'|'about'|'none'};
   Hero:{eyebrow:string;title:string;description:string};
   Menu:{title:string;items:Slot;columns:'1'|'2'};
   Dish:{name:string;description:string;price:number};
@@ -42,7 +42,7 @@ export function validateTrial(input:unknown):TrialData {
       switch(item.type){
         case 'Header':if(!['yes','no'].includes(String(p.compact)))throw new Error('Invalid header setting');slots(p.logo,['Logo'],depth+1);slots(p.navigation,['NavItem'],depth+1);break;
         case 'Logo':requireStrings(['name']);break;
-        case 'NavItem':requireStrings(['label']);break;
+        case 'NavItem':requireStrings(['label']);if(p.target!==undefined&&!['home','menu','about','none'].includes(String(p.target)))throw new Error('Invalid navigation target');break;
         case 'Hero':requireStrings(['eyebrow','title','description']);break;
         case 'Menu':requireStrings(['title']);if(!['1','2'].includes(String(p.columns)))throw new Error('Invalid columns');slots(p.items,['Dish'],depth+1);break;
         case 'Dish':requireStrings(['name','description']);if(typeof p.price!=='number'||!Number.isFinite(p.price)||p.price<0||p.price>1e6)throw new Error('Invalid price');break;

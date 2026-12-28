@@ -54,6 +54,10 @@ Commands carry base revision, actor, target, operation and inverse. Validate pat
 
 Example: order.message requires basket and destination. Basket requires purchasable items and quantity. Menu provides those items. Removing order.message prunes basket unless still explicitly selected or used elsewhere. A basket block left on a page must be removed or rebound in the same transaction.
 
+### Implemented bridge in v0.0.3
+
+The studio adapter converts its controlled editor snapshot to validated schema v1, including nested header slots, menu records, brand tokens and optional raster logo. The pure static renderer runs in both browser and Node; the Node wrapper and browser ZIP adapter compute SHA-256 file hashes. The generated preview uses a sandboxed iframe with its own CSP and no external enquiry navigation. Only selected runtime modules are emitted. A separate editable JSON download can be imported as a new draft for the supported single-page static subset. The editor snapshot and LocalStorage are still provisional; multi-page editing, immutable revisions, IndexedDB, richer asset metadata and migration/recovery remain outstanding.
+
 ## Admin and extension lifecycle
 
 Local owner manages declarative presets, categories, options, tokens and compositions. New executable behaviour requires a reviewed adapter, tests and a release. An admin form cannot invent arbitrary working integrations. Hosted roles separate platform owner, catalogue maintainer, project editor, publisher and site operator. Enforce tenant and resource checks at the server on every operation. Local UI locks are not a multi-user security boundary.

@@ -1,0 +1,51 @@
+import {useMemo,useState,useRef,useEffect} from 'react';
+import {renderStatic} from '../../../packages/export-static/render.ts';
+import {resolveFeatures} from '../../../packages/resolver/index.ts';
+import {toPortable,buildWebsite,previewHTML} from './portable.ts';
+import type {WorkspaceProject,ExportOptions} from './projects.ts';
+import type {Project} from '../../../packages/schema/index.ts';
+export function download(name:string,data:string|Uint8Array,type:string){
+  const blob=new Blob([typeof data==='string'?data:Uint8Array.from(data)],{type});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+const slug=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70)||'website';
+export function ExportPanel({project,options,onChange,onClose}:{project:WorkspaceProject;options:ExportOptions;onChange:(v:ExportOptions)=>void;onClose:()=>void}){
+  const dialog=useRef<HTMLDivElement>(null);
+  useEffect(()=>{const previous=document.activeElement as HTMLElement|null;dialog.current?.querySelector('button')?.focus();return ()=>{previous?.focus();};},[]);
+  const [mobile,setMobile]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+  const hasMenu=project.data.content.some(n=>n.type==='Menu');
+  const result=useMemo(()=>{
+    let p:Project|undefined;
+    try{
+      p=toPortable(project,options);
+      const features=resolveFeatures(p).selected;
+      const rendered=renderStatic(p);
+      return {p,features,rendered,html:previewHTML(p),error:''};
+    }catch(e){return {p,error:e instanceof Error?e.message:'Unable to build this project'};}
+  },[project,options]);
+  const files=result.rendered?[...result.rendered.files,...result.rendered.binaryFiles].sort(([a],[b])=>a.localeCompare(b)):[];
+  async function handleExport(kind:'zip'|'manifest'){
+    if(!result.p||result.error)return;
+    setBusy(true);setNotice('');
+    try{const built=await buildWebsite(result.p);const name=slug(project.brand.name);
+      if(kind==='zip')download(name+'-website.zip',built.zip,'application/zip');
+      else download(name+'-manifest.json',JSON.stringify(built.manifest,null,2),'application/json');
+      setNotice('Download prepared successfully.');
+    }catch(e){setNotice(e instanceof Error?e.message:'Export failed');}finally{setBusy(false);}
+  }
+  return <div ref={dialog} className="export-overlay" onKeyDown={e=>{if(e.key==='Escape')onClose();}} role="dialog" aria-modal="true" aria-label="Website export"><div className="export-head"><div><button className="back" onClick={onClose}>← Back to editor</button><h1>Review & export</h1><p className="muted">Generate a standalone website from your current draft.</p></div><span className="pill">Static HTML / CSS / JS</span></div>
+  <div className="export-grid"><aside className="export-side"><section className="export-card"><h2>Optional functionality</h2><p className="muted">Only selected features and their required dependencies are exported.</p>
+  <label className="feature-option"><input type="checkbox" checked={options.basket} disabled={!hasMenu&&!options.basket} onChange={e=>onChange({...options,basket:e.target.checked,message:e.target.checked&&options.message})}/><span><b>Shopping basket</b><small>Local quantities and totals. Requires a menu.</small></span></label>
+  <label className="feature-option"><input type="checkbox" checked={options.message} disabled={!hasMenu&&!options.message} onChange={e=>onChange({...options,message:e.target.checked,basket:e.target.checked||options.basket})}/><span><b>WhatsApp enquiry</b><small>Prepare a message from the basket; no payment or confirmed order.</small></span></label>
+  {options.message&&<label className="destination">Destination number<input aria-label="WhatsApp destination" placeholder="919876543210" inputMode="numeric" maxLength={15} value={options.destination} onChange={e=>onChange({...options,destination:e.target.value.replace(/\D/g,'')})}/><small>International country code and number, digits only. Published in site source.</small></label>}
+  {!hasMenu&&<p className="muted">Add a Menu component to enable ordering.</p>}
+  {result.features&&<div className="feature-tags">{result.features.map(f=><span key={f}>{f}</span>)}</div>}
+  {result.error&&<p className="warning" role="alert">{result.error}</p>}
+  </section><section className="export-card"><h2>Export files</h2><ul className="file-list">{files.map(([path,content])=><li key={path}><code>{path}</code><small>{Math.ceil((typeof content==='string'?new TextEncoder().encode(content).length:content.byteLength)/102.4)/10} KB</small></li>)}</ul>
+  <button className="primary full" disabled={busy||!!result.error} onClick={()=>void handleExport('zip')}>Download website ZIP <span>↓</span></button>
+  <button className="secondary full" disabled={!result.p} onClick={()=>result.p&&download(slug(project.brand.name)+'-project.json',JSON.stringify(result.p,null,2),'application/json')}>Save editable project JSON <span>↓</span></button>
+  <button className="secondary full" disabled={busy||!!result.error} onClick={()=>void handleExport('manifest')}>Download build report <span>↓</span></button>
+  {notice&&<p role="status" className="muted">{notice}</p>}<p className="muted">ZIP contains deployable files only. Store the project JSON separately for re-import. Hosting is a separate step.</p>
+  </section></aside><main className="export-card exported-preview"><div className="section-title"><div><h2>Generated website</h2><p className="muted">Interactive isolated preview. External enquiry links are disabled here.</p></div><div className="preview-switch"><button className={!mobile?'selected':''} onClick={()=>setMobile(false)}>Desktop</button><button className={mobile?'selected':''} onClick={()=>setMobile(true)}>Mobile</button></div></div>
+  {result.html?<iframe title="Generated website preview" sandbox="allow-scripts" srcDoc={result.html} style={{width:mobile?'min(390px, 100%)':'100%'}}/>:<div className="export-empty">Resolve the export issue to preview your website.</div>}</main></div></div>;
+}

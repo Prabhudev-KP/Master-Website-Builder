@@ -1,6 +1,6 @@
 {
   "name": "master-website-builder",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -24,6 +24,7 @@
   "devDependencies": {
     "@types/node": "24.10.1",
     "eslint": "10.17.0",
+    "fflate": "0.8.2",
     "playwright": "1.62.1",
     "typescript": "5.9.3",
     "typescript-eslint": "8.77.0"

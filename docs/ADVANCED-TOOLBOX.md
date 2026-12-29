@@ -1,7 +1,7 @@
 # A24 / M2-T — Advanced Editing Toolbox (approved scope, planned implementation)
 
 29 December 2026 · Verified baseline v0.0.20 (application commit 8eabd1e335ffcee7901fbdd73f61a0d21660c597; CI 52498157043).
-Dev requested a professional web-design toolbox inspired by supplied Word Home, Insert, Layout, View and right-click screenshots and the supplied Canva feature inventory. This is a distinct **core milestone M2-T**, not a paid plugin, and is required before M3. Finish existing v0.0.21 M2 extension acceptance first; implement v0.0.22–v0.0.39 in order (18 provisional releases). Keep M3–M8 numbering and historical acceptance unchanged. At approval the app stayed v0.0.20. v0.0.21 automated extension acceptance is now verified; resume v0.0.22 after user preview review. See [M2 extension acceptance](M2-EXTENSION-ACCEPTANCE.md). All new controls below are planned, not available yet.
+Dev requested a professional web-design toolbox inspired by supplied Word Home, Insert, Layout, View and right-click screenshots and the supplied Canva feature inventory. This is a distinct **core milestone M2-T**, not a paid plugin, and is required before M3. Finish existing v0.0.21 M2 extension acceptance first; implement v0.0.22–v0.0.39 in order (18 provisional releases). Keep M3–M8 numbering and historical acceptance unchanged. At approval the app stayed v0.0.20. v0.0.21 automated extension acceptance is now verified; v0.0.22 and v0.0.23 automated acceptance now verified. See [M2 extension acceptance](M2-EXTENSION-ACCEPTANCE.md). Remaining controls are planned; see implementation status for verified subset.
 
 ## Evidence and feature gap audit
 
@@ -75,3 +75,8 @@ User-supplied five screenshots and Canva feature list are the primary brief. Fun
 ### Implementation status — v0.0.22 verified
 
 Selection-aware command registry/inspector and contextual quick commands implemented for existing blocks, validated batch style/image/container properties, mixed values and individual resets. Current scope does not include full geometry/effects inspector integration (existing Free positioning remains accessible), text font/effect commands, shapes, context menu or marquee. See [progress](PROGRESS.md) for exact acceptance evidence. Next v0.0.23. 1/18 M2-T releases verified.
+
+
+### Implementation status — v0.0.23 verified
+
+Size & transform inspector; eight composition-canvas handles with drag outline, keyboard resize and aspect lock; rotation handle and numeric rotation, scale, flip, size/min/max/auto/intrinsic CSS units for flow, existing percent-width/pixel-height for free geometry, responsive overrides, independent direct-text font size, margin and existing padding. Image fit adapts to explicit box height. Protected descendants reject edits. Handles live in Free positioning (composition canvas); the main editor inspector exposes numeric controls. Size changes to flow preserve document order; free mode retains its existing percentage/pixel bounds and wraps retain their sizing rules. Aspect lock applies to handle resizing, not arbitrary numeric unit edits. Resize gestures use axis-aligned geometry and a drag outline, not fully rotation-aware local-axis manipulation; fixed-size content may scroll. Advanced typography, multi-object transform and shortcut/context menu remain future work. No production deployment. [Progress](PROGRESS.md) records full acceptance evidence. Next v0.0.24. 2/18 M2-T releases verified.

@@ -1,6 +1,6 @@
 # Delivery plan and model handoff
 
-**29 December 2026 · Current verified application release v0.0.20 · M1 and original scoped M2 verified · M2 extension requested before M3.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
+**29 December 2026 · Current verified application release v0.0.20 · M1 and original scoped M2 verified · M2 extension in progress; M2-T Advanced Editing Toolbox approved and required before M3.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
 
 ## Milestones
 
@@ -10,7 +10,8 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 |---|---|---|---|---|---|---|
 |M1|Foundation proof|P02–03, P08|M0|Build a headless resolver and static exporter for portfolio and café. Compare a nested Puck prototype against the editing contract.|Clean builds pass basket add/remove, exclusion and cycle tests. Record editor choice and limitations.|4–7|
 |M2|Visual studio|P01, P04–06|M1|Add project storage, pages, layers, drag and keyboard moves, inspector, theme overrides, media and catalogue editing.|Reopen after refresh, undo a shared header change, restore backup on a clean profile and recover from quota failure.|8–15|
-|M3|Pilot release|P02–08|M2|Add landing, blog, custom mix and blank. Finish message basket, source and deploy ZIP, responsive review and local preset editor.|Pass the static catalogue cases, clean build and accessibility gates. Test a staging upload and rollback before claiming hosting support.|6–12|
+|M2-T|Advanced Editing Toolbox|P04–06, A24|M2 extension accepted|Selection-aware commands and inspector, universal resize, context menu, text, image, shapes, guides, multi-edit, backgrounds, tables, charts, drawing and masks.|All toolbox features pass responsive/persistence/export/accessibility gates; user review before M3.|Re-estimate after v0.0.22|
+|M3|Pilot release|P02–08|M2-T|Add landing, blog, custom mix and blank. Finish message basket, source and deploy ZIP, responsive review and local preset editor.|Pass the static catalogue cases, clean build and accessibility gates. Test a staging upload and rollback before claiming hosting support.|6–12|
 |M4|AI bridge|P10|M2|Ship redacted text and JSON, response validation, diff and undo.|Offline manual editing still works. Reject stale or privileged patches. Verify no fixture secrets leave the project.|3–6|
 |M5|Platform administration|P09|M3|Version the catalogue, add plugin registration, impact reports, migration, retirement and rollback.|Add a bakery subtype without application edits. Block invalid dependencies and preserve an old project.|5–10|
 |M6|Reference lab|P11|M3, M4|Start with inert single-file HTML and prose, then isolated URL analysis, then timestamped video interpretation.|Approve a header only from each input. No scripts execute from imported code. Flag uncertain states. Verify source deletion.|12–25|
@@ -27,7 +28,7 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 
 ## Model handoff prompt
 
-> Work on Prabhudev-KP/Master-Website-Builder. Read README.md and docs/PRD.md, CATALOG.md, ARCHITECTURE.md, ADDONS.md, PROGRESS.md and ROADMAP.md. Check current GitHub main/tree and Notion tracker. The latest verified application release is v0.0.16. M1 and the original scoped M2 milestone are verified. Dev requested a visual-compositing extension and two fixes before M3. Read docs/M2-ACCEPTANCE.md and M2-EXTENSION.md; resume the extension queue, not v0.1.0. Preserve recorded deferred scope; do not assume future capabilities work. Preserve existing projects, portable schema compatibility, offline operation and selected-only exports. Use synthetic fixtures and implement one scoped release at a time. Run typecheck, lint, unit tests, production build, browser regression suites, standalone preview and demo. At every release update the version, feature delta, tests/CI, source commit, release preview and checksum, decisions, limits, rollback notes and next milestone in PROGRESS.md and the Notion tracker; keep ROADMAP.md's release rows current. Build the standalone HTML preview directly from the app; provide the lightweight file link at each release, avoiding separate generated screenshot/UI recreations. If tests or user verification fail, mark the release blocked and fix before proceeding. Never silently enable paid providers, production deployment, accounts or keys. If Notion or Library is unavailable, report the unsynced item explicitly.
+> Work on Prabhudev-KP/Master-Website-Builder. Read README.md and docs/PRD.md, CATALOG.md, ARCHITECTURE.md, ADDONS.md, PROGRESS.md and ROADMAP.md. Check current GitHub main/tree and Notion tracker. The latest verified application release is v0.0.20. M1 and the original scoped M2 milestone are verified. Dev requested a visual-compositing extension and two fixes before M3. Read docs/M2-ACCEPTANCE.md and M2-EXTENSION.md; finish v0.0.21 extension acceptance, then implement the approved M2-T toolbox in docs/ADVANCED-TOOLBOX.md (v0.0.22–v0.0.39) before M3. Never mark planned controls ready. Preserve recorded deferred scope; do not assume future capabilities work. Preserve existing projects, portable schema compatibility, offline operation and selected-only exports. Use synthetic fixtures and implement one scoped release at a time. Run typecheck, lint, unit tests, production build, browser regression suites, standalone preview and demo. At every release update the version, feature delta, tests/CI, source commit, release preview and checksum, decisions, limits, rollback notes and next milestone in PROGRESS.md and the Notion tracker; keep ROADMAP.md's release rows current. Build the standalone HTML preview directly from the app; provide the lightweight file link at each release, avoiding separate generated screenshot/UI recreations. If tests or user verification fail, mark the release blocked and fix before proceeding. Never silently enable paid providers, production deployment, accounts or keys. If Notion or Library is unavailable, report the unsynced item explicitly.
 
 ## Operating record
 
@@ -75,15 +76,40 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 | v0.0.20 | Verified · CI 52498157043 | Blending and group compositing, independent nested elements, responsive breakpoint placement, snapping/precision and locks | Stable IDs, group isolation, responsive fallbacks, undo/redo and export |
 | v0.0.21 | Planned | Extension exit review, regression, compatibility, backup/rollback | Verified tests and user review before M3 |
 
-Original M2 acceptance remains historical evidence, not erased. Expanded M2 count is provisionally 20 sub-versions (v0.0.2–v0.0.21) with 15 verified at the start of this extension. Counts can change if new fixes are needed. M3 is held until the extension is accepted.
+Original M2 acceptance remains historical evidence, not erased. Expanded M2 count is provisionally 20 sub-versions (v0.0.2–v0.0.21) with 15 verified at the start of this extension. Counts can change if new fixes are needed. M3 is held until both v0.0.21 extension and M2-T toolbox acceptance (v0.0.39) are verified.
 
 A05/A11 core library scope is verified; shared layout reuse, broader asset sharing and transaction history are limited. A12 privacy-safe cloning and A02 compound editor history are verified within supported components and the current session. Structural editing is verified in the bounded supported scopes. M2 exit review passed. The scoped M2 milestone is complete; this is not full PRD sign-off. Advanced 3D/WebGL, full scrollytelling, rich dashboards, experimental navigation and gamification are separately scheduled for later capability packs, not claimed complete. Admin-managed catalogue is M5.
 
-### M3 — pilot release (proposed v0.1.x; depends on M2)
+### M2-T — Advanced Editing Toolbox (approved; planned v0.0.22–v0.0.39)
+
+18 provisional core releases after v0.0.21. See [A24 detailed scope, gap audit, Word/Canva mapping and acceptance contract](ADVANCED-TOOLBOX.md). Existing M2 scope and version history remain unchanged; app is still v0.0.20. Combined original + extension + toolbox M2 family has 38 planned subversions (v0.0.2–v0.0.39), 19 verified at baseline. All toolbox releases planned, not implemented. M3 remains gated.
+
+| Release | State / priority | Planned features | Gate |
+|---|---|---|---|
+| v0.0.22 | Planned · High | Contextual toolbox and inspector | Selection changes update controls; mixed values and resets persist; unsupported/locked commands disabled. |
+| v0.0.23 | Planned · High | Universal size and transform | Text, image, link, section and nested group resize in each supported mode; actual exported bounds, no clipping or broken locks. |
+| v0.0.24 | Planned · High | Context menu, clipboard and shortcut system | Menu anchors inside viewport, keyboard navigation and dismissal, locked/invalid actions unavailable; internal clipboard and native fallback; text editing not intercepted. |
+| v0.0.25 | Planned · High | Typography and text object controls | Semantic text preserved, safe fonts and no external request by default, styles survive save, undo and export. |
+| v0.0.26 | Planned · High | Rich text and paragraph structure | Nested semantic lists, Unicode/Kannada, multiple ranges and keyboard editing; malicious HTML rejected, plain-text legacy migration. |
+| v0.0.27 | Planned · High | Text visual effects | Readable real text or accessible fallback; responsive curves, no imported executable SVG or arbitrary CSS. |
+| v0.0.28 | Planned · High | Image transform and crop | Across pages, shared assets unchanged; crop/rotation/export geometry and alternative text verified. |
+| v0.0.29 | Planned · High | Image adjustment and filters | Original bytes retained; visual parity, offline processing, quality and asset budgets measured. |
+| v0.0.30 | Planned · High | Shape and line editor | Safe typed CSS/SVG, keyboard resize and edit, responsive/export/accessible decorative or labelled semantics. |
+| v0.0.31 | Planned · Medium | Advanced shape library and connectors | References remain valid when targets move/delete; no untrusted SVG scripts, selected-only assets and accessible diagrams. |
+| v0.0.32 | Planned · Medium | Multi-element editing and format painter | Single transaction undo; deterministic selection, ancestor locks and compatible coordinate spaces; no content copying by painter. |
+| v0.0.33 | Planned · High | Rulers, guides and canvas views | Coordinate accuracy under zoom and breakpoints; guides never export; keyboard/touch alternatives. |
+| v0.0.34 | Planned · High | Page backgrounds and web layout controls | Page independence, shared header/footer unaffected, contrast, asset references and mobile overflow checks. |
+| v0.0.35 | Planned · High | Editable table block | Semantic table, keyboard navigation, valid merges, narrow layout and CSV/TSV sanitization. |
+| v0.0.36 | Planned · Medium | Editable chart block | Correct values including invalid/missing data handling; no external library unless selected; keyboard and export parity. |
+| v0.0.37 | Planned · Medium | Drawing and annotation tools | Bounded path complexity, touch/keyboard alternatives, export no active markup. |
+| v0.0.38 | Planned · Medium | Advanced image masking and frames | Mask renders in editor and export, accessible image, no unsafe asset import; separate wrap contour vs visual mask. |
+| v0.0.39 | Planned · Gate | Advanced Editing Toolbox acceptance | Passing reproducible CI, real standalone preview, explicit residual limits and user acceptance before M3 v0.1.0. |
+
+### M3 — pilot release (proposed v0.1.x; depends on M2-T)
 
 | Release | Planned features | Gate |
 |---|---|---|
-| v0.1.0 · after extension | Guided pilot presets and custom mix, static blog/posts, improve café/portfolio/landing/blank | Independent fixtures for five starter paths |
+| v0.1.0 · after M2-T | Guided pilot presets and custom mix, static blog/posts, improve café/portfolio/landing/blank | Independent fixtures for five starter paths |
 | v0.1.1 | Feature store and local preset editor; required/optional/conflicting capabilities, provider/cost notices | Selected-only dependency add/remove and no silent paid services |
 | v0.1.2 | SEO and multilingual foundation: semantic headings, sitemap, canonical setting, Kannada/Unicode and locale routes | Unique metadata, narrow-width language fixtures |
 | v0.1.3 | Review panel: link, missing media, sample content, accessible navigation, responsive image variants and performance reports | Responsive/keyboard/review gates |

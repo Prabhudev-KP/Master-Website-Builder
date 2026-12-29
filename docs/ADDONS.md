@@ -40,3 +40,7 @@ The complete 62-entry style catalogue has four independently evolving dimensions
 - v0.0.8: layout and colour engines, per-breakpoint overrides, accessibility and performance guardrails.
 - v0.0.9+: optional interaction/motion, reduced-motion support, advanced 3D/WebGL, data visualization, admin-managed registry with reviewed plugin validation.
 - Existing light/dark mode is handled by Colour System. Remaining entries are explicitly marked planned until their behaviour is implemented and tested.
+
+### A24 — Advanced Editing Toolbox (approved 29 December 2026)
+
+Core milestone M2-T, after v0.0.21 and before M3. [Full feature inventory, existing/partial/missing analysis, release plan and acceptance contract](ADVANCED-TOOLBOX.md). Includes contextual editing, universal resizing/transform, right-click menu and keyboard commands, rich text and effects, image adjustments/crop/masking, shapes and connectors, multi-selection/format painter, rulers/guides, per-page backgrounds, tables/charts and drawing. Original distinct interface; reuse existing layer and wrap tools. Proposed v0.0.22–v0.0.39; none of the new versions implemented yet.

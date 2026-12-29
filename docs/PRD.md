@@ -67,3 +67,8 @@ P02 and P04 now include a guided identity step before the visual editor. Choose 
 
 ## Design Style Engine (approved expansion)
 The wizard introduces a design selection step between brand identity and colour configuration. Aesthetic styles control visual tokens, not business features. All 62 options must remain discoverable, but unfinished entries cannot be represented as functional. Global choices must preserve brand palette and content, while local component overrides take precedence. Style metadata and validated values must survive local storage, backup, portable context and static export. Long-term requirements include independent layout, colour and motion layers, user presets, custom/hybrid styles, responsive variants, locks, comparison, history, accessibility and performance checks, and admin registry management.
+
+
+### P05 extension — A24 professional web editing toolbox (approved; planned)
+
+A distinct contextual editor, rich text/typography, universal sizing and transforms, right-click commands, keyboard/touch alternatives, image editing, shapes/connectors/masks, multi-element operations, canvas rulers/guides, per-page backgrounds, tables/charts and drawing are core studio requirements. Use [A24/M2-T](ADVANCED-TOOLBOX.md) for precise supported semantics, feature-gap audit, version gates and export compatibility. Do not replicate a competitor interface or silently enable external services. M3 depends on M2-T acceptance.

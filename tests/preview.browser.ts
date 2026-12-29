@@ -435,3 +435,36 @@ test('composition canvas groups, layer blend, independent breakpoints, alignment
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('contextual toolbox follows canvas selection, applies batch properties, resets and survives undo and export',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');const {defaultImage}=await import('../packages/media/index.ts');
+  const draft=newProject('portfolio',{...defaultBrand,name:'Toolbox acceptance'});
+  draft.data.content.push({type:'Image',props:{...defaultImage,id:'tool-photo'}});
+  const hero=draft.data.content.find(b=>b.props.id==='hero')!;hero.props.design={radius:8};const intro=draft.data.content.find(b=>b.props.id==='intro')!;intro.props.design={radius:12};
+  await page.getByLabel('Import project JSON').setInputFiles({name:'toolbox.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
+  const frame=page.frameLocator('iframe'),toolbar=page.getByRole('group',{name:'Contextual editing toolbar'}),inspector=page.getByRole('region',{name:'Advanced properties inspector'});
+  await frame.locator('.'+nodeClass('hero')).click();await inspector.getByText('Hero properties',{exact:true}).waitFor();
+  await toolbar.getByRole('button',{name:'Quick Text alignment: center'}).click();
+  await inspector.getByText('Selection & batch edit',{exact:true}).click();await inspector.getByLabel('Batch select intro').check();
+  const radius=inspector.getByLabel('Toolbox Corner radius (px)',{exact:true});assert.equal(await radius.getAttribute('placeholder'),'Mixed');
+  await radius.fill('24');await radius.press('Enter');
+  const css=async(id:string,prop:string,expected:string)=>{const l=frame.locator('.'+nodeClass(id));let actual='';for(let j=0;j<40;j++){actual=await l.evaluate((e,k)=>getComputedStyle(e).getPropertyValue(k),prop);if(actual===expected)return;await new Promise(ok=>setTimeout(ok,100));}assert.equal(actual,expected);};
+  await css('hero','border-radius','24px');await css('intro','border-radius','24px');
+  await inspector.getByRole('button',{name:'Reset Corner radius (px)'}).click();
+  await page.getByRole('button',{name:'↶ Undo',exact:true}).click();
+  await css('hero','border-radius','24px');await css('intro','border-radius','24px');
+  await frame.locator('.'+nodeClass('tool-photo')).click();await inspector.getByText('Image properties',{exact:true}).waitFor();assert.equal(await toolbar.getByRole('button',{name:'Quick Image fit: cover'}).count(),1);
+  await toolbar.getByRole('button',{name:'Quick Image fit: cover'}).click();assert.equal(await inspector.getByLabel('Toolbox Image fit').inputValue(),'cover');
+  // Remove the unbound placeholder from publishable output by hiding it through existing layer UI.
+  await page.getByRole('button',{name:'Layers & layout'}).click();const layer=page.getByRole('dialog',{name:'Layers and layout'});await layer.getByRole('button',{name:/Hide Image/}).click();await layer.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByText('Draft saved locally',{exact:true}).waitFor();await page.reload();await page.getByRole('button',{name:/Toolbox acceptance.*Local draft/}).click();
+  await page.getByRole('button',{name:'Review & export'}).click();const generated=page.frameLocator('iframe[title="Generated website preview"]');
+  await generated.locator('#hero').waitFor();assert.equal(await generated.locator('#hero > section').evaluate(e=>getComputedStyle(e).borderRadius),'24px');
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

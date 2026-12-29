@@ -1,0 +1,47 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {applyToolbox,selectionValue,compatible,editable} from '../apps/studio/src/toolbox.ts';
+import {layerEntries,groupSelection,toggleLayer} from '../apps/studio/src/layers.ts';
+import {newProject} from '../apps/studio/src/projects.ts';
+import {defaultBrand} from '../apps/studio/src/branding.ts';
+import {toPortable,fromPortable} from '../apps/studio/src/portable.ts';
+import {defaultGroup,defaultPlacement} from '../packages/design/index.ts';
+import {defaultImage} from '../packages/media/index.ts';
+test('toolbox batch edits are atomic, mixed values are explicit and individual reset retains unrelated overrides',()=>{
+ const p=newProject('portfolio',defaultBrand);
+ const start=p.data;
+ let d=applyToolbox(start,['hero'],'radius',20);
+ d=applyToolbox(d,['intro'],'radius',10);
+ assert.equal(selectionValue('radius',layerEntries(d).filter(r=>['hero','intro'].includes(r.id)),'desktop').mixed,true);
+ d=applyToolbox(d,['hero','intro'],'padding',32);
+ d=applyToolbox(d,['hero','intro'],'radius',30,'mobile');
+ d=applyToolbox(d,['hero'],'radius',undefined);
+ const hero=layerEntries(d).find(x=>x.id==='hero')!.block.props.design!;
+ assert.equal(hero.radius,undefined);assert.equal(hero.padding,32);assert.equal(hero.mobile?.radius,30);
+ assert.equal(layerEntries(start).find(x=>x.id==='hero')!.block.props.design,undefined);
+ p.data=d;assert.deepEqual(layerEntries(fromPortable(toPortable(p)).data).find(x=>x.id==='hero')!.block.props.design,hero);
+});
+test('registry rejects invalid values, unsupported commands, missing and protected layers without mutation',()=>{
+ const p=newProject('portfolio',defaultBrand);
+ let d=groupSelection(p.data,['hero','intro'],defaultGroup);
+ const group=layerEntries(d).find(r=>r.block.type==='Group')!;
+ d=toggleLayer(d,'intro','locked');
+ assert.equal(editable(layerEntries(d).find(r=>r.id===group.id)!),false);
+ assert.throws(()=>applyToolbox(d,['hero','intro'],'padding',20),/compatible unlocked/);
+ assert.throws(()=>applyToolbox(d,[group.id],'padding',20),/compatible unlocked/);
+ assert.throws(()=>applyToolbox(d,['hero'],'fit','cover'),/compatible unlocked/);
+ assert.throws(()=>applyToolbox(d,['hero'],'padding',1000),/range/);
+ assert.throws(()=>applyToolbox(d,['hero'],'foreground','url(bad)'),/colour/);
+ assert.throws(()=>applyToolbox(d,['hero','hero'],'radius',5),/compatible unlocked/);
+ assert.throws(()=>applyToolbox(d,['missing'],'radius',5),/compatible unlocked/);
+});
+test('image commands use validated fields and reset independently of layer placement',()=>{
+ const p=newProject('blank',defaultBrand);
+ p.data.content.push({type:'Image',props:{...defaultImage,id:'photo',design:{placement:defaultPlacement}}});
+ let d=applyToolbox(p.data,['photo'],'fit','cover');
+ d=applyToolbox(d,['photo'],'decorative','decorative');d=applyToolbox(d,['photo'],'alt','Portrait');
+ d=applyToolbox(d,['photo'],'fit',undefined);
+ const row=layerEntries(d)[0]!;assert.equal(compatible('align',row),false);assert.equal(row.block.type,'Image');
+ if(row.block.type!=='Image')throw Error('Expected image');
+ assert.equal(row.block.props.fit,'contain');assert.equal(row.block.props.decorative,true);assert.equal(row.block.props.alt,'Portrait');assert.deepEqual(row.block.props.design?.placement,defaultPlacement);
+});

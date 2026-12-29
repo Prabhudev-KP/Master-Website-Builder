@@ -1,6 +1,6 @@
 # Development progress · 29 December 2026
 
-Version 0.0.14. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
+Version 0.0.16. Foundation, portable export, IndexedDB storage, multi-page editing and scoped M2 visual studio verified. M3 pilot not started.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -10,7 +10,7 @@ Version 0.0.14. Foundation, portable export, IndexedDB storage and multi-page ed
 | M1.3 | Verified static proof | Three independent static outputs. Browser verifies basket totals, no unexpected requests, 320/390/768/1440 layouts, and removal of unused code. |
 | M1.4 | Verified trial | Controlled snapshot history, explicit keyboard-accessible sibling movement, nested editing, pointer reorder, mobile header override and local restore passed. |
 | M1.5 | Verified | Passing CI recorded in Notion and ROADMAP.md. Puck retained provisionally for M2 with the command adapter. |
-| M2 | In progress · v0.0.14 | See release verification and the remaining two proposed M2 releases. See ROADMAP.md for complete sub-version history and the exit gates. |
+| M2 | Verified · v0.0.16 | All 15 planned releases passed; [acceptance report](M2-ACCEPTANCE.md) records 48 unit tests, 13 browser journeys/7 suites, 248 responsive checks, and backup/rollback. M3 ready to start. |
 
 ## v0.0.2 scope and limits (historical)
 
@@ -130,4 +130,7 @@ M2 next: v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion ass
 
 ## v0.0.16 — M2 release candidate and exit review
 - Audit expanded cross-slot keyboard moves within supported page slots, protected ancestor movement for locked descendants, saved revision/time on project cards, and explicit empty menu output. No schema or catalogue version change.
-- Added comprehensive synthetic responsive matrix, full workspace and reusable library recovery in clean profiles, prior-release build/restore and re-upgrade, plus deterministic export checks. [M2 acceptance report](M2-ACCEPTANCE.md) maps the gates to tests and scope boundaries. Verification pending CI.
+- Added comprehensive synthetic responsive matrix, full workspace and reusable library recovery in clean profiles, prior-release build/restore and re-upgrade, plus deterministic export checks. [M2 acceptance report](M2-ACCEPTANCE.md) maps the gates to tests and scope boundaries. Verification passed; see evidence below.
+
+- Verified application [commit 6cfe0e2](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/6cfe0e2db2ce1a85340d1bdfc5c9220759348bae) / [CI run 52484854090](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52484854090). Clean checkout, frozen dependency install, typecheck/lint, 48/48 unit tests, 13/13 browser journeys across 7 suites, 248/248 synthetic responsive checks, actual pinned v0.0.15 build and clean-profile rollback/re-upgrade, production and standalone builds, and demo all passed. Node 100-block move+conversion+render+audit: 11.7 ms in CI (not browser latency). No production deployment.
+- [Interactive v0.0.16 preview](https://chatgpt.com/library?file_id=libfile_5a8233b037208191a2ff531871925ed3&account_id=personal), SHA-256 `0baa2b7a8093072a11cbd90244af24edff1f19f99f97d00b907c55e720e85589`; previous previews retained. M2 scoped exit complete (15/15). Next v0.1.0 guided pilot presets, custom mix and static blog/posts; do not claim deferred/hosted features.

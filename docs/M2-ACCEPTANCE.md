@@ -10,7 +10,7 @@ Date: 29 December 2026. Scope: local-first visual studio on the existing static 
 | A03 backup/restore | Clean profile restores workspace including pages, media, nested groups, visibility/locks, export preferences and section links. Separate reusable-library backup restores linked templates and brand kits. Invalid backup rejected. |
 | P04 design / A23 | 29 aesthetics, 14 layouts, 10 lighting themes; independent brand tokens, responsive overrides, saved styles and bounded motion/reduced motion. 62 catalogue categories: 55 ready, one partial, six planned. |
 | P05 editor / A02 | Pointer and keyboard reorder, cross-slot keyboard moves, grouping, lock/visibility, invalid nesting, stable IDs, session transaction history, shared-header edit/undo/redo, shared-layout detach. |
-| P06 content | Edit menu items and prices, reorder, duplicate via editor, hide/show records, empty menu state, image alt/caption and CTA destinations. General post schema and arbitrary collection binding are deferred. |
+| P06 content | Edit menu items and prices, reorder, hide/show records (native duplicate control is not a separately exercised journey), empty menu state, image alt/caption and CTA destinations. General post schema and arbitrary collection binding are deferred. |
 | A05/A11 reuse | Save/insert/detach/refresh sections with fresh IDs; brand kits preserve target identity; explicit inclusion of approved text/logo; template backup separately. |
 | A12 clone | Structure-only clone strips identifying content/media/destinations and creates fresh IDs, explicit full copy. |
 | A06 responsive | 62 synthetic scenarios × 4 widths (320, 390, 768, 1440), actual Chromium document overflow and main landmark checks; prior interactive editor/mobile override tests. |
@@ -29,4 +29,20 @@ Date: 29 December 2026. Scope: local-first visual studio on the existing static 
 
 `pnpm install --frozen-lockfile` then `pnpm check`, `pnpm exec playwright install --with-deps chromium`, `pnpm test:browser`, `pnpm build`, `pnpm test:studio`, `pnpm test:storage`, `pnpm test:pages`, `pnpm test:design`, `pnpm preview:html`, `pnpm test:preview`, `pnpm test:m2` (set MWB_ROLLBACK_PREVIEW to pinned v0.0.15 standalone HTML, see CI workflow), `pnpm demo`.
 
-Verification results pending CI; do not mark complete until all tests pass.
+## Results — verified
+- Application [commit 6cfe0e2](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/6cfe0e2db2ce1a85340d1bdfc5c9220759348bae), [passing CI run](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52484854090), workflow job 162368166882. All steps succeeded on clean Ubuntu CI checkout with Node 24 and pinned pnpm 11.25.0.
+- 48/48 unit tests; 13/13 Chromium journeys in seven suites (export, studio, storage, pages, design, standalone preview, M2 exit); 248/248 responsive checks across 62 synthetic scenarios at four widths. No document overflow or external HTTP requests on the tested matrix. Actual previous app build and separate clean-browser profile restore/rollback/re-upgrade passed, including media, locks, linked section and brand kit. Existing quota test uses simulated quota failure and real recovery transactions, not an actual full disk.
+- Both builds and demo passed. CI synthetic 100-block move + portable conversion + render + audit: 11.7 ms, not browser input latency. Production build reports upstream bundler directive warnings but succeeds.
+- Local default-brand fixture metrics measured against v0.0.16 (no uploaded media, one route; actual numbers depend on project content):
+
+| Fixture | ZIP bytes | Gzip JavaScript bytes | Blocking errors | Advisories |
+|---|---:|---:|---:|---:|
+| Blank | 2,010 | 0 | 0 | 2 |
+| Portfolio | 2,226 | 0 | 0 | 1 |
+| Landing | 2,222 | 0 | 0 | 1 |
+| Café, menu only | 2,322 | 0 | 0 | 1 |
+| Café, basket + message | 4,029 | 1,017 | 0 | 1 |
+
+Advisories: missing page descriptions on default fixtures; blank has no main heading intentionally. Do not interpret zero blocking findings as full accessibility or security certification.
+- [Standalone preview](https://chatgpt.com/library?file_id=libfile_5a8233b037208191a2ff531871925ed3&account_id=personal), SHA-256 `0baa2b7a8093072a11cbd90244af24edff1f19f99f97d00b907c55e720e85589`. Back up project and reusable library separately before upgrade/downgrade. No schema/catalogue upgrade in v0.0.16.
+- Scoped M2 gate: VERIFIED / 15 of 15 releases. P01/P04/P05/P06 broader aspirations remain tracked: M3 review includes actual visual snapshot thumbnails/per-field resets, full keyboard/manual accessibility and content collection improvements; blog/custom presets v0.1.0, named snapshots v0.1.4; broader shared template/media and breakpoint-specific visibility remain backlog, advanced positioning and dashboards later. These are not silently declared implemented. M3 v0.1.0 is next, not started. User manual review remains welcome; reopen M2 if a regression is reported.

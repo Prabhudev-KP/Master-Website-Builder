@@ -127,3 +127,7 @@ M2 next: v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion ass
 - Added structural and hidden-content unit regression and standalone browser journey. Next v0.0.16 M2 exit review.
 
 - Verified application [commit 64bf550](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/64bf550f6a89f536da5eddc4fe4d0ce8ee502532) and [CI run 52482706112](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52482706112): frozen install, typecheck, lint, 46 unit tests, six browser suites including six standalone preview journeys, production and standalone builds, and demo passed. [Interactive v0.0.15 preview](https://chatgpt.com/library?file_id=libfile_b8eeb1ffa0ec8191bae7bf5e87b57139&account_id=personal), SHA-256 `fd424274962c828528c25d82359c6c71359d0084d2a750d4779a2f6fb9e8b087`. All previous previews retained. M2: 14/15 provisional releases verified; v0.0.16 remains. No deployment or full milestone completion claimed.
+
+## v0.0.16 — M2 release candidate and exit review
+- Audit expanded cross-slot keyboard moves within supported page slots, protected ancestor movement for locked descendants, saved revision/time on project cards, and explicit empty menu output. No schema or catalogue version change.
+- Added comprehensive synthetic responsive matrix, full workspace and reusable library recovery in clean profiles, prior-release build/restore and re-upgrade, plus deterministic export checks. [M2 acceptance report](M2-ACCEPTANCE.md) maps the gates to tests and scope boundaries. Verification pending CI.

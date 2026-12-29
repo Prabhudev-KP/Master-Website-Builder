@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {groupSelection,layerEntries,toggleLayer,ungroup,canGroup} from './layers.ts';
+import {groupSelection,layerEntries,toggleLayer,ungroup,canGroup,layerDestinations,reparentLayer} from './layers.ts';
 import {moveSibling} from './projects.ts';
 import {defaultGroup,groupModes,type GroupLayout} from '../../../packages/design/index.ts';
 import type {TrialData} from './trial.ts';
@@ -7,10 +7,13 @@ export function LayerPanel({data,canGroupHere,onApply,onClose}:{data:TrialData;c
  const dialog=useRef<HTMLDivElement>(null);useEffect(()=>{const prior=document.activeElement as HTMLElement|null;dialog.current?.querySelector('button')?.focus();return ()=>prior?.focus();},[]);
  const [selected,setSelected]=useState<string[]>([]),[mode,setMode]=useState<GroupLayout['mode']>('grid'),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const rows=layerEntries(data);
+ const [moveId,setMoveId]=useState(''),[destination,setDestination]=useState('');
+ const destinations=layerDestinations(data,moveId);
  function perform(fn:()=>TrialData,message:string,lockToggle=false){setError('');try{onApply(fn(),lockToggle);setNotice(message);setSelected([]);}catch(e){setError(e instanceof Error?e.message:'Unable to update layers');}}
  return <div ref={dialog} role="dialog" aria-modal="true" aria-label="Layers and layout" className="pages-panel layer-panel" onKeyDown={e=>{if(e.key==='Escape')onClose();}}>
  <div className="section-title"><div><h2>Layers & layout</h2><p className="muted">Manage this page's elements. Hidden layers are omitted from generated websites. Lock protects edits, movement and deletion.</p></div><button className="secondary" onClick={onClose}>Close</button></div>
  {canGroupHere&&<div className="layer-group-tools"><label>Group layout<select aria-label="Group layout" value={mode} onChange={e=>setMode(e.target.value as GroupLayout['mode'])}>{groupModes.map(m=><option value={m} key={m}>{m==='sidebar'?'Sidebar / dashboard':m}</option>)}</select></label><button className="primary" disabled={selected.length<2} onClick={()=>perform(()=>groupSelection(data,selected,{...defaultGroup,mode}),'Selected layers grouped.')}>Group selected</button><small>Select adjacent body layers at the top level.</small></div>}
+ {canGroupHere&&rows.length>0&&<div className="layer-group-tools"><label>Move layer<select aria-label="Move layer between containers" value={moveId} onChange={e=>{setMoveId(e.target.value);setDestination('');}}><option value="">Choose layer</option>{rows.map((r,i)=><option key={r.id} value={r.id} disabled={r.ancestorLocked||!!r.block.props.locked}>{r.block.type+' '+(i+1)}</option>)}</select></label><label>Destination<select aria-label="Move layer destination" value={destination} onChange={e=>setDestination(e.target.value)}><option value="">Choose compatible slot</option>{destinations.map(d=><option key={d.key} value={d.key}>{d.label}</option>)}</select></label><button className="secondary" disabled={!destinations.some(d=>d.key===destination)} onClick={()=>perform(()=>reparentLayer(data,moveId,destination),'Layer moved to destination.')}>Move to destination</button><small>Moves to the end of a compatible slot; use arrows to reorder.</small></div>}
  {rows.length===0&&<p className="muted">No layers yet. Add components in the editor.</p>}
  <div className="layer-list">{rows.map((r,i)=>{
   const b=r.block,locked=r.ancestorLocked||!!b.props.locked,hidden=r.ancestorHidden||!!b.props.hidden;

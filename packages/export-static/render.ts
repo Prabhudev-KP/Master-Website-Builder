@@ -122,7 +122,8 @@ export function renderStatic(input: Project) {
         const c=p.collections[b.source]!;
         if(c.type!=='menu')throw new Error('Invalid menu source');
         const list=`<ul class="cards${b.columns==='1'?' single-column':''}">${c.items.map(i=>`<li${p.theme.design||i.design?' class="'+styleFor(b.source+':'+i.id,'dish',i.design)+'"':''}><h3>${esc(i.name)}</h3><p>${esc(i.description)}</p><p><strong>${esc(money(i.priceMinor))}</strong></p>${has('basket')?`<button type="button" data-add="${b.source}:${i.id}" data-name="${esc(i.name)}" data-price="${i.priceMinor}">Add ${esc(i.name)}</button>`:''}</li>`).join('')}</ul>`;
-        return themed?wrap(key,`<section class="visual-menu"><h2>${esc(b.title??'Menu')}</h2>${list}</section>`):list;
+        const content=c.items.length?list:'<p class="menu-empty">Menu items are currently unavailable.</p>';
+        return themed?wrap(key,`<section class="visual-menu"><h2>${esc(b.title??'Menu')}</h2>${content}</section>`):content;
       }
     }
   }

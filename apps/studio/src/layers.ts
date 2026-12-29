@@ -2,23 +2,24 @@ import {childSlots,validateTrial,walkTrial,type TrialBlock,type TrialData} from 
 import {defaultGroup,type GroupLayout} from '../../../packages/design/index.ts';
 import {pageList,siteOf} from './pages.ts';
 import type {WorkspaceProject} from './projects.ts';
-export type LayerEntry={block:TrialBlock;id:string;depth:number;parent:string;index:number;count:number;ancestorLocked:boolean;ancestorHidden:boolean};
+export type LayerEntry={block:TrialBlock;id:string;depth:number;parent:string;index:number;count:number;position:string;ancestorLocked:boolean;ancestorHidden:boolean};
 export function layerEntries(data:TrialData):LayerEntry[]{
  const result:LayerEntry[]=[];
- function walk(items:TrialData['content'],parent:string,depth:number,ancestorLocked:boolean,ancestorHidden:boolean){
+ function walk(items:TrialData['content'],parent:string,depth:number,ancestorLocked:boolean,ancestorHidden:boolean,position:string){
   items.forEach((block,index)=>{
-   result.push({block,id:block.props.id,depth,parent,index,count:items.length,ancestorLocked,ancestorHidden});
-   for(const slot of childSlots(block))walk(slot.items,block.props.id+':'+slot.name,depth+1,ancestorLocked||!!block.props.locked,ancestorHidden||!!block.props.hidden);
+   const here=position+'/'+index+':'+block.props.id;
+   result.push({block,id:block.props.id,depth,parent,index,count:items.length,position:here,ancestorLocked,ancestorHidden});
+   for(const slot of childSlots(block))walk(slot.items,block.props.id+':'+slot.name,depth+1,ancestorLocked||!!block.props.locked,ancestorHidden||!!block.props.hidden,here+':'+slot.name);
   });
  }
- walk(data.content,'root',0,false,false);return result;
+ walk(data.content,'root',0,false,false,'root');return result;
 }
 const comparable=(x:unknown):unknown=>Array.isArray(x)?x.map(comparable):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,comparable(v)])):x;
 export function assertLocked(before:TrialData,after:TrialData){
  const next=new Map(layerEntries(after).map(e=>[e.id,e]));
  for(const old of layerEntries(before))if(old.block.props.locked){
   const n=next.get(old.id);
-  if(!n||n.parent!==old.parent||n.index!==old.index||JSON.stringify(comparable(n.block))!==JSON.stringify(comparable(old.block)))throw new Error('Unlock the protected '+old.block.type+' layer before changing or moving it.');
+  if(!n||n.position!==old.position||JSON.stringify(comparable(n.block))!==JSON.stringify(comparable(old.block)))throw new Error('Unlock the protected '+old.block.type+' layer before changing or moving it.');
  }
 }
 export function assertProjectLocks(before:WorkspaceProject,after:WorkspaceProject){
@@ -50,3 +51,34 @@ export function ungroup(input:TrialData,id:string):TrialData{
  if(!apply(data.content))throw new Error('Group not found');return validateTrial(data);
 }
 export function canGroup(b:TrialBlock){return groupable.has(b.type);}
+
+// Cross-slot moves append to a compatible destination; sibling buttons handle subsequent ordering.
+function slotsFor(data:TrialData,entry:LayerEntry){
+ const result:{key:string;label:string;items:TrialData['content']}[]=[{key:'root',label:'Page root',items:data.content}];
+ const descendants=new Set(walkTrial([entry.block]).map(b=>b.props.id));
+ for(const row of layerEntries(data)){
+  if(descendants.has(row.id)||row.ancestorLocked||row.block.props.locked)continue;
+  for(const slot of childSlots(row.block)){
+   const accepted=row.block.type==='Group'?groupable.has(entry.block.type):row.block.type==='Header'?slot.name==='logo'?entry.block.type==='Logo':entry.block.type==='NavItem':row.block.type==='Menu'&&entry.block.type==='Dish';
+   if(accepted)result.push({key:row.id+':'+slot.name,label:row.block.type+' · '+slot.name+' · '+row.id,items:slot.items});
+  }
+ }
+ return result.filter(s=>s.key!==entry.parent);
+}
+export function layerDestinations(input:TrialData,id:string){
+ const entry=layerEntries(input).find(r=>r.id===id);
+ if(!entry||entry.ancestorLocked||walkTrial([entry.block]).some(b=>b.props.locked))return [];
+ return slotsFor(input,entry).map(({key,label})=>({key,label}));
+}
+export function reparentLayer(input:TrialData,id:string,destination:string):TrialData{
+ const data=validateTrial(input),entry=layerEntries(data).find(r=>r.id===id);
+ if(!entry||entry.ancestorLocked||walkTrial([entry.block]).some(b=>b.props.locked))throw new Error('Unlock the protected layer and its descendants first.');
+ const target=slotsFor(data,entry).find(s=>s.key===destination);if(!target)throw new Error('Choose a compatible destination outside the selected layer.');
+ function remove(items:TrialData['content']):boolean{
+  const i=items.findIndex(b=>b.props.id===id);if(i>=0){items.splice(i,1);return true;}
+  return items.some(b=>childSlots(b).some(s=>remove(s.items)));
+ }
+ if(!remove(data.content))throw new Error('Layer not found');
+ target.items.push(entry.block);
+ const next=validateTrial(data);assertLocked(input,next);return next;
+}

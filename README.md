@@ -97,3 +97,6 @@ Choose **Duplicate → Clone structure only** to reuse layout without source con
 - Open **Layers & layout** to group adjacent top-level body sections, ungroup them without losing children, move layers within their own slot, hide/show and lock/unlock them. Drag **Layout container** into the editor for nested composition (maximum three levels). Choose stack, grid (2–4 columns), flex wrap or sidebar/dashboard, gap and alignment in its inspector.
 - Hidden layers remain editable in the workspace and portable project JSON; they are omitted from generated websites and unused media are not exported. Locks protect local component content and position, not project-wide brand styling. Unlock before moving or deleting a locked layer or its parent.
 - Grid, flex and sidebar arrangements stack on narrow viewports. The sidebar preset is a static layout, not a data dashboard. Older releases cannot read the new group/flag fields; keep a pre-upgrade backup before downgrading.
+
+### M2 release candidate (v0.0.16)
+Open Layers & layout to move an unlocked layer into a compatible root/container slot using the keyboard, then reorder with arrows. Locked descendants protect ancestor position. Project cards show last saved time (revision in its tooltip). See [M2 exit review](docs/M2-ACCEPTANCE.md) for regression, backup and rollback instructions and remaining boundaries.

@@ -1,6 +1,6 @@
 {
   "name": "master-website-builder",
-  "version": "0.0.15",
+  "version": "0.0.16",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -21,7 +21,8 @@
     "test:pages": "node --experimental-strip-types --test tests/pages.browser.ts",
     "test:design": "node --experimental-strip-types --test tests/design.browser.ts",
     "preview:html": "pnpm --filter @mwb/studio exec vite build --config preview-build.config.mjs && node scripts/preview.mjs",
-    "test:preview": "node --experimental-strip-types --test tests/preview.browser.ts"
+    "test:preview": "node --experimental-strip-types --test tests/preview.browser.ts",
+    "test:m2": "node --experimental-strip-types --test tests/m2.browser.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

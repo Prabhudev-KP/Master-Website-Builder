@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -25,4 +27,11 @@ jobs:
       - run: pnpm test:design
       - run: pnpm preview:html
       - run: pnpm test:preview
+      - name: Build pinned v0.0.15 rollback reference
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/mwb-v15" 64bf550f6a89f536da5eddc4fe4d0ce8ee502532
+          pnpm --dir "$RUNNER_TEMP/mwb-v15" install --frozen-lockfile
+          pnpm --dir "$RUNNER_TEMP/mwb-v15" preview:html
+          echo "MWB_ROLLBACK_PREVIEW=$RUNNER_TEMP/mwb-v15/apps/studio/preview-dist/Master-Website-Builder-v0.0.15-preview.html" >> "$GITHUB_ENV"
+      - run: pnpm test:m2
       - run: pnpm demo

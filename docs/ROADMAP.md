@@ -1,6 +1,6 @@
 # Delivery plan and model handoff
 
-**29 December 2026 · Current application release v0.0.15 · M0 complete, M1 verified, M2 in progress.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
+**29 December 2026 · Current verified application release v0.0.15 · v0.0.16 awaiting CI · M0 complete, M1 verified, M2 in progress.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
 
 ## Milestones
 
@@ -67,7 +67,7 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 | v0.0.13 | Verified | Reusable sections and brand style kits, save, insert, detach, explicit refresh, update templates, IndexedDB persistence and library backup | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/59fa4061db288d308aae90c249f40cce9cce6da8) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52463435780) |
 | v0.0.14 | Verified | Privacy-safe structure clone, explicit full copy, rename/archive/restore, shared layout detach, project-wide session undo/redo | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/9777b3a060a8b2281126fda234c074060b06a1ba) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52465746366) |
 | v0.0.15 | Verified · current | Sidebar/dashboard preset, nested grid/flex/stack/sidebar containers, gap/align inspector, layer tree, show/hide, lock/unlock, keyboard sibling moves, group/ungroup | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/64bf550f6a89f536da5eddc4fe4d0ce8ee502532) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52482706112) |
-| v0.0.16 | Planned · next | M2 completion review and release candidate: verify previous gaps, clean checkout, rollback/restore and regression checklist | M2 exit evidence, user review, recorded unresolved/deferred items; no production launch |
+| v0.0.16 | Implemented · awaiting CI | M2 exit review, compatible cross-slot keyboard moves, ancestor lock protection, saved revision/time, empty menu, responsive matrix and actual previous-version recovery | [Acceptance report](M2-ACCEPTANCE.md); CI pending; no production launch |
 
 A05/A11 core library scope is verified; shared layout reuse, broader asset sharing and transaction history are limited. A12 privacy-safe cloning and A02 compound editor history are verified within supported components and the current session. Structural editing is verified in the bounded supported scopes. M2 exit review remains before declaring the milestone complete. Advanced 3D/WebGL, full scrollytelling, rich dashboards, experimental navigation and gamification are separately scheduled for later capability packs, not claimed complete. Admin-managed catalogue is M5.
 

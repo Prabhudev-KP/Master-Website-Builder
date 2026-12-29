@@ -59,3 +59,4 @@ M2: verify v0.0.6 browser regression checks, then implement v0.0.7 aesthetic exp
 - Advanced design dimensions, hybrid, saved styles, locks, responsive overrides, admin registry and motion are future work.
 
 - Resume verification (29 December): typecheck, lint, all 28 unit tests, production build and demo passed. Local browser launch blocked by missing Chromium binary in the restored workspace. CI must confirm browser regression suites before release is marked verified. Build retains existing large-chunk and upstream directive warnings.
+- Initial CI run passed prior four browser suites but the new design test read an empty computed style during the canvas update. The test now polls the specific dish and requires both radius and padding live, after reload and in the generated preview. CI rerun required.

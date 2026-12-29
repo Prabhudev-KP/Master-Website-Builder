@@ -4,7 +4,17 @@ import {createServer} from 'node:http';
 import type {AddressInfo} from 'node:net';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import {chromium} from 'playwright';
+import {chromium,type Locator} from 'playwright';
+async function assertStyle(locator:Locator,expected:{radius:string;padding:string}){
+ let actual:{radius:string;padding:string}|undefined;
+ const deadline=Date.now()+8000;
+ while(Date.now()<deadline){
+  actual=await locator.evaluate(el=>{const css=getComputedStyle(el);return {radius:css.borderRadius,padding:css.padding};},undefined,{timeout:2000});
+  if(actual.radius===expected.radius&&actual.padding===expected.padding)return;
+  await new Promise(ok=>setTimeout(ok,100));
+ }
+ assert.deepEqual(actual,expected);
+}
 test('style selection, live canvas overrides, reload and generated preview',async()=>{
  const root=resolve('apps/studio/dist');
  const server=createServer(async(req,res)=>{try{const raw=(req.url??'/').split('?')[0]!;const file=resolve(root,raw==='/'?'index.html':'.'+raw);if(!file.startsWith(root+'/')){res.writeHead(403).end();return;}res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html; charset=utf-8');res.end(await readFile(file));}catch{res.writeHead(404).end();}});
@@ -26,18 +36,17 @@ test('style selection, live canvas overrides, reload and generated preview',asyn
   await frame.getByText('Masala dosa',{exact:true}).click();
   await page.getByRole('spinbutton',{name:'radius',exact:true}).fill('23');
   await page.getByRole('spinbutton',{name:'padding',exact:true}).fill('12');
-  assert.equal(await frame.locator('article').first().evaluate(el=>getComputedStyle(el).borderRadius),'23px');
+  await assertStyle(frame.locator('article').filter({hasText:'Masala dosa'}),{radius:'23px',padding:'12px'});
   await page.getByRole('button',{name:'Save draft'}).click();
   await page.getByText('Draft saved locally',{exact:true}).waitFor();
   await page.reload();
   await page.getByRole('button',{name:/Copperleaf Café.*Local draft/}).click();
   await frame.getByText('Masala dosa',{exact:true}).waitFor();
-  assert.equal(await frame.locator('article').first().evaluate(el=>getComputedStyle(el).borderRadius),'23px');
+  await assertStyle(frame.locator('article').filter({hasText:'Masala dosa'}),{radius:'23px',padding:'12px'});
   await page.getByRole('button',{name:'Review & export'}).click();
   const preview=page.frameLocator('iframe[title="Generated website preview"]');
   await preview.getByText('Masala dosa',{exact:true}).waitFor();
-  assert.equal(await preview.locator('.cards li').first().evaluate(el=>getComputedStyle(el).borderRadius),'23px');
-  assert.equal(await preview.locator('.cards li').first().evaluate(el=>getComputedStyle(el).padding),'12px');
+  await assertStyle(preview.locator('.cards li').filter({hasText:'Masala dosa'}),{radius:'23px',padding:'12px'});
   assert.deepEqual(errors,[]);
  }finally{try{await browser?.close();}finally{await new Promise<void>(ok=>server.close(()=>ok()));}}
 });

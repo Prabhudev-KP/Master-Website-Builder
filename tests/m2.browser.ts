@@ -153,7 +153,7 @@ test('M2 extension integrated recovery across v0.0.20 and current release preser
  try{
   let saved=initial,savedLibrary=lib;
   for(const release of [file,previous,file]){
-   const ctx=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
+   const ctx=await browser.newContext({viewport:{width:1920,height:1080},acceptDownloads:true});
    const page=await ctx.newPage();page.setDefaultTimeout(20000);
    const errors:string[]=[],requests:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
    savedLibrary=Buffer.from(await restore(page,release,saved,savedLibrary));
@@ -161,10 +161,11 @@ test('M2 extension integrated recovery across v0.0.20 and current release preser
    const frame=page.frameLocator('iframe[title="Generated website preview"]');
    const overlay=frame.locator('#overlay-text'),image=frame.locator('#public-photo'),wrap=frame.locator('#wrap-photo');
    await overlay.waitFor();await image.waitFor();
+   assert.ok(await overlay.evaluate(e=>e.ownerDocument.documentElement.clientWidth)>=1024,'Desktop preview must exercise desktop CSS, not the tablet override');
    assert.equal(await overlay.evaluate(e=>getComputedStyle(e).mixBlendMode),'multiply');
    assert.equal(await image.evaluate(e=>getComputedStyle(e).opacity),'0.75');
    assert.equal(await wrap.evaluate(e=>getComputedStyle(e).cssFloat),'left');
-   const a=await overlay.boundingBox(),b=await image.boundingBox();assert.ok(a&&b);assert.ok(Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2);
+   const a=await overlay.boundingBox(),b=await image.boundingBox();assert.ok(a&&b);assert.ok(Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2,JSON.stringify({overlay:a,image:b}));
    await page.getByRole('button',{name:'Mobile',exact:true}).click();
    for(let n=0;n<40;n++){if(await overlay.evaluate(e=>getComputedStyle(e).top)==='80px')break;await new Promise(ok=>setTimeout(ok,100));}
    assert.equal(await overlay.evaluate(e=>getComputedStyle(e).top),'80px');assert.equal(await image.evaluate(e=>getComputedStyle(e).position),'static');assert.equal(await wrap.evaluate(e=>getComputedStyle(e).cssFloat),'none');

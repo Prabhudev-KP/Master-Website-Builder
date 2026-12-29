@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {presetIds,presets,styleCatalogue,recommend,visualStyle,headingStyle,changeDesign,restoreDesign,emptyStudio,designTokens,type DesignSelection,type DesignStudio,type PresetId,type CustomTokens,type ComponentStyle} from '../../../packages/design/index.ts';
+import {presetIds,presets,styleCatalogue,layoutIds,layoutNames,lightingIds,colorNames,motionNames,defaultMotion,type LayoutId,type LightingId,type Motion,recommend,visualStyle,headingStyle,changeDesign,restoreDesign,emptyStudio,designTokens,type DesignSelection,type DesignStudio,type PresetId,type CustomTokens,type ComponentStyle} from '../../../packages/design/index.ts';
 import {contrast,type Palette} from './branding.ts';
 const featured:PresetId[]=['minimal','flat','brutal','organic','corporate','luxury'];
 const make=(aesthetic:PresetId):DesignSelection=>({version:1,aesthetic,intensity:100});
@@ -10,7 +10,7 @@ function Sample({selection,palette}:{selection?:DesignSelection;palette:Palette}
   <div className="compare-cards">{['Feature','Highlight'].map(n=><div key={n} style={sampleStyle('dish',selection)}><b>{n}</b><small>Sample content</small></div>)}</div>
  </div>;
 }
-export function DesignPicker({value,studio=emptyStudio(),onChange,starter,palette}:{value?:DesignSelection;studio?:DesignStudio;onChange:(v:DesignSelection|undefined,s:DesignStudio)=>void;starter:string;palette:Palette}){
+export function DesignPicker({value,studio=emptyStudio(),onChange,starter,palette,layout,lighting,motion,onLayout,onLighting,onMotion}:{value?:DesignSelection;studio?:DesignStudio;onChange:(v:DesignSelection|undefined,s:DesignStudio)=>void;starter:string;palette:Palette;layout?:LayoutId;lighting?:LightingId;motion?:Motion;onLayout:(v:LayoutId)=>void;onLighting:(v:LightingId)=>void;onMotion:(v:Motion)=>void}){
  const [open,setOpen]=useState(false),[all,setAll]=useState(false),[search,setSearch]=useState(''),[name,setName]=useState(''),[candidate,setCandidate]=useState<PresetId>('editorial'),[compare,setCompare]=useState(false);
  const locked=studio.locked;
  const apply=(next:DesignSelection|undefined,record=true)=>{const result=changeDesign(value,next,studio,record);onChange(result.design,result.studio);};
@@ -42,7 +42,15 @@ export function DesignPicker({value,studio=emptyStudio(),onChange,starter,palett
  <button type="button" className="secondary" aria-expanded={compare} onClick={()=>setCompare(!compare)}>{compare?'Hide comparison':'Compare styles'}</button>
  {compare&&<div className="design-panel"><label>Compare against<select aria-label="Compare against" value={candidate} onChange={e=>setCandidate(e.target.value as PresetId)}>{presetIds.map(id=><option value={id} key={id}>{presets[id].name}</option>)}</select></label><div className="compare-grid"><div><b>Current style</b><Sample selection={value} palette={palette}/></div><div><b>{presets[candidate].name}</b><Sample selection={make(candidate)} palette={palette}/></div></div><button className="secondary" type="button" disabled={locked} onClick={()=>apply(make(candidate))}>Apply comparison style</button></div>}
  <button type="button" className="secondary" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Hide':'Browse'} all 62 design options</button>
- {open&&<div className="style-catalogue">{['Aesthetic','Layout','Colour & lighting','Interaction & motion'].map(group=><div key={group}><h3>{group}</h3>{styleCatalogue.filter(x=>x.group===group).map(x=><div key={x.name} className="style-catalogue-row"><span>{x.name}</span><small>{x.status==='ready'?'Ready':x.status==='partial'?'Basic scroll entry':x.status==='existing'?'Colour system':'Planned'}</small></div>)}</div>)}</div>}
+ {open&&<div className="style-catalogue">{['Aesthetic','Layout','Colour & lighting','Interaction & motion'].map(group=><div key={group}><h3>{group}</h3>{styleCatalogue.filter(x=>x.group===group).map(x=>{
+ const aesthetic=group==='Aesthetic'?presetIds.find(id=>presets[id].name===x.name):undefined;
+ const layoutId=group==='Layout'?layoutIds[layoutNames.findIndex(n=>n===x.name)]:undefined;
+ const lightingId=group==='Colour & lighting'?lightingIds[colorNames.findIndex(n=>n===x.name)]:undefined;
+ const motionIndex=group==='Interaction & motion'?motionNames.findIndex(n=>n===x.name):-1;
+ const selected=!!(aesthetic&&value?.aesthetic===aesthetic||layoutId&&layout===layoutId||lightingId&&lighting===lightingId||motionIndex===0&&motion?.scroll||motionIndex===3&&motion?.entrance==='kinetic'||motionIndex===4&&motion?.hover&&motion.hover!=='none');
+ const selectable=x.status==='ready'||x.status==='partial';
+ return <div key={x.name} className="style-catalogue-row"><span>{x.name}</span><small>{x.status==='ready'?'Ready':x.status==='partial'?'Basic scroll entry':'Planned'}</small>{selectable?<button type="button" className="secondary" aria-pressed={selected} aria-label={'Choose '+x.name} disabled={!!aesthetic&&locked} onClick={()=>{if(aesthetic)apply({...make(aesthetic),intensity:value?.intensity??100});else if(layoutId)onLayout(layoutId);else if(lightingId)onLighting(lightingId);else if(motionIndex===0)onMotion({...motion??defaultMotion,scroll:true});else if(motionIndex===3)onMotion({...motion??defaultMotion,entrance:'kinetic'});else if(motionIndex===4)onMotion({...motion??defaultMotion,hover:'lift'});}}>{selected?'Selected':'Choose'}</button>:<span className="muted">Not available yet</span>}</div>;
+ })}</div>)}</div>}
  </section>;
 }
 export function ComponentDesign({value,onChange,base}:{value?:ComponentStyle;onChange:(v:ComponentStyle)=>void;base:{background:string;foreground:string}}){

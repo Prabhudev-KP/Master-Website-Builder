@@ -289,3 +289,51 @@ test('layout groups, layer locks and visibility work in the standalone editor',a
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('catalogue ready actions select actual dimensions, and media can be uploaded and placed on any regular page',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.setDefaultTimeout(12000);
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  await page.getByRole('button',{name:/New blank project/}).click();await page.getByPlaceholder('e.g. Copperleaf Café').fill('Two page media');
+  await page.getByRole('button',{name:'Browse all 62 design options'}).click();
+  await page.getByRole('button',{name:'Choose Art Deco',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Choose Art Deco',exact:true}).getAttribute('aria-pressed'),'true');
+  await page.getByRole('button',{name:'Choose Bento Grid',exact:true}).click();
+  assert.equal(await page.getByLabel('Layout preset').inputValue(),'bento');
+  await page.getByRole('button',{name:'Choose Neon / Dark-Neon',exact:true}).click();
+  assert.equal(await page.getByLabel('Colour & lighting preset').inputValue(),'neon');
+  await page.getByRole('button',{name:'Choose Kinetic Typography',exact:true}).click();
+  assert.equal(await page.getByLabel('Entrance animation').inputValue(),'kinetic');
+  assert.equal(await page.getByRole('button',{name:'Choose Immersive 3D / WebGL / Spatial Design'}).count(),0);
+  await page.getByRole('button',{name:/Create & open editor/}).click();
+  await page.getByRole('button',{name:'Pages & layout'}).click();
+  await page.getByLabel('Page title',{exact:true}).fill('Gallery');await page.getByLabel('Page URL',{exact:true}).fill('/gallery');
+  await page.getByRole('button',{name:'Create page'}).click();
+  const galleryId=await page.getByLabel('Active page').inputValue();assert.notEqual(galleryId,'home');
+  const makeImage=async(color:string)=>Buffer.from(await page.evaluate(c=>{const canvas=document.createElement('canvas');canvas.width=32;canvas.height=32;const ctx=canvas.getContext('2d')!;ctx.fillStyle=c;ctx.fillRect(0,0,32,32);return canvas.toDataURL('image/png').split(',')[1]!;},color),'base64');
+  await page.getByRole('button',{name:'Media library'}).click();const dialog=page.getByRole('dialog',{name:'Media library'});
+  assert.equal(await dialog.getByLabel('Media destination page').inputValue(),galleryId);
+  await dialog.getByLabel('Upload image').setInputFiles({name:'gallery.png',mimeType:'image/png',buffer:await makeImage('#007e35')});
+  await dialog.getByLabel('Alternative text').fill('Gallery photograph');await dialog.getByRole('button',{name:'Add image to page'}).click();
+  await page.frameLocator('iframe').getByAltText('Gallery photograph').waitFor();
+  await page.getByRole('button',{name:'Media library'}).click();
+  await dialog.getByLabel('Upload image').setInputFiles({name:'homepage.png',mimeType:'image/png',buffer:await makeImage('#ff007e')});
+  await dialog.getByLabel('Media destination page').selectOption('home');
+  await dialog.getByLabel('Alternative text').fill('Home photograph');await dialog.getByRole('button',{name:'Add image to page'}).click();
+  assert.equal(await page.getByLabel('Active page').inputValue(),'home');await page.frameLocator('iframe').getByAltText('Home photograph').waitFor();
+  await page.getByRole('button',{name:'Media library'}).click();
+  await dialog.getByRole('button',{name:/gallery.*32 × 32/}).click();await dialog.getByLabel('Alternative text').fill('Reused gallery photograph');
+  await dialog.getByRole('button',{name:'Add image to page'}).click();await page.frameLocator('iframe').getByAltText('Reused gallery photograph').waitFor();
+  await page.getByText('Draft saved locally',{exact:true}).waitFor();await page.reload();await page.getByRole('button',{name:/Two page media.*Local draft/}).click();
+  await page.frameLocator('iframe').getByAltText('Home photograph').waitFor();
+  await page.getByLabel('Active page').selectOption(galleryId);await page.frameLocator('iframe').getByAltText('Gallery photograph').waitFor();
+  await page.getByRole('button',{name:'Review & export'}).click();
+  const download=page.waitForEvent('download');await page.getByRole('button',{name:/Download website ZIP/}).click();
+  const {unzipSync,strFromU8}=await import('fflate');const zip=unzipSync(await readFile((await (await download).path())!));
+  assert.match(strFromU8(zip['gallery/index.html']!),/Gallery photograph/);assert.match(strFromU8(zip['index.html']!),/Home photograph/);assert.match(strFromU8(zip['index.html']!),/Reused gallery photograph/);
+  assert.equal(Object.keys(zip).filter(k=>k.startsWith('assets/media/')).length,2);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

@@ -1,6 +1,6 @@
 # Development progress · 29 December 2026
 
-Version 0.0.13 (verification pending). Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
+Version 0.0.13. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -48,7 +48,7 @@ Version 0.0.13 (verification pending). Foundation, portable export, IndexedDB st
 
 ## Next task
 
-M2 next after v0.0.13 verification: v0.0.14 safe cloning/authoring transactions, v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion assessment. Future numbering is provisional; do not mark milestones complete until acceptance gates pass.
+M2 next: v0.0.14 safe cloning/authoring transactions, v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion assessment. Future numbering is provisional; do not mark milestones complete until acceptance gates pass.
 
 ## v0.0.6 — design engine foundation
 - 62 entries across four catalogue dimensions; six implemented aesthetic presets.
@@ -109,3 +109,5 @@ M2 next after v0.0.13 verification: v0.0.14 safe cloning/authoring transactions,
 - Local cross-project library stored in IndexedDB metadata with revision checks, 60-item/6 MB encoded cap. Save supported top-level sections including nested header/menu structure. Use placeholders by default; explicit approval can preserve text/prices, but assets and route destinations are stripped. Insert fresh IDs, update the saved template without changing instances, explicitly refresh (replace local section edits), detach without changing content. Library deletion leaves instances intact. Shared layout insert/refresh is not supported; general structural grouping and transaction history remain planned.
 - Brand kits capture palette, typography, layout, motion and aesthetic selection; optionally approved logo. Source name/tagline and design history are omitted. Applying a kit preserves target name/tagline and content; replaces style settings. Separate validated library backup/restore preserves non-conflicting IDs; colliding templates are imported with fresh IDs. Project backup retains link metadata; portable/deployment output excludes it. Library actions reset page undo history; save a draft backup before applying or refreshing. No cloud sync or arbitrary asset sharing.
 - Dev requested a lightweight HTML preview only, not expensive standalone visual recreations. Build app bundle and link it, with no extra screenshot generation. Next v0.0.14 safe cloning and authoring transactions once verified.
+
+- Verified application [commit 59fa406](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/59fa4061db288d308aae90c249f40cce9cce6da8) and [CI run 52463435780](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52463435780): frozen installation, typecheck, lint, 41 unit tests, all six browser suites including 4 standalone preview journeys, production build, standalone build and demo passed. [Interactive v0.0.13 preview](https://chatgpt.com/library?file_id=libfile_814bb8c12b2881919cb46a17a6932310&account_id=personal), SHA-256 `ebd7631b4b68085e2e109f3f7a1a48b181c706e8cc2c86904fe6a2ccfe1b5848`. Prior previews retained. Portable schema/catalog versions unchanged; project backup contains optional section links, library backup is separate. Backup both before rollback; older editor does not preserve linked metadata. No production hosting. Next v0.0.14.

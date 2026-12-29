@@ -1,0 +1,147 @@
+import {createContext,useContext,useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
+import {createPortal} from 'react-dom';
+import {createUsePuck,useGetPuck,type Config} from '@puckeditor/core';
+import {layerEntries,groupSelection,ungroup,placementStack,updatePlacement,toggleLayer,assertLocked,supportsFloat} from './layers.ts';
+import {moveSibling} from './projects.ts';
+import {editable,compatible,applyToolbox,commandInfo,commandIds,commandValue,type CommandId} from './toolbox.ts';
+import {copyElements,deleteElements,duplicateElements,pasteElements,pasteAppearance,groupCandidates,textClipboard,type ElementClipboard} from './editorCommands.ts';
+import {defaultPlacement,withWrap,wrapModes,wrapLabels,type WrapMode} from '../../../packages/design/index.ts';
+import {isReleasePreview,newFeature} from './releasePreview.ts';
+import type {TrialData,TrialProps} from './trial.ts';
+const useEditor=createUsePuck<Config<TrialProps>>();
+type Chrome={navigation:ReactNode;clipboard:ElementClipboard|null;setClipboard:(c:ElementClipboard)=>void;blocked:boolean;shared:boolean;undo:()=>void;redo:()=>void;canUndo:boolean;canRedo:boolean;lock:(id:string)=>void;openPosition:(id:string)=>void;scope:string;save:(d:TrialData)=>void};
+export const ChromeContext=createContext<Chrome|null>(null);
+function useChrome(){const c=useContext(ChromeContext);if(!c)throw Error('Editor navigation unavailable');return c;}
+export function WorkspaceDrawer({children}:{children:ReactNode}){const {navigation}=useChrome();const plugin=useEditor(s=>s.appState.ui.plugin.current);return <>{(!plugin||plugin==='blocks')&&navigation}{children}</>;}
+export function WorkspaceOutline({children}:{children:ReactNode}){const {navigation}=useChrome();const plugin=useEditor(s=>s.appState.ui.plugin.current);return <>{plugin==='outline'&&navigation}{children}</>;}
+type ContextRequest={id:string|null;x:number;y:number};
+const contextEvent='mwb-editor-context',keyEvent='mwb-editor-key';
+const editableTarget=(target:EventTarget|null)=>!!(target as Element|null)?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]');
+function componentId(target:EventTarget|null){
+ const el=(target as Element|null)?.closest?.('[data-puck-component]');return el?.getAttribute('data-puck-component')??null;
+}
+function requestFromFrame(doc:Document,target:EventTarget|null,x:number,y:number){
+ const r=doc.defaultView?.frameElement?.getBoundingClientRect();window.dispatchEvent(new CustomEvent<ContextRequest>(contextEvent,{detail:{id:componentId(target),x:x+(r?.left??0),y:y+(r?.top??0)}}));
+}
+export function CanvasContextBridge({children,document:doc}:{children:ReactNode;document?:Document}){
+ const {blocked}=useChrome();
+ useEffect(()=>{
+  if(!doc||blocked)return;
+  let timer:ReturnType<typeof setTimeout>|undefined;let start:{x:number;y:number}|undefined;
+  const cancel=()=>{if(timer)clearTimeout(timer);timer=undefined;start=undefined;};
+  const context=(e:MouseEvent)=>{if(editableTarget(e.target)||doc.getSelection()?.toString())return;e.preventDefault();e.stopImmediatePropagation();requestFromFrame(doc,e.target,e.clientX,e.clientY);};
+  const key=(e:KeyboardEvent)=>{if(editableTarget(e.target)||doc.getSelection()?.toString())return;const handled=!window.dispatchEvent(new CustomEvent(keyEvent,{detail:e,cancelable:true}));if(handled){e.preventDefault();e.stopImmediatePropagation();}};
+  const down=(e:PointerEvent)=>{if(e.pointerType!=='touch'||editableTarget(e.target))return;cancel();start={x:e.clientX,y:e.clientY};timer=setTimeout(()=>{requestFromFrame(doc,e.target,e.clientX,e.clientY);cancel();},600);};
+  const move=(e:PointerEvent)=>{if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10)cancel();};
+  doc.addEventListener('contextmenu',context,true);doc.addEventListener('keydown',key,true);doc.addEventListener('pointerdown',down,true);doc.addEventListener('pointermove',move,true);doc.addEventListener('pointerup',cancel,true);doc.addEventListener('pointercancel',cancel,true);
+  return ()=>{cancel();doc.removeEventListener('contextmenu',context,true);doc.removeEventListener('keydown',key,true);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);doc.removeEventListener('pointerup',cancel,true);doc.removeEventListener('pointercancel',cancel,true);};
+ },[doc,blocked]);
+ return <>{children}</>;
+}
+type ActionId='cut'|'copy'|'paste'|'pastePlain'|'pasteFormat'|'duplicate'|'delete'|'group'|'ungroup'|'lock'|'front'|'forward'|'backward'|'back'|'free'|'selectAll'|'selectSibling'|'clear'|'undo'|'redo'|'position'|'properties'|'shortcuts';
+const actions:{id:ActionId;label:string;key?:string;icon:string;group:'Clipboard'|'Selection'|'Arrange'|'History'|'Tools'}[]=[
+ {id:'cut',label:'Cut',key:'Ctrl+X',icon:'✂',group:'Clipboard'},{id:'copy',label:'Copy',key:'Ctrl+C',icon:'▣',group:'Clipboard'},{id:'paste',label:'Paste',key:'Ctrl+V',icon:'▤',group:'Clipboard'},{id:'pastePlain',label:'Paste without formatting',key:'Ctrl+Shift+V',icon:'T',group:'Clipboard'},{id:'pasteFormat',label:'Paste formatting',icon:'◩',group:'Clipboard'},
+ {id:'duplicate',label:'Duplicate',key:'Ctrl+D',icon:'⊞',group:'Selection'},{id:'delete',label:'Delete',key:'Delete',icon:'×',group:'Selection'},{id:'selectAll',label:'Select all',key:'Ctrl+A',icon:'▧',group:'Selection'},{id:'selectSibling',label:'Add next sibling to selection',icon:'⊕',group:'Selection'},{id:'clear',label:'Clear selection',key:'Esc',icon:'○',group:'Selection'},
+ {id:'group',label:'Group',key:'Ctrl+G',icon:'▦',group:'Arrange'},{id:'ungroup',label:'Ungroup',key:'Ctrl+Shift+G',icon:'▫',group:'Arrange'},{id:'lock',label:'Lock / unlock',key:'Alt+L',icon:'▣',group:'Arrange'},{id:'front',label:'Bring to front',icon:'⇈',group:'Arrange'},{id:'forward',label:'Bring forward',key:'Alt+↑',icon:'↑',group:'Arrange'},{id:'backward',label:'Send backward',key:'Alt+↓',icon:'↓',group:'Arrange'},{id:'back',label:'Send to back',icon:'⇊',group:'Arrange'},{id:'free',label:'Toggle free positioning',icon:'↔',group:'Arrange'},
+ {id:'undo',label:'Undo',key:'Ctrl+Z',icon:'↶',group:'History'},{id:'redo',label:'Redo',key:'Ctrl+Shift+Z',icon:'↷',group:'History'},{id:'position',label:'Composition canvas',icon:'⌗',group:'Tools'},{id:'properties',label:'Properties',icon:'≡',group:'Tools'},{id:'shortcuts',label:'Shortcut help',icon:'?',group:'Tools'}
+];
+const actionMap=Object.fromEntries(actions.map(a=>[a.id,a])) as Record<ActionId,typeof actions[number]>;
+const tabs=['Edit','Appearance','Arrange','View'] as const;
+type Tab=typeof tabs[number];
+export function EditorRibbon(){
+ const c=useChrome(),get=useGetPuck(),data=useEditor(s=>s.appState.data) as TrialData,selectedId=useEditor(s=>s.selectedItem?.props.id??'');
+ const dispatch=useEditor(s=>s.dispatch),[tab,setTab]=useState<Tab>('Edit'),[multi,setMulti]=useState<string[]>([]),[menu,setMenu]=useState<ContextRequest|null>(null),[query,setQuery]=useState(''),[help,setHelp]=useState(false),[notice,setNotice]=useState(''),[marks,setMarks]=useState(true);
+ const menuRef=useRef<HTMLDivElement>(null),prior=useRef<HTMLElement|null>(null);
+ const rows=layerEntries(data),selected=rows.find(r=>r.id===selectedId),ids=multi.length?multi:[...(selectedId?[selectedId]:[])],chosen=rows.filter(r=>ids.includes(r.id)),one=chosen.length===1?chosen[0]:undefined,valid=chosen.length>0&&chosen.length===ids.length&&chosen.every(r=>editable(r)&&r.parent===chosen[0]!.parent);
+ useEffect(()=>setMulti([]),[selectedId,c.scope]);
+ useEffect(()=>{if(c.blocked){setMenu(null);setHelp(false);}},[c.blocked]);
+ useEffect(()=>{if(isReleasePreview){document.documentElement.classList.toggle('mwb-hide-release-marks',!marks);return ()=>document.documentElement.classList.remove('mwb-hide-release-marks');}},[marks]);
+ const select=(id:string|null)=>{const s=id?get().getSelectorForId(id):null;dispatch({type:'setUi',ui:{itemSelector:s??null}});};
+ const closeMenu=(restore=true)=>{setMenu(null);setQuery('');if(restore)prior.current?.focus();};
+ function openMenu(req:ContextRequest){if(c.blocked||help)return;prior.current=document.activeElement as HTMLElement;setMulti([]);select(req.id);setQuery('');setMenu(req);}
+ useLayoutEffect(()=>{if(!menu||!menuRef.current)return;const e=menuRef.current,r=e.getBoundingClientRect();e.style.left=Math.max(6,Math.min(menu.x,window.innerWidth-r.width-6))+'px';e.style.top=Math.max(6,Math.min(menu.y,window.innerHeight-r.height-6))+'px';e.querySelector('input')?.focus();},[menu]);
+ const commit=(next:TrialData)=>{assertLocked(get().appState.data as TrialData,next);dispatch({type:'setData',data:()=>next});};
+ function disabled(id:ActionId){
+  switch(id){
+   case 'undo':return !c.canUndo;case 'redo':return !c.canRedo;case 'shortcuts':return false;
+   case 'selectAll':return !data.content.length;case 'clear':return !ids.length;
+   case 'selectSibling':return !valid||chosen.at(-1)!.index>=chosen.at(-1)!.count-1;
+   case 'paste':case 'pastePlain':return !!selected&&!editable(selected)||c.shared&&(!selected||selected.depth===0)||!c.clipboard&&!navigator.clipboard?.readText;
+   case 'pasteFormat':return !valid||c.clipboard?.blocks.length!==1;
+   case 'group':return c.shared||!groupCandidates(data,ids);
+   case 'ungroup':return !valid||one?.block.type!=='Group';
+   case 'lock':return !one||one.ancestorLocked;
+   case 'free':return !valid||!one||c.shared&&one.depth===0;
+   case 'position':return !one;case 'properties':return !one;
+   case 'front':case 'forward':case 'backward':case 'back':return !valid||!one||!!one.block.props.design?.placement?.wrap&&one.block.props.design.placement.mode!=='free';
+   case 'cut':case 'delete':case 'duplicate':return !valid||c.shared&&chosen.some(r=>r.depth===0);
+   default:return !valid;
+  }
+ }
+ async function run(id:ActionId){
+  if(c.blocked||disabled(id))return;closeMenu(false);setNotice('');
+  try{
+   const d=get().appState.data as TrialData;
+   if(id==='copy'||id==='cut'){const clip=copyElements(d,ids);if(id==='cut'){commit(deleteElements(d,ids));setMulti([]);select(null);}c.setClipboard(clip);setNotice(id==='copy'?'Copied elements':'Cut elements');}
+   else if(id==='paste'||id==='pastePlain'){const clip=c.clipboard??textClipboard(await navigator.clipboard.readText());const result=pasteElements(d,clip,one?.id,id==='pastePlain',c.shared);commit(result.data);setMulti([]);setNotice('Pasted '+result.ids.length+' element(s)');}
+   else if(id==='pasteFormat'){commit(pasteAppearance(d,ids,c.clipboard!));setNotice('Formatting applied');}
+   else if(id==='duplicate'){commit(duplicateElements(d,ids,c.shared).data);setNotice('Duplicated elements');}
+   else if(id==='delete'){commit(deleteElements(d,ids));setMulti([]);select(null);}
+   else if(id==='selectAll'){const siblings=selected?rows.filter(r=>r.parent===selected.parent):rows.filter(r=>r.depth===0);setMulti(siblings.map(r=>r.id));setNotice(siblings.length+' selected');}
+   else if(id==='selectSibling'){const last=chosen.at(-1)!;const next=rows.find(r=>r.parent===last.parent&&r.index===last.index+1);if(next)setMulti([...ids,next.id]);}
+   else if(id==='clear'){setMulti([]);select(null);}
+   else if(id==='group'){commit(groupSelection(d,ids));setMulti([]);select(null);}
+   else if(id==='ungroup'){commit(ungroup(d,one!.id));setMulti([]);select(null);}
+   else if(id==='lock'){c.lock(one!.id);}
+   else if(id==='undo')c.undo();else if(id==='redo')c.redo();
+   else if(id==='position')c.openPosition(one!.id);
+   else if(id==='properties'){dispatch({type:'setUi',ui:{rightSideBarVisible:true,mobilePanelExpanded:true}});}
+   else if(id==='shortcuts')setHelp(true);
+   else if(id==='free'){const p=one!.block.props.design?.placement??defaultPlacement;commit(updatePlacement(d,one!.id,{...p,mode:one!.block.props.design?.placement?.mode==='free'?'flow':'free',wrap:undefined}));}
+   else if(one){const p=one.block.props.design?.placement;if(p?.mode==='free')commit(placementStack(d,one.id,id));else{let next=d;const dir=id==='front'||id==='forward'?1:-1;const count=id==='front'?one.count-1-one.index:id==='back'?one.index:1;for(let i=0;i<count;i++)next=moveSibling(next,one.id,dir);commit(next);}}
+  }catch(e){setNotice(e instanceof Error?e.message:'Command failed');}
+ }
+ function key(e:KeyboardEvent,fromCanvas=false){
+  if(c.blocked||editableTarget(e.target)||e.isComposing||e.defaultPrevented)return false;
+  if(menu||help)return false;
+  const mod=e.ctrlKey||e.metaKey,k=e.key.toLowerCase();
+  if(k==='contextmenu'||e.shiftKey&&k==='f10'){openMenu({id:selectedId||null,x:window.innerWidth/2,y:120});return true;}
+  if(!fromCanvas&&!(e.target as Element|null)?.closest?.('.mwb-ribbon,[data-puck-preview]')&&e.target!==document.body)return false;
+  let a:ActionId|undefined;
+  if(mod&&!e.altKey){a=k==='c'?'copy':k==='x'?'cut':k==='v'?e.shiftKey?'pastePlain':'paste':k==='d'?'duplicate':k==='a'?'selectAll':k==='z'?e.shiftKey?'redo':'undo':k==='y'?'redo':k==='g'?e.shiftKey?'ungroup':'group':undefined;}
+  else if(e.altKey&&!mod)a=k==='l'?'lock':k==='arrowup'?'forward':k==='arrowdown'?'backward':undefined;
+  else if(!mod&&!e.altKey)a=k==='delete'?'delete':k==='escape'?'clear':undefined;
+  if(!a)return false;if(!disabled(a))void run(a);return true;
+ }
+ useEffect(()=>{
+  const context=(e:Event)=>openMenu((e as CustomEvent<ContextRequest>).detail);
+  const frameKey=(e:Event)=>{if(key((e as CustomEvent<KeyboardEvent>).detail,true))e.preventDefault();};
+  const hostKey=(e:KeyboardEvent)=>{if(key(e)){e.preventDefault();e.stopImmediatePropagation();}};
+  const outside=(e:PointerEvent)=>{if(menu&&!menuRef.current?.contains(e.target as Node))closeMenu(false);};
+  window.addEventListener(contextEvent,context);window.addEventListener(keyEvent,frameKey);window.addEventListener('keydown',hostKey,true);window.addEventListener('pointerdown',outside,true);
+  return()=>{window.removeEventListener(contextEvent,context);window.removeEventListener(keyEvent,frameKey);window.removeEventListener('keydown',hostKey,true);window.removeEventListener('pointerdown',outside,true);};
+ });
+ function apply(id:CommandId,value:string|number|undefined){try{commit(applyToolbox(get().appState.data as TrialData,ids,id,value));setNotice('');}catch(e){setNotice(e instanceof Error?e.message:'Property rejected');}}
+ const actionButton=(id:ActionId,context=false)=>{const a=actionMap[id];return <button key={id} type="button" {...newFeature()} disabled={disabled(id)} aria-label={context?'Context '+a.label:undefined} onClick={()=>void run(id)} title={a.key??a.label}><span aria-hidden="true">{a.icon}</span> {a.label}{context&&a.key&&<kbd>{a.key}</kbd>}</button>;};
+ const quick=selected?.block.type==='Image'?'fit':selected?.block.type==='Group'?'layout':selected&&compatible('align',selected)?'align':undefined;
+ const propsFor=(group:string)=>commandIds.filter(id=>commandInfo(id).group===group&&chosen.length&&chosen.every(r=>compatible(id,r)));
+ function property(id:CommandId){const spec=commandInfo(id),v=one?commandValue(id,one.block,'desktop'):undefined;return <label key={id} {...newFeature()}>{spec.label}{spec.kind==='select'?<select aria-label={'Ribbon '+spec.label} disabled={!valid} value={v===undefined?'':String(v)} onChange={e=>apply(id,e.target.value||undefined)}><option value="">Default</option>{spec.options?.map(opt=><option key={opt}>{opt}</option>)}</select>:spec.kind==='color'?<input aria-label={'Ribbon '+spec.label} type="color" disabled={!valid} value={typeof v==='string'?v:'#808080'} onChange={e=>apply(id,e.target.value)}/>:spec.kind==='number'?<input key={String(v)} aria-label={'Ribbon '+spec.label} type="number" min={spec.min} max={spec.max} disabled={!valid} defaultValue={v as number|undefined} onBlur={e=>apply(id,e.target.value===''?undefined:Number(e.target.value))}/>:null}</label>;}
+ const group=(title:string,children:ReactNode)=><section className="ribbon-group" {...newFeature()}><div>{children}</div><small>{title}</small></section>;
+ return <div className="mwb-ribbon" aria-label="Main editing toolbox" {...newFeature()}>
+  <div className="ribbon-top"><div role="tablist" aria-label="Toolbox sections">{tabs.map(t=><button key={t} {...newFeature()} type="button" role="tab" aria-selected={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</div><span className="ribbon-selection">{multi.length?multi.length+' elements selected':selected?.block.type??'No element selected'}</span><button type="button" {...newFeature()} onClick={()=>openMenu({id:selectedId||null,x:Math.max(8,window.innerWidth-360),y:100})}>Context menu</button>{isReleasePreview&&<label className="release-legend"><input type="checkbox" checked={marks} onChange={e=>setMarks(e.target.checked)}/> Show red/blue release rings (v23–24)</label>}</div>
+  <div className="ribbon-body" role="tabpanel" aria-label={tab}>
+   {tab==='Edit'&&<>{group('Clipboard',(['cut','copy','paste','pastePlain','pasteFormat'] as const).map(id=>actionButton(id)))}{group('Selection',(['duplicate','delete','selectAll','selectSibling','clear'] as const).map(id=>actionButton(id)))}{group('History',(['undo','redo'] as const).map(id=>actionButton(id)))}</>}
+   {tab==='Appearance'&&<>{group('Typography',propsFor('Typography').map(property))}{group('Appearance',propsFor('Appearance').map(property))}{group('Image',propsFor('Image').map(property))}{group('Inspector',actionButton('properties'))}</>}
+   {tab==='Arrange'&&<>{group('Layers',(['group','ungroup','lock','front','forward','backward','back','free'] as const).map(id=>actionButton(id)))}{group('Size & transform',<><button {...newFeature()} disabled={!one} onClick={()=>void run('position')}>Resize & rotate on canvas</button>{propsFor('Layout').map(property)}{one&&<label>Text wrap<select aria-label="Ribbon text wrap" disabled={!valid} value={one.block.props.design?.placement?.wrap?.mode??''} onChange={e=>{try{const p=one.block.props.design?.placement??defaultPlacement;commit(updatePlacement(data,one.id,e.target.value?withWrap(p,{mode:e.target.value as WrapMode,side:'left',gap:8}):{...p,wrap:undefined}));}catch(err){setNotice(String(err));}}}><option value="">Normal / custom</option>{wrapModes.filter(m=>['inline','behind','front','top-bottom','square'].includes(m)).map(m=><option disabled={(['top-bottom','square'].includes(m)&&!supportsFloat(rows,one))||(['behind','front'].includes(m)&&c.shared&&one.depth===0)} key={m} value={m}>{wrapLabels[m]}</option>)}</select></label>}</> )}</>}
+   {tab==='View'&&<>{group('Workspace',<><button onClick={()=>dispatch({type:'setUi',ui:u=>({leftSideBarVisible:!u.leftSideBarVisible})})}>Toggle left panel</button><button onClick={()=>dispatch({type:'setUi',ui:u=>({rightSideBarVisible:!u.rightSideBarVisible})})}>Toggle properties</button>{actionButton('shortcuts')}</>)}{group('Viewport',<>{[390,768,1440].map((w,i)=><button key={w} onClick={()=>dispatch({type:'setUi',ui:u=>({viewports:{...u.viewports,current:{width:w,height:'auto'}}})})}>{['Mobile','Tablet','Desktop'][i]}</button>)}</>)}</>}
+   <div className="toolbox-toolbar ribbon-quick" role="group" aria-label="Contextual editing toolbar">{quick&&selected&&commandInfo(quick).options?.slice(0,3).map(v=><button key={v} disabled={!valid} aria-label={'Quick '+commandInfo(quick).label+': '+v} onClick={()=>apply(quick,v)}>{v}</button>)}<button disabled={!one} onClick={()=>void run('properties')}>Properties</button></div>
+  </div>{notice&&<div role="status" className="ribbon-notice">{notice}</div>}
+  {menu&&createPortal(<div className="mwb-context-menu" ref={menuRef} role="dialog" aria-label="Element context menu" {...newFeature()} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();closeMenu();}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const items=Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')??[]);const i=items.indexOf(document.activeElement as HTMLButtonElement);items[e.key==='Home'?0:e.key==='End'?items.length-1:e.key==='ArrowDown'?(i+1)%items.length:(i<=0?items.length-1:i-1)]?.focus();}}}><div className="context-top"><strong>{menu.id?selected?.block.type??'Element':'Canvas'}</strong><button aria-label="Close context menu" onClick={()=>closeMenu()}>×</button></div><input aria-label="Search context commands" placeholder="Find a command" value={query} onChange={e=>setQuery(e.target.value)}/>
+  {quick&&selected&&<div className="context-mini" {...newFeature()}>{commandInfo(quick).options?.slice(0,3).map(v=><button key={v} disabled={!valid} onClick={()=>{apply(quick,v);closeMenu();}}>{v}</button>)}</div>}
+  <div className="context-scroll">{(['Clipboard','Selection','Arrange','History','Tools'] as const).map(g=>{const list=actions.filter(a=>a.group===g&&a.label.toLowerCase().includes(query.toLowerCase()));return list.length>0&&<section key={g}><small>{g}</small>{list.map(a=>actionButton(a.id,true))}</section>;})}</div></div>,document.body)}
+  {help&&createPortal(<div className="mwb-shortcut-overlay"><div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" className="mwb-shortcut-help" {...newFeature()} onKeyDown={e=>{if(e.key==='Escape')setHelp(false);}}><div className="context-top"><h2>Keyboard shortcuts</h2><button autoFocus onClick={()=>setHelp(false)}>Close</button></div><p>Use Ctrl or Command on Mac. Text fields retain standard typing and clipboard behavior.</p>{actions.filter(a=>a.key).map(a=><div key={a.id}><span>{a.label}</span><kbd>{a.key}</kbd></div>)}<div><span>Open context menu</span><kbd>Shift+F10</kbd></div><div><span>Browser zoom</span><kbd>Ctrl + / −</kbd></div></div></div>,document.body)}
+ </div>;
+}
+export function WorkspaceHeader({children}:{children:ReactNode}){return <>{children}<EditorRibbon/></>;}
+export function WorkspaceSave(){const c=useChrome(),get=useGetPuck();return <button className="save" onClick={()=>c.save(get().appState.data as TrialData)}>Save draft</button>;}
+export function changeLock(data:TrialData,id:string){return toggleLayer(data,id,'locked');}

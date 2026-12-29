@@ -510,3 +510,28 @@ test('size and transform controls resize composition elements and persist to gen
   await page.getByRole('button',{name:'Mobile',exact:true}).click();for(let n=0;n<30;n++){if(await out.evaluate(e=>getComputedStyle(e).width)==='200px')break;await new Promise(ok=>setTimeout(ok,100));}await style(out,'width','200px');assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('left workspace navigation, marked ribbon and right-click clipboard commands work in the release preview',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');
+  const project=newProject('portfolio',{...defaultBrand,name:'Ribbon acceptance'});
+  await page.getByLabel('Import project JSON').setInputFiles({name:'ribbon.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(project)))});
+  const nav=page.getByLabel('Workspace navigation'),ribbon=page.getByLabel('Main editing toolbox');await nav.waitFor();await ribbon.waitFor();
+  for(const name of ['Pages & layout','Media library','Reusable library','Layers & layout','Free positioning'])assert.equal(await nav.getByRole('button',{name,exact:true}).count(),1);
+  assert.equal(await ribbon.getAttribute('data-release-new'),version);const nb=await nav.boundingBox(),rb=await ribbon.boundingBox();assert.ok(nb&&rb&&nb.x<rb.x+100&&nb.y>rb.y);
+  await page.getByLabel(/Show red\/blue release rings/).uncheck();assert.equal(await page.locator('html').evaluate(e=>e.classList.contains('mwb-hide-release-marks')),true);await page.getByLabel(/Show red\/blue release rings/).check();
+  const frame=page.frameLocator('iframe'),intro=frame.locator('.'+nodeClass('intro'));
+  await intro.click({button:'right'});const menu=page.getByRole('dialog',{name:'Element context menu'});await menu.waitFor();await menu.getByLabel('Search context commands').fill('copy');await menu.getByRole('button',{name:'Context Copy',exact:true}).click();
+  await intro.click({button:'right'});await menu.getByRole('button',{name:'Context Paste',exact:true}).click();await frame.getByText('Add your featured projects and experience here.',{exact:true}).nth(1).waitFor();
+  await intro.click({button:'right'});await menu.getByRole('button',{name:'Context Duplicate',exact:true}).click();await frame.getByText('Add your featured projects and experience here.',{exact:true}).nth(2).waitFor();
+  await intro.click();await frame.locator('body').press('Control+d');await frame.getByText('Add your featured projects and experience here.',{exact:true}).nth(3).waitFor();
+  await intro.click({button:'right'});await menu.getByRole('button',{name:'Context Delete',exact:true}).click();await intro.waitFor({state:'detached'});
+  await page.getByRole('button',{name:'↶ Undo',exact:true}).click();await intro.waitFor();
+  await ribbon.getByRole('tab',{name:'Arrange'}).click();assert.equal(await ribbon.getByRole('button',{name:'Resize & rotate on canvas'}).count(),1);
+  await intro.click();await ribbon.getByRole('button',{name:'Resize & rotate on canvas'}).click();const placement=page.getByRole('dialog',{name:'Free positioning'});assert.equal(await placement.getByLabel('Position layer').inputValue(),'intro');await placement.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:'Review & export'}).click();const exported=page.frameLocator('iframe[title="Generated website preview"]');await exported.locator('#intro').waitFor();assert.equal(await exported.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

@@ -1,3 +1,4 @@
+import {newFeature} from './releasePreview.ts';
 import {useEffect,useState} from 'react';
 import {boxAt,geometryAt,isFloatWrap,sizeKeys,type Box,type Breakpoint,type ComponentStyle} from '../../../packages/design/index.ts';
 const names={width:'Width',height:'Height',minWidth:'Min width',maxWidth:'Max width',minHeight:'Min height',maxHeight:'Max height'} as const;
@@ -9,7 +10,7 @@ export function TransformControls({design,breakpoint,disabled,text,onChange}:{de
  const value=boxAt(design,breakpoint),own=(breakpoint==='desktop'?design?.box:design?.[breakpoint]?.box)??{};
  const p=design?.placement,placed=p&&(geometryAt(p,breakpoint).mode==='free'||breakpoint!=='mobile'&&p.wrap&&(isFloatWrap(p.wrap.mode)||p.wrap.mode==='top-bottom'));
  function patch<K extends keyof Box>(key:K,v:Box[K]){const next={...own};if(v===undefined)delete next[key];else next[key]=v;onChange(next);}
- return <div className="transform-controls">
+ return <div className="transform-controls" {...newFeature("0.0.23")}>
  {placed?<small>Free or wrapped sizing uses the composition canvas width and height controls.</small>:<><small>Use px, %, rem, auto or intrinsic keywords (min-content, max-content, fit-content).</small>{sizeKeys.map(k=><SizeInput key={k} label={names[k]} value={value[k]} disabled={disabled} onCommit={v=>patch(k,v)}/>)}<label>Margin (px)<input aria-label="Transform margin" type="number" min={0} max={96} disabled={disabled} value={value.margin??''} onChange={e=>patch('margin',e.target.value===''?undefined:Number(e.target.value))}/></label></>}
  <label><input type="checkbox" checked={!!value.aspectLock} disabled={disabled} onChange={e=>patch('aspectLock',e.target.checked)}/> Lock aspect ratio for handles</label>
  <label>Rotation (°)<input type="number" aria-label="Transform rotation" min={-360} max={360} disabled={disabled} value={value.rotation??0} onChange={e=>patch('rotation',Number(e.target.value))}/></label>

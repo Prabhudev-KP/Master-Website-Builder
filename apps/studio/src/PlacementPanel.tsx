@@ -38,7 +38,7 @@ export function PlacementPanel({project,data,scope,onApply,onClose}:{project:Wor
  const boxChange=(v:Box|undefined)=>apply(()=>updateBox(data,id,viewport,v));
  const ownBox=(desktop?entry?.block.props.design?.box:entry?.block.props.design?.[viewport]?.box)??{};
  function changeSize(handle:ResizeHandle,dx:number,dy:number,base:{width:number;height:number;parentWidth:number},lock=!!box.aspectLock){
-  if(protectedLayer||busy||!base.parentWidth)return;
+  if(protectedLayer||busy||geometry.mode==='free'&&!base.parentWidth)return;
   const next=resizeRect(base.width,base.height,dx,dy,handle,lock);
   if(geometry.mode==='free'&&!(!desktop&&p.wrap)){
    const width=bounded(next.width*100/base.parentWidth,5,100),height=bounded(next.height,32,1600);

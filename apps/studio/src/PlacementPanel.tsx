@@ -1,7 +1,7 @@
 import {useRef,useState,useMemo,type PointerEvent} from 'react';
 import {Render} from '@puckeditor/core';
-import {defaultPlacement,defaultWrap,nodeClass,wrapModes,wrapLabels,withWrap,isFloatWrap,effectivePlacement,type WrapMode,type Placement} from '../../../packages/design/index.ts';
-import {editorPlacementCss,layerEntries,placementStack,updatePlacement} from './layers.ts';
+import {defaultPlacement,defaultWrap,nodeClass,wrapModes,wrapLabels,withWrap,isFloatWrap,effectivePlacement,geometryAt,snapGeometry,blendModes,type WrapMode,type Placement,type Geometry,type Breakpoint} from '../../../packages/design/index.ts';
+import {editorPlacementCss,layerEntries,placementStack,updatePlacement,supportsFloat,layerDestinations,reparentLayer} from './layers.ts';
 import {mediaContour} from './media.ts';
 import {pageList} from './pages.ts';
 import {makeConfig} from './config.tsx';
@@ -10,21 +10,24 @@ import type {WorkspaceProject} from './projects.ts';
 
 const bounded=(x:number,low:number,high:number)=>Math.max(low,Math.min(high,Math.round(x)));
 export function PlacementPanel({project,data,scope,onApply,onClose}:{project:WorkspaceProject;data:TrialData;scope:string;onApply:(data:TrialData)=>void;onClose:()=>void}){
- const rows=layerEntries(data),[id,setId]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const rows=layerEntries(data),[id,setId]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[viewport,setViewport]=useState<Breakpoint>('desktop'),[snap,setSnap]=useState(false),[destination,setDestination]=useState(''),[guide,setGuide]=useState<{x:number;y:number;left:number;top:number;width:number;height:number}>();
  const entry=rows.find(r=>r.id===id),p=entry?.block.props.design?.placement??{...defaultPlacement,mode:'flow' as const,z:0};
  const protectedLayer=!entry||entry.ancestorLocked||walkTrial([entry.block]).some(b=>b.props.locked);
- const floatAllowed=!!entry&&entry.depth===0&&scope!=='layout'&&entry.block.type!=='Header'&&entry.block.type!=='Footer';
+ const floatAllowed=!!entry&&scope!=='layout'&&supportsFloat(rows,entry);
+ const geometry=geometryAt(p,viewport),desktop=viewport==='desktop',freeAllowed=!(scope==='layout'&&entry?.depth===0),destinations=scope==='layout'?[]:layerDestinations(data,id);
  const assetId=entry?.block.type==='Image'&&entry.block.props.ratio==='auto'&&!entry.block.props.caption?entry.block.props.assetId:undefined;
  const asset=project.media?.find(a=>a.id===assetId);
- const wrap=p.wrap??defaultWrap, isFloat=isFloatWrap(wrap.mode), sized=p.mode==='free'||isFloat||wrap.mode==='top-bottom';
+ const wrap=p.wrap??defaultWrap, isFloat=isFloatWrap(wrap.mode), sized=geometry.mode==='free'||desktop&&(isFloat||wrap.mode==='top-bottom');
  const active=effectivePlacement(p,floatAllowed,asset?.id);
  const canvas=useRef<HTMLDivElement>(null);
- const drag=useRef<{element:HTMLElement;pointer:number;x:number;y:number;left:number;top:number;width:number;initial:Placement;next:Placement}|null>(null);
- const config=useMemo(()=>makeConfig(project.brand,pageList(project),project.media??[],editorPlacementCss(data)),[data,project]);
+ const drag=useRef<{element:HTMLElement;pointer:number;x:number;y:number;left:number;top:number;width:number;initial:Geometry;next:Geometry;parent:HTMLElement}|null>(null);
+ const config=useMemo(()=>makeConfig(project.brand,pageList(project),project.media??[],editorPlacementCss(data,viewport)),[data,project,viewport]);
  const apply=(fn:()=>TrialData)=>{setError('');try{onApply(fn());}catch(e){setError(e instanceof Error?e.message:'Unable to position layer');}};
  const patch=(change:Partial<Placement>)=>apply(()=>updatePlacement(data,id,{...p,...change}));
+ const setGeometry=(change:Partial<Geometry>)=>{const next={...geometry,...change};if(desktop)patch({...next,...(change.mode&&change.mode!==geometry.mode?{wrap:undefined,z:next.mode==='free'?p.z||1:p.z}:{})});else patch({[viewport]:next,z:next.mode==='free'?p.z||1:p.z});};
+ const layerChange=(value:string)=>{setId(value);setDestination('');};
  async function chooseWrap(mode:WrapMode){
-  if(protectedLayer||busy)return;setError('');setBusy(true);
+  if(protectedLayer||busy||!desktop)return;setError('');setBusy(true);
   try{
    const next={mode,side:wrap.side,gap:wrap.gap,...(mode==='tight'||mode==='through'?{contour:asset?await mediaContour(asset,mode):undefined}:{})};
    if((mode==='tight'||mode==='through')&&!next.contour)throw new Error('Choose an image with original aspect ratio and no caption first.');
@@ -32,45 +35,58 @@ export function PlacementPanel({project,data,scope,onApply,onClose}:{project:Wor
   }catch(e){setError(e instanceof Error?e.message:'Unable to set wrapping');}finally{setBusy(false);}
  }
  function down(e:PointerEvent<HTMLDivElement>){
-  if(protectedLayer||p.mode!=='free'||e.button!==0||!(e.target instanceof Element))return;
+  if(protectedLayer||geometry.mode!=='free'||!desktop&&!!p.wrap||e.button!==0||!(e.target instanceof Element))return;
   const element=e.target.closest<HTMLElement>('.'+nodeClass(id));if(!element||!canvas.current?.contains(element))return;
   const parent=element.offsetParent as HTMLElement|null;
   if(!parent||parent.clientWidth<=0)return;
   e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);
-  drag.current={element,pointer:e.pointerId,left:Math.min(p.x,100-p.width),top:p.y,x:e.clientX,y:e.clientY,width:parent.clientWidth,initial:p,next:p};
+  drag.current={element,pointer:e.pointerId,left:Math.min(geometry.x,100-geometry.width),top:geometry.y,x:e.clientX,y:e.clientY,width:parent.clientWidth,initial:geometry,next:geometry,parent};
  }
  function move(e:PointerEvent<HTMLDivElement>){
   const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
-  d.next={...d.initial,x:bounded(d.left+(e.clientX-d.x)*100/d.width,0,100-d.initial.width),y:bounded(d.top+e.clientY-d.y,0,6000)};
+  const peers=rows.filter(r=>r.id!==id&&r.parent===entry?.parent&&!r.ancestorHidden&&!r.block.props.hidden).flatMap(r=>r.block.props.design?.placement?[geometryAt(r.block.props.design.placement,viewport)]:[]);
+  const next=snapGeometry(d.left+(e.clientX-d.x)*100/d.width,d.top+e.clientY-d.y,d.initial,peers,snap);d.next={...d.initial,...next};
+  if(snap&&canvas.current){const surface=d.parent.getBoundingClientRect(),c=canvas.current.getBoundingClientRect();const left=surface.left-c.left,top=surface.top-c.top;setGuide({left,top,width:surface.width,height:surface.height,x:left+next.x*surface.width/100,y:top+next.y});}
   d.element.style.setProperty('left',d.next.x+'%','important');d.element.style.setProperty('top',d.next.y+'px','important');
  }
  function end(e:PointerEvent<HTMLDivElement>,cancel=false){
   const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
-  drag.current=null;d.element.style.removeProperty('left');d.element.style.removeProperty('top');
-  if(!cancel)apply(()=>updatePlacement(data,id,d.next));
+  drag.current=null;setGuide(undefined);d.element.style.removeProperty('left');d.element.style.removeProperty('top');
+  if(!cancel)setGeometry(d.next);
  }
  const fields=[['x','X (% of surface)',0,100],['y','Y (px)',0,6000],['width','Width (%)',5,100],['height','Height (px)',32,1600],['z','Layer level',-1000,1000]] as const;
  return <div className="placement-panel pages-panel" role="dialog" aria-modal="true" aria-label="Free positioning" onKeyDown={e=>{if(e.key==='Escape'&&!busy)onClose();}}>
-  <div className="pages-panel-head"><div><h2>Free positioning</h2><p className="muted">Select a layer and enable Free to move. Drag that layer on the canvas, or enter precise coordinates. The desktop export uses these positions; mobile returns to document flow.</p></div><button className="secondary" disabled={busy} onClick={onClose}>Close</button></div>
+  <div className="pages-panel-head"><div><h2>Free positioning</h2><p className="muted">Select a layer and enable Free to move. Drag that layer on the canvas, or enter precise coordinates. Desktop positions are inherited by tablet. Mobile returns to flow unless you enable a mobile position.</p></div><button className="secondary" disabled={busy} onClick={onClose}>Close</button></div>
   <div className="placement-workspace"><aside className="placement-controls">
-  <label>Layer<select aria-label="Position layer" disabled={busy} value={id} onChange={e=>setId(e.target.value)}><option value="">Select a layer</option>{rows.map((r,i)=><option key={r.id} value={r.id}>{'· '.repeat(r.depth)+r.block.type+' '+(i+1)+('title'in r.block.props?' — '+String(r.block.props.title).slice(0,28):'')}</option>)}</select></label>
-  {entry&&<><label><input type="checkbox" checked={p.mode==='free'} disabled={protectedLayer||busy||scope==='layout'&&entry.depth===0} onChange={e=>patch({mode:e.target.checked?'free':'flow',z:e.target.checked?p.z||1:p.z,wrap:undefined})}/> Free to move</label>
+  <label>Positioning viewport<select aria-label="Positioning viewport" value={viewport} disabled={busy} onChange={e=>setViewport(e.target.value as Breakpoint)}><option value="desktop">Desktop</option><option value="tablet">Tablet (768–1023px)</option><option value="mobile">Mobile (≤767px)</option></select></label>
+  <label><input type="checkbox" checked={snap} onChange={e=>setSnap(e.target.checked)}/> Snap to grid and nearby layers</label>
+  <label>Layer<select aria-label="Position layer" disabled={busy} value={id} onChange={e=>layerChange(e.target.value)}><option value="">Select a layer</option>{rows.map((r,i)=><option key={r.id} value={r.id}>{'· '.repeat(r.depth)+r.block.type+' '+(i+1)+('title'in r.block.props?' — '+String(r.block.props.title).slice(0,28):'')}</option>)}</select></label>
+  {entry&&<><label><input type="checkbox" checked={geometry.mode==='free'} disabled={protectedLayer||busy||!freeAllowed||!desktop&&!!p.wrap} onChange={e=>setGeometry({mode:e.target.checked?'free':'flow'})}/> Free to move</label>
+  {!desktop&&<small>{p.wrap?'Choose Custom / normal layout on desktop to enable breakpoint overrides.':p[viewport]?'Custom position for this viewport.':'Using default responsive behavior. Change a coordinate or toggle Free to move to customize.'}</small>}
+  {!desktop&&p[viewport]&&<button className="secondary" disabled={protectedLayer||busy} onClick={()=>patch({[viewport]:undefined})}>Reset viewport override</button>}
   {scope==='layout'&&entry.depth===0&&<small>Shared header/footer stay in document flow; position their nested elements instead.</small>}
-   <label>Text wrapping<select aria-label="Text wrapping" value={p.wrap?.mode??''} disabled={protectedLayer||busy} onChange={e=>{if(e.target.value)void chooseWrap(e.target.value as WrapMode);else patch({wrap:undefined});}}><option value="">Custom / normal layout</option>{wrapModes.map(mode=><option key={mode} value={mode} disabled={((isFloatWrap(mode)||mode==='top-bottom')&&!floatAllowed)||((mode==='tight'||mode==='through')&&!asset)||((mode==='behind'||mode==='front')&&scope==='layout'&&entry.depth===0)}>{wrapLabels[mode]}</option>)}</select></label>
+   <label>Text wrapping<select aria-label="Text wrapping" value={p.wrap?.mode??''} disabled={protectedLayer||busy||!desktop} onChange={e=>{if(e.target.value)void chooseWrap(e.target.value as WrapMode);else patch({wrap:undefined});}}><option value="">Custom / normal layout</option>{wrapModes.map(mode=><option key={mode} value={mode} disabled={((isFloatWrap(mode)||mode==='top-bottom')&&!floatAllowed)||((mode==='tight'||mode==='through')&&!asset)||((mode==='behind'||mode==='front')&&scope==='layout'&&entry.depth===0)}>{wrapLabels[mode]}</option>)}</select></label>
   {busy&&<small role="status">Calculating image contour…</small>}
   {p.wrap&&active?.wrap?.mode!==p.wrap.mode&&<small className="warning">This context or changed image cannot use the stored wrap. Showing {wrapLabels[active?.wrap?.mode??'inline']} instead.</small>}
-  {isFloat&&<label>Wrap side<select aria-label="Wrap side" value={wrap.side} disabled={protectedLayer||busy} onChange={e=>patch({wrap:{...wrap,side:e.target.value as 'left'|'right'}})}><option value="left">Left</option><option value="right">Right</option></select></label>}
-  {(isFloat||wrap.mode==='top-bottom')&&<label>Text gap (px)<input aria-label="Text gap (px)" type="number" min="0" max="48" value={wrap.gap} disabled={protectedLayer||busy} onChange={e=>patch({wrap:{...wrap,gap:bounded(Number(e.target.value)||0,0,48)}})}/></label>}
-  {isFloat&&<small>Place this layer before the text it should wrap. Floating wrap is supported at the page root. Tight follows a convex image outline; Through follows open edge recesses, not enclosed holes.</small>}
-  {fields.map(([key,label,min,max])=><label key={key}>{label}<input type="number" aria-label={label} min={min} max={max} value={p[key]} disabled={protectedLayer||busy||(key==='width'?!sized:key==='z'?!!p.wrap&&p.mode!=='free':p.mode!=='free')} onChange={e=>patch({[key]:bounded(Number(e.target.value)||0,min,max)})}/></label>)}
-  <div className="placement-nudge">{(['up','down','left','right'] as const).map(d=><button className="secondary" key={d} disabled={protectedLayer||busy||p.mode!=='free'} onClick={()=>patch(d==='up'||d==='down'?{y:bounded(p.y+(d==='up'?-8:8),0,6000)}:{x:bounded(p.x+(d==='left'?-1:1),0,100-p.width)})}>Nudge {d}</button>)}</div>
+  {desktop&&(p.tablet||p.mobile)&&<small>Choosing a wrapping preset resets separate viewport positions.</small>}
+  {desktop&&isFloat&&<label>Wrap side<select aria-label="Wrap side" value={wrap.side} disabled={protectedLayer||busy} onChange={e=>patch({wrap:{...wrap,side:e.target.value as 'left'|'right'}})}><option value="left">Left</option><option value="right">Right</option></select></label>}
+  {desktop&&(isFloat||wrap.mode==='top-bottom')&&<label>Text gap (px)<input aria-label="Text gap (px)" type="number" min="0" max="48" value={wrap.gap} disabled={protectedLayer||busy} onChange={e=>patch({wrap:{...wrap,gap:bounded(Number(e.target.value)||0,0,48)}})}/></label>}
+  {desktop&&isFloat&&<small>Place this layer before the text it should wrap. Floating wrap is supported at the page root and within composition canvas groups. Tight follows a convex image outline; Through follows open edge recesses, not enclosed holes.</small>}
+  {fields.map(([key,label,min,max])=><label key={key}>{label}<input type="number" aria-label={label} min={min} max={max} value={key==='z'?p.z:geometry[key]} disabled={protectedLayer||busy||(!desktop&&!!p.wrap)||(key==='width'?!sized:key==='z'?!!p.wrap&&p.mode!=='free':geometry.mode!=='free')} onChange={e=>{const value=bounded(Number(e.target.value)||0,min,max);if(key==='z')patch({z:value});else setGeometry({[key]:value});}}/></label>)}
+  <div className="placement-nudge">{(['up','down','left','right'] as const).map(d=><button className="secondary" key={d} disabled={protectedLayer||busy||geometry.mode!=='free'||!desktop&&!!p.wrap} onClick={()=>setGeometry(d==='up'||d==='down'?{y:bounded(geometry.y+(d==='up'?-8:8),0,6000)}:{x:bounded(geometry.x+(d==='left'?-1:1),0,100-geometry.width)})}>Nudge {d}</button>)}</div>
+  {geometry.mode==='free'&&<div className="placement-nudge">{(['left','center','right'] as const).map(a=><button key={a} className="secondary" disabled={protectedLayer||busy||!desktop&&!!p.wrap} onClick={()=>setGeometry({x:Math.round(a==='left'?0:a==='right'?100-geometry.width:(100-geometry.width)/2)})}>Align {a}</button>)}</div>}
+  <h3>Compositing</h3>
+  <label>Opacity (%)<input type="number" aria-label="Layer opacity (%)" min={0} max={100} value={p.opacity??100} disabled={protectedLayer||busy} onChange={e=>patch({opacity:bounded(Number(e.target.value)||0,0,100)})}/></label>
+  <label>Blend mode<select aria-label="Blend mode" value={p.blend??'normal'} disabled={protectedLayer||busy} onChange={e=>patch({blend:e.target.value as typeof blendModes[number]})}>{blendModes.map(b=><option key={b} value={b}>{b}</option>)}</select></label>
+  <label><input type="checkbox" checked={!!p.isolate} disabled={protectedLayer||busy} onChange={e=>patch({isolate:e.target.checked})}/> Isolate layer / group blending</label>
+  {destinations.length>0&&<><label>Move to surface<select aria-label="Composition destination" disabled={protectedLayer||busy} value={destination} onChange={e=>setDestination(e.target.value)}><option value="">Choose a compatible container</option>{destinations.map(d=><option key={d.key} value={d.key}>{d.label}</option>)}</select></label><button className="secondary" disabled={protectedLayer||busy||!destinations.some(d=>d.key===destination)} onClick={()=>{apply(()=>reparentLayer(data,id,destination));setDestination('');}}>Move selected layer</button><small>Coordinates stay relative to the new surface. Use alignment or drag to reposition.</small></>}
   <h3>Stacking</h3><div className="placement-nudge">{([['front','Bring to front'],['forward','Bring forward'],['backward','Send backward'],['back','Send to back']] as const).map(([command,label])=><button className="secondary" key={command} disabled={protectedLayer||busy||!!p.wrap&&p.mode!=='free'} onClick={()=>apply(()=>placementStack(data,id,command))}>{label}</button>)}</div>
   <button className="secondary" disabled={protectedLayer||busy||!entry.block.props.design?.placement} onClick={()=>apply(()=>updatePlacement(data,id))}>Reset to normal layout</button>
   {protectedLayer&&<p className="warning">Unlock the layer, its parent or its descendants before moving it.</p>}</>}
   {error&&<p className="warning" role="alert">{error}</p>}
-  </aside><div className="placement-canvas-scroll"><div ref={canvas} className="placement-canvas" aria-label="Composition canvas" onPointerDown={down} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)}>
-   {entry&&<style>{'.placement-canvas .'+nodeClass(id)+'{outline:2px solid #24775a!important;outline-offset:-2px;'+(p.mode==='free'&&!protectedLayer?'cursor:grab;touch-action:none;':'')+'}'}</style>}
-   <Render config={config} data={data}/>
+  </aside><div className="placement-canvas-scroll"><div ref={canvas} className="placement-canvas" style={{width:viewport==='desktop'?'100%':viewport==='tablet'?900:390,minWidth:viewport==='desktop'?800:0,position:'relative'}} aria-label="Composition canvas" onPointerDown={down} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)}>
+   {entry&&<style>{'.placement-canvas .'+nodeClass(id)+'{outline:2px solid #24775a!important;outline-offset:-2px;'+(geometry.mode==='free'&&!protectedLayer?'cursor:grab;touch-action:none;':'')+'}'}</style>}
+   <Render config={config} data={data}/>{guide&&<div aria-hidden="true" className="placement-guides"><i style={{left:guide.x,top:guide.top,height:guide.height}}/><b style={{top:guide.y,left:guide.left,width:guide.width}}/></div>}
   </div></div></div>
  </div>;
 }

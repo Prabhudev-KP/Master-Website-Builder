@@ -73,6 +73,7 @@ export function renderStatic(input: Project) {
   let assetBase='./';
   let pageNodeKeys:string[]=[];
   let pageRootKeys:string[]=[];
+  const canvasChildren=new Set(Object.values(p.nodes).flatMap(b=>b.type==='section'&&b.layout?.mode==='canvas'?b.children:[]));
   let currentPageId='home';
   const flatten=(keys:string[]):string[]=>keys.flatMap(k=>{const b=p.nodes[k]!;return b.type==='section'?[k,...flatten(b.children)]:[k];});
   const pathFor=(path:string)=>path==='/'?assetBase:assetBase+path.slice(1)+'/';
@@ -89,7 +90,7 @@ export function renderStatic(input: Project) {
   function placeClass(key:string,p?:Placement){
     if(!p)return '';const cls=nodeClass(key)+'-placement';designRules.set(cls,placementCss(cls,p));return cls;
   }
-  function effective(key:string){const b=p.nodes[key];return b?effectivePlacement(b.design?.placement,pageRootKeys.includes(key)&&b.type!=='header'&&b.type!=='footer',b.type==='image'&&b.ratio==='auto'&&!b.caption?b.assetId:undefined):undefined;}
+  function effective(key:string){const b=p.nodes[key];return b?effectivePlacement(b.design?.placement,(pageRootKeys.includes(key)&&b.type!=='header'&&b.type!=='footer'||canvasChildren.has(key)),b.type==='image'&&b.ratio==='auto'&&!b.caption?b.assetId:undefined):undefined;}
   function region(selector:string,keys:string[]){
     const css=placementRegion(selector,keys.map(effective));if(css)designRules.set(selector,css);
   }

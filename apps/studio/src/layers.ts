@@ -1,5 +1,5 @@
 import {childSlots,validateTrial,walkTrial,type TrialBlock,type TrialData} from './trial.ts';
-import {defaultGroup,nodeClass,placementCss,placementRegion,effectivePlacement,PlacementSchema,defaultPlacement,type Placement,type GroupLayout} from '../../../packages/design/index.ts';
+import {defaultGroup,nodeClass,placementCss,placementRegion,effectivePlacement,PlacementSchema,defaultPlacement,type Placement,type GroupLayout,type Breakpoint} from '../../../packages/design/index.ts';
 import {pageList,siteOf} from './pages.ts';
 import type {WorkspaceProject} from './projects.ts';
 export type LayerEntry={block:TrialBlock;id:string;depth:number;parent:string;index:number;count:number;position:string;ancestorLocked:boolean;ancestorHidden:boolean};
@@ -35,11 +35,17 @@ export function toggleLayer(input:TrialData,id:string,flag:'hidden'|'locked'):Tr
 }
 const groupable=new Set(['Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image']);
 export function groupSelection(input:TrialData,ids:string[],layout:GroupLayout=defaultGroup):TrialData{
- const data=validateTrial(input),selected=new Set(ids),positions=data.content.flatMap((b,i)=>selected.has(b.props.id)?[i]:[]);
- if(positions.length<2||positions.length!==selected.size||positions.at(-1)!-positions[0]!+1!==positions.length)throw new Error('Choose at least two adjacent top-level body layers.');
- const children=data.content.slice(positions[0],positions.at(-1)!+1);
+ const data=validateTrial(input),selected=new Set(ids),rows=layerEntries(data),chosen=rows.filter(r=>selected.has(r.id));
+ if(selected.size<2||chosen.length!==selected.size||chosen.some(r=>r.parent!==chosen[0]!.parent||r.ancestorLocked))throw new Error('Choose at least two adjacent layers in the same unlocked container.');
+ const parent=chosen[0]!.parent;
+ const owner=rows.find(r=>r.block.type==='Group'&&parent===r.id+':children');
+ const items=parent==='root'?data.content:owner?.block.type==='Group'?owner.block.props.children:undefined;
+ if(!items)throw new Error('Grouping is supported in the page or a layout container.');
+ const positions=items.flatMap((b,i)=>selected.has(b.props.id)?[i]:[]);
+ if(positions.length!==selected.size||positions.at(-1)!-positions[0]!+1!==positions.length)throw new Error('Choose adjacent layers in the same container.');
+ const children=items.slice(positions[0]!,positions.at(-1)!+1);
  if(children.some(b=>!groupable.has(b.type))||walkTrial(children).some(b=>b.props.locked))throw new Error('Only unlocked body components can be grouped.');
- data.content.splice(positions[0]!,children.length,{type:'Group',props:{id:'group-'+crypto.randomUUID(),layout,children}});
+ items.splice(positions[0]!,children.length,{type:'Group',props:{id:'group-'+crypto.randomUUID(),layout,children}});
  return validateTrial(data);
 }
 export function ungroup(input:TrialData,id:string):TrialData{
@@ -97,12 +103,15 @@ export function placementStack(input:TrialData,id:string,command:'front'|'back'|
  const z=command==='front'?Math.max(...peers)+1:command==='back'?Math.min(...peers)-1:command==='forward'?p.z+1:p.z-1;
  return updatePlacement(input,id,{...p,wrap:undefined,z:Math.max(-1000,Math.min(1000,z))});
 }
-export function editorPlacementCss(data:TrialData){
+export function supportsFloat(rows:LayerEntry[],entry:LayerEntry){
+ return entry.depth===0&&entry.block.type!=='Header'&&entry.block.type!=='Footer'||rows.some(r=>r.block.type==='Group'&&r.block.props.layout.mode==='canvas'&&entry.parent===r.id+':children');
+}
+export function editorPlacementCss(data:TrialData,preview?:Breakpoint){
  const rules:string[]=[];const rows=layerEntries(data);
- const effective=(b:TrialBlock,root:boolean)=>effectivePlacement(b.props.design?.placement,root&&b.type!=='Header'&&b.type!=='Footer',b.type==='Image'&&b.props.ratio==='auto'&&!b.props.caption?b.props.assetId:undefined);
- for(const r of rows){const p=effective(r.block,r.depth===0);if(p)rules.push(placementCss(nodeClass(r.id),p));if(r.block.props.hidden)rules.push('.'+nodeClass(r.id)+'{display:none!important}');}
+ const effective=(b:TrialBlock)=>effectivePlacement(b.props.design?.placement,supportsFloat(rows,rows.find(r=>r.id===b.props.id)!),b.type==='Image'&&b.props.ratio==='auto'&&!b.props.caption?b.props.assetId:undefined);
+ for(const r of rows){const p=effective(r.block);if(p)rules.push(placementCss(nodeClass(r.id),p,preview));if(r.block.props.hidden)rules.push('.'+nodeClass(r.id)+'{display:none!important}');}
  function region(items:TrialData['content'],selector:string){
-  rules.push(placementRegion(selector,items.filter(b=>!b.props.hidden).map(b=>effective(b,selector==='.mwb-site'))));
+  rules.push(placementRegion(selector,items.filter(b=>!b.props.hidden).map(effective),preview));
   for(const b of items)for(const slot of childSlots(b))region(slot.items,'.'+nodeClass(b.props.id)+'-'+(b.type==='Group'?'group':slot.name+'-slot'));
  }
  region(data.content,'.mwb-site');return rules.join('');

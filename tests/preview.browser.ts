@@ -400,3 +400,36 @@ test('seven wrap modes on real transparent media, concave text flow, overlays an
   await page.getByRole('button',{name:'Review & export'}).click();await exported.waitFor();assert.equal(await exported.evaluate(e=>getComputedStyle(e).zIndex),'1');assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('composition canvas groups, layer blend, independent breakpoints, alignment and cross-container movement',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass,defaultGroup}=await import('../packages/design/index.ts');const {groupSelection}=await import('../apps/studio/src/layers.ts');
+  const draft=newProject('portfolio',{...defaultBrand,name:'Composite test'});draft.data=groupSelection(draft.data,['hero','intro'],{...defaultGroup,mode:'canvas'});const groupId=draft.data.content.find(b=>b.type==='Group')!.props.id;
+  await page.getByLabel('Import project JSON').setInputFiles({name:'composite.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
+  await page.getByRole('button',{name:'Media library'}).click();const media=page.getByRole('dialog',{name:'Media library'});const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=96;c.height=96;const ctx=c.getContext('2d')!;ctx.fillStyle='#2a7aa4';ctx.fillRect(0,0,96,96);return c.toDataURL('image/png').split(',')[1]!;}),'base64');
+  await media.getByLabel('Upload image').setInputFiles({name:'blend.png',mimeType:'image/png',buffer:png});await media.getByLabel('Alternative text').fill('Blue composition image');await media.getByRole('button',{name:'Add image to page'}).click();
+  const imageId=await page.getByLabel('Move component').locator('option').filter({hasText:/Image · image-/}).getAttribute('value');assert.ok(imageId);
+  await page.getByRole('button',{name:'Free positioning',exact:true}).click();const panel=page.getByRole('dialog',{name:'Free positioning'});const layer=panel.getByLabel('Position layer'),viewport=panel.getByLabel('Positioning viewport'),free=panel.getByLabel('Free to move');
+  const position=async(x:string,y:string,w:string)=>{await panel.getByLabel('Width (%)').fill(w);await panel.getByLabel('X (% of surface)').fill(x);await panel.getByLabel('Y (px)').fill(y);};
+  await layer.selectOption(groupId);await panel.getByLabel('Isolate layer / group blending').check();
+  await layer.selectOption(imageId);await panel.getByLabel('Composition destination').selectOption(groupId+':children');await panel.getByRole('button',{name:'Move selected layer'}).click();
+  await free.check();await position('20','40','50');await panel.getByLabel('Blend mode').selectOption('screen');await panel.getByLabel('Layer opacity (%)').fill('75');
+  await layer.selectOption('intro');await free.check();await position('20','40','50');await panel.getByLabel('Layer level').fill('3');await panel.getByLabel('Blend mode').selectOption('multiply');
+  const canvas=panel.locator('.placement-canvas'),text=canvas.locator('.'+nodeClass('intro')),image=canvas.locator('.'+nodeClass(imageId));assert.equal(await text.evaluate(e=>getComputedStyle(e).position),'absolute');assert.equal(await image.evaluate(e=>getComputedStyle(e).mixBlendMode),'screen');
+  const ar=await text.boundingBox(),br=await image.boundingBox();assert.ok(ar&&br);assert.ok(Math.abs(ar.x-br.x)<2&&Math.abs(ar.y-br.y)<2);
+  await viewport.selectOption('tablet');await position('6','80','60');assert.equal(await text.evaluate(e=>getComputedStyle(e).top),'80px');
+  await viewport.selectOption('mobile');assert.equal(await text.evaluate(e=>getComputedStyle(e).position),'static');await free.check();await position('5','120','80');await panel.getByRole('button',{name:'Align center',exact:true}).click();assert.equal(await panel.getByLabel('X (% of surface)').inputValue(),'10');
+  assert.equal(await text.evaluate(e=>getComputedStyle(e).position),'absolute');assert.equal(await text.evaluate(e=>getComputedStyle(e).top),'120px');
+  await viewport.selectOption('desktop');assert.equal(await panel.getByLabel('Y (px)').inputValue(),'40');
+  await panel.getByLabel('Snap to grid and nearby layers').check();await text.scrollIntoViewIfNeeded();const rect=await text.boundingBox();assert.ok(rect);await page.mouse.move(rect.x+20,rect.y+15);await page.mouse.down();await page.mouse.move(rect.x+50,rect.y+33,{steps:4});await page.mouse.up();const snapped=Number(await panel.getByLabel('Y (px)').inputValue());assert.ok(snapped>40);assert.equal(snapped%8,0);
+  await panel.getByRole('button',{name:'Close',exact:true}).click();await page.getByText('Draft saved locally',{exact:true}).waitFor();await page.reload();await page.getByRole('button',{name:/Composite test.*Local draft/}).click();
+  await page.getByRole('button',{name:'Review & export'}).click();const frame=page.frameLocator('iframe[title="Generated website preview"]');const t=frame.locator('#intro'),i=frame.locator('#'+imageId);await t.waitFor();
+  assert.equal(await t.evaluate(e=>getComputedStyle(e).mixBlendMode),'multiply');assert.equal(await i.evaluate(e=>getComputedStyle(e).opacity),'0.75');assert.equal(await frame.locator('.visual-group').first().evaluate(e=>getComputedStyle(e).isolation),'isolate');
+  await page.getByRole('button',{name:'Tablet',exact:true}).click();for(let j=0;j<30;j++){if(await t.evaluate(e=>getComputedStyle(e).top)==='80px')break;await new Promise(ok=>setTimeout(ok,100));}assert.equal(await t.evaluate(e=>getComputedStyle(e).top),'80px');
+  await page.getByRole('button',{name:'Mobile',exact:true}).click();for(let j=0;j<30;j++){if(await t.evaluate(e=>getComputedStyle(e).top)==='120px')break;await new Promise(ok=>setTimeout(ok,100));}assert.equal(await t.evaluate(e=>getComputedStyle(e).top),'120px');assert.equal(await t.evaluate(e=>getComputedStyle(e).position),'absolute');assert.equal(await i.evaluate(e=>getComputedStyle(e).position),'static');
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

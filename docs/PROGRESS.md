@@ -1,6 +1,6 @@
 # Development progress · 29 December 2026
 
-Version 0.0.11. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
+Version 0.0.12. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -10,7 +10,7 @@ Version 0.0.11. Foundation, portable export, IndexedDB storage and multi-page ed
 | M1.3 | Verified static proof | Three independent static outputs. Browser verifies basket totals, no unexpected requests, 320/390/768/1440 layouts, and removal of unused code. |
 | M1.4 | Verified trial | Controlled snapshot history, explicit keyboard-accessible sibling movement, nested editing, pointer reorder, mobile header override and local restore passed. |
 | M1.5 | Verified | Passing CI recorded in Notion and ROADMAP.md. Puck retained provisionally for M2 with the command adapter. |
-| M2 | In progress · v0.0.11 | Ten verified M2 releases; five proposed remaining. See ROADMAP.md for complete sub-version history and the exit gates. |
+| M2 | In progress · v0.0.12 | See release verification and the remaining four proposed M2 releases. See ROADMAP.md for complete sub-version history and the exit gates. |
 
 ## v0.0.2 scope and limits (historical)
 
@@ -48,7 +48,7 @@ Version 0.0.11. Foundation, portable export, IndexedDB storage and multi-page ed
 
 ## Next task
 
-M2 next: v0.0.12 performance, security and accessibility validation; then v0.0.13 reusable sections/brand kits, v0.0.14 safe cloning/authoring transactions, v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion assessment. Future numbering is provisional; do not mark milestones complete until acceptance gates pass.
+M2 next: v0.0.13 reusable sections/brand kits, v0.0.14 safe cloning/authoring transactions, v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion assessment. Future numbering is provisional; do not mark milestones complete until acceptance gates pass.
 
 ## v0.0.6 — design engine foundation
 - 62 entries across four catalogue dimensions; six implemented aesthetic presets.
@@ -88,9 +88,14 @@ M2 next: v0.0.12 performance, security and accessibility validation; then v0.0.1
 ## v0.0.11 — project media assets
 - Project-scoped validated raster library with local optimisation, duplicate detection, search, rename and reference-safe deletion. Reusable Image block supports descriptive alternative text/decorative selection, crop/fit, caption, responsive size and existing styling. Empty/unlabelled informative images block publish but remain editable drafts.
 - Portable schema and backups preserve assets once; static exporter emits referenced images only, with relative routes and offline data-URI preview. No outside network or new script. Limits: 40 images, 6 MB encoded/project, 1600 px maximum, 10 MB single source. No global library or video/SVG yet.
-- Next v0.0.12 performance/security/accessibility validation, followed by remaining M2 release queue in ROADMAP.md.
+- Next v0.0.12 performance/security/accessibility validation, (historical; see v0.0.12 below).
 
 ## Roadmap documentation revision — 29 December 2026
 - Dev requested a complete release-by-release history and prospective sub-version plan for all milestones, plus the recordkeeping workflow. ROADMAP.md now includes M0/M1, verified M2 v0.0.2–v0.0.11 with commits and CI, five provisionally planned M2 releases v0.0.12–v0.0.16, and planned M3–M8 version series.
 - The future count is a planning choice, not an agreed fixed release count or proof of implementation. The M2 queue now explicitly covers reusable brand kits/sections, structure-only cloning, shared detach and structural layout gaps before exit review.
 - Documentation-only change: application version remains v0.0.11; existing HTML preview and application bytes are unchanged. Record each future release and its working preview in GitHub, Notion and Library.
+
+## v0.0.12 — quality validation
+- Added deterministic static build audit, compressed JS/CSS and total file/media metrics, route/anchor/asset integrity, duplicate IDs, header policy configuration and inline markup checks. Blocking findings gate build ZIP; advisory heading, description, estimated contrast and budget findings are listed. Download separate JSON or manifest.
+- Preview-only resize observer reports actual viewport and overflow; Narrow/Mobile/Tablet/Desktop choices, no production probe JS. Build reused for viewport/page switches. Export skip-to-content link and reserved /assets route checks. Page creation uses direct button action in restricted embedded preview.
+- Tests include 100-block move/convert/render/audit timing (Node, not UI latency), static keyboard skip link and responsive viewport, malformed output detection, offline preview measurements and prior regression tests. Header configuration is not evidence of actual hosting enforcement; accessibility checks are limited and do not certify WCAG compliance. Next v0.0.13 reusable sections and brand kits.

@@ -1,0 +1,62 @@
+import {gzipSync,strToU8} from 'fflate';
+import {resolvePalette} from '../design/index.ts';
+import type {Project} from '../schema/index.ts';
+export type AuditIssue={level:'error'|'warning';area:'Links & assets'|'Accessibility'|'Security'|'Performance';message:string;page?:string};
+export type BuildFiles={files:Map<string,string>;binaryFiles:Map<string,Uint8Array>};
+export const budgets={compressedJs:100*1024,compressedCss:100*1024,pageHtml:200*1024,siteMedia:5*1024*1024} as const;
+const base='https://mwb.invalid/site/';
+const tags=(html:string)=>Array.from(html.matchAll(/<([a-z][a-z0-9-]*)(\s[^<>]*?)?>/gi),m=>({tag:m[1]!.toLowerCase(),attrs:Object.fromEntries(Array.from((m[2]??'').matchAll(/([a-z][a-z0-9_-]*)="([^"]*)"/gi),a=>[a[1]!.toLowerCase(),a[2]!]))}));
+const textBytes=(s:string)=>strToU8(s).length;
+export function colorContrast(a:string,b:string){const luminance=(s:string)=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i]!,0);const l=luminance(a),r=luminance(b);return (Math.max(l,r)+.05)/(Math.min(l,r)+.05);}
+export function auditBuild(p:Project,build:BuildFiles){
+ const issues:AuditIssue[]=[],add=(level:AuditIssue['level'],area:AuditIssue['area'],message:string,page?:string)=>issues.push({level,area,message,...(page?{page}:{})});
+ const all=new Set([...build.files.keys(),...build.binaryFiles.keys()]);
+ const pages=p.pages.map(page=>({page,path:page.path==='/'?'index.html':page.path.slice(1)+'/index.html'}));
+ const ids=new Map<string,Set<string>>();
+ for(const {page,path} of pages){
+  const html=build.files.get(path);if(html===undefined){add('error','Links & assets','Missing generated page file.',page.path);continue;}
+  const elements=tags(html),seen=new Set<string>();
+  for(const {attrs} of elements)if(attrs.id){if(seen.has(attrs.id))add('error','Links & assets','Duplicate HTML id: '+attrs.id,page.path);seen.add(attrs.id);}
+  ids.set(path,seen);
+  const h1=elements.filter(x=>x.tag==='h1').length;
+  if(h1!==1)add('warning','Accessibility','Expected one main heading; found '+h1+'.',page.path);
+  if(elements.filter(x=>x.tag==='main').length!==1)add('warning','Accessibility','Expected one main landmark.',page.path);
+  const headingLevels=elements.filter(x=>/^h[1-6]$/.test(x.tag)).map(x=>Number(x.tag.slice(1)));
+  if(headingLevels.some((v,i)=>i>0&&v>headingLevels[i-1]!+1))add('warning','Accessibility','Review skipped heading levels.',page.path);
+  if(!page.description?.trim())add('warning','Accessibility','Add a page description in Pages & layout (also useful for search).',page.path);
+  for(const {tag,attrs} of elements){
+   if(tag==='img'&&(!Object.hasOwn(attrs,'alt')||!attrs.width||!attrs.height))add('warning','Accessibility','Image lacks alternative text attribute or intrinsic dimensions.',page.path);
+   if(Object.keys(attrs).some(k=>k.startsWith('on'))||Object.hasOwn(attrs,'style')||['iframe','object','embed'].includes(tag))add('error','Security','Unexpected inline handler, style or embedded resource.',page.path);
+   if(tag==='script'&&!attrs.src)add('error','Security','Unexpected inline script in deployment HTML.',page.path);
+  }
+  if(textBytes(html)>budgets.pageHtml)add('warning','Performance','Page HTML exceeds 200 KiB budget.',page.path);
+ }
+ for(const {page,path} of pages){
+  const html=build.files.get(path);if(html===undefined)continue;
+  for(const {tag,attrs} of tags(html)){
+   const resource=tag==='img'||tag==='script'||tag==='link';
+   const ref=tag==='img'||tag==='script'?attrs.src:tag==='a'||tag==='link'?attrs.href:undefined;
+   if(ref===undefined)continue;
+   if(!resource&&ref.startsWith('mailto:'))continue;
+   try{
+    const url=new URL(ref,base+path);
+    if(url.origin!==new URL(base).origin||!url.pathname.startsWith('/site/')||url.username||url.password){add('error','Security','Unexpected external or unsafe '+(resource?'resource':'link')+': '+ref,page.path);continue;}
+    const target=url.pathname.slice('/site/'.length)+(url.pathname.endsWith('/')?'index.html':'');
+    if(!all.has(target)){add('error','Links & assets','Missing generated target: '+ref,page.path);continue;}
+    if(url.hash&&!ids.get(target)?.has(decodeURIComponent(url.hash.slice(1))))add('error','Links & assets','Missing anchor: '+ref,page.path);
+   }catch{add('error','Links & assets','Invalid generated target: '+ref,page.path);}
+  }
+ }
+ const header=build.files.get('_headers')??'';
+ for(const policy of ["default-src 'none'","script-src 'self'","style-src 'self'","img-src 'self'","form-action 'none'","frame-ancestors 'none'","X-Content-Type-Options: nosniff","Referrer-Policy: no-referrer"])if(!header.includes(policy))add('error','Security','Missing generated header policy: '+policy);
+ const palette=resolvePalette({...p.theme,secondary:p.theme.secondary??p.theme.accent},p.theme.lighting);
+ for(const [label,color] of [['Body text',palette.foreground],['Accent',palette.accent],['Secondary',palette.secondary]] as const){const ratio=colorContrast(color,palette.background);if(ratio<4.5)add('warning','Accessibility',label+' contrast against the page background is '+ratio.toFixed(2)+':1 (target 4.5:1).');}
+ for(const [key,b] of Object.entries(p.nodes))for(const override of [b.design,b.design?.tablet,b.design?.mobile])if(override&&(override.foreground||override.background)&&colorContrast(override.foreground??b.design?.foreground??palette.foreground,override.background??b.design?.background??palette.background)<4.5){add('warning','Accessibility','Review text contrast for component '+key+' and its responsive overrides.');break;}
+ const compressed=(suffix:string)=>[...build.files].filter(([k])=>k.endsWith(suffix)).reduce((n,[,c])=>n+gzipSync(strToU8(c),{level:6,mtime:0}).length,0);
+ const metrics={files:all.size,htmlPages:pages.length,jsGzipBytes:compressed('.js'),cssGzipBytes:compressed('.css'),mediaBytes:[...build.binaryFiles.values()].reduce((n,b)=>n+b.byteLength,0),totalBytes:[...build.files.values()].reduce((n,c)=>n+textBytes(c),0)+[...build.binaryFiles.values()].reduce((n,b)=>n+b.byteLength,0)};
+ if(metrics.jsGzipBytes>budgets.compressedJs)add('warning','Performance','Generated JavaScript exceeds the 100 KiB compressed site budget.');
+ if(metrics.cssGzipBytes>budgets.compressedCss)add('warning','Performance','Generated CSS exceeds the 100 KiB compressed site budget.');
+ if(metrics.mediaBytes>budgets.siteMedia)add('warning','Performance','Generated media exceeds the 5 MiB site budget.');
+ return {metrics,issues,errors:issues.filter(i=>i.level==='error').length,warnings:issues.filter(i=>i.level==='warning').length};
+}
+export type BuildAudit=ReturnType<typeof auditBuild>;

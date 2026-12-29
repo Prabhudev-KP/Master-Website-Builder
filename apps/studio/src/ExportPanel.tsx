@@ -1,3 +1,5 @@
+import {auditBuild} from '../../../packages/quality/index.ts';
+import {QualityPanel,type PreviewMeasurement} from './QualityPanel.tsx';
 import {useMemo,useState,useRef,useEffect} from 'react';
 import {renderStatic} from '../../../packages/export-static/render.ts';
 import {resolveFeatures} from '../../../packages/resolver/index.ts';
@@ -13,22 +15,30 @@ const slug=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$
 export function ExportPanel({project,options,onChange,onClose}:{project:WorkspaceProject;options:ExportOptions;onChange:(v:ExportOptions)=>void;onClose:()=>void}){
   const dialog=useRef<HTMLDivElement>(null);
   useEffect(()=>{const previous=document.activeElement as HTMLElement|null;dialog.current?.querySelector('button')?.focus();return ()=>{previous?.focus();};},[]);
-  const [mobile,setMobile]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+  const [viewport,setViewport]=useState<'desktop'|'tablet'|'mobile'|'narrow'>('desktop'),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+  const [measurement,setMeasurement]=useState<PreviewMeasurement>();
   const [pageId,setPageId]=useState('home');const [anchor,setAnchor]=useState('');const iframe=useRef<HTMLIFrameElement>(null);
   const hasMenu=pageList(project).some(p=>p.data.content.some(n=>n.type==='Menu'));
-  useEffect(()=>{const listener=(e:MessageEvent)=>{if(e.source===iframe.current?.contentWindow&&e.origin==='null'&&e.data?.type==='mwb-preview-page'&&pageList(project).some(p=>p.id===e.data.id)){setAnchor(typeof e.data.anchor==='string'?e.data.anchor:'');setPageId(e.data.id);}};window.addEventListener('message',listener);return ()=>window.removeEventListener('message',listener);},[project]);
   const result=useMemo(()=>{
     let p:Project|undefined;
     try{
       p=toPortable(project,options);
       const features=resolveFeatures(p).selected;
       const rendered=renderStatic(p);
-      return {p,features,rendered,html:previewHTML(p,pageId,anchor),error:''};
+      return {p,features,rendered,audit:auditBuild(p,rendered),error:''};
     }catch(e){return {p,error:e instanceof Error?e.message:'Unable to build this project'};}
-  },[project,options,pageId,anchor]);
+  },[project,options]);
+  const probeKey=pageId+':'+project.updated+':'+Number(options.basket)+':'+Number(options.message)+':'+options.destination;
+  const html=useMemo(()=>result.p&&result.rendered?previewHTML(result.p,pageId,anchor,result.rendered,probeKey):undefined,[result,pageId,anchor,probeKey]);
+  const blocking=!!result.error||!!result.audit?.errors;
+  useEffect(()=>{const listener=(e:MessageEvent)=>{
+    if(e.source!==iframe.current?.contentWindow||e.origin!=='null')return;
+    if(e.data?.type==='mwb-preview-page'&&pageList(project).some(p=>p.id===e.data.id)){setAnchor(typeof e.data.anchor==='string'?e.data.anchor:'');setPageId(e.data.id);}
+    if(e.data?.type==='mwb-preview-quality'&&e.data.key===probeKey&&Number.isInteger(e.data.width)&&Number.isInteger(e.data.scroll)&&e.data.width>0&&e.data.width<=10000&&e.data.scroll>=e.data.width&&e.data.scroll<=1000000)setMeasurement({key:probeKey,width:e.data.width,scroll:e.data.scroll});
+  };window.addEventListener('message',listener);return ()=>window.removeEventListener('message',listener);},[project,probeKey]);
   const files=result.rendered?[...result.rendered.files,...result.rendered.binaryFiles].sort(([a],[b])=>a.localeCompare(b)):[];
   async function handleExport(kind:'zip'|'manifest'){
-    if(!result.p||result.error)return;
+    if(!result.p||blocking)return;
     setBusy(true);setNotice('');
     try{const built=await buildWebsite(result.p);const name=slug(project.brand.name);
       if(kind==='zip')download(name+'-website.zip',built.zip,'application/zip');
@@ -44,11 +54,11 @@ export function ExportPanel({project,options,onChange,onClose}:{project:Workspac
   {!hasMenu&&<p className="muted">Add a Menu component to enable ordering.</p>}
   {result.features&&<div className="feature-tags">{result.features.map(f=><span key={f}>{f}</span>)}</div>}
   {result.error&&<p className="warning" role="alert">{result.error}</p>}
-  </section><section className="export-card"><h2>Export files</h2><ul className="file-list">{files.map(([path,content])=><li key={path}><code>{path}</code><small>{Math.ceil((typeof content==='string'?new TextEncoder().encode(content).length:content.byteLength)/102.4)/10} KB</small></li>)}</ul>
-  <button className="primary full" disabled={busy||!!result.error} onClick={()=>void handleExport('zip')}>Download website ZIP <span>↓</span></button>
+  </section>{result.audit&&<QualityPanel audit={result.audit} measurement={measurement?.key===probeKey?measurement:undefined} onDownload={()=>download(slug(project.brand.name)+'-quality.json',JSON.stringify(result.audit,null,2),'application/json')}/>}<section className="export-card"><h2>Export files</h2><ul className="file-list">{files.map(([path,content])=><li key={path}><code>{path}</code><small>{Math.ceil((typeof content==='string'?new TextEncoder().encode(content).length:content.byteLength)/102.4)/10} KB</small></li>)}</ul>
+  <button className="primary full" disabled={busy||blocking} onClick={()=>void handleExport('zip')}>Download website ZIP <span>↓</span></button>
   <button className="secondary full" disabled={!result.p} onClick={()=>result.p&&download(slug(project.brand.name)+'-project.json',JSON.stringify(result.p,null,2),'application/json')}>Save editable project JSON <span>↓</span></button>
-  <button className="secondary full" disabled={busy||!!result.error} onClick={()=>void handleExport('manifest')}>Download build report <span>↓</span></button>
+  <button className="secondary full" disabled={busy||blocking} onClick={()=>void handleExport('manifest')}>Download build report <span>↓</span></button>
   {notice&&<p role="status" className="muted">{notice}</p>}<p className="muted">ZIP contains deployable files only. Store the project JSON separately for re-import. Hosting is a separate step.</p>
-  </section></aside><main className="export-card exported-preview"><div className="section-title"><div><h2>Generated website</h2><p className="muted">Interactive isolated preview. External enquiry links are disabled here.</p></div><div className="preview-switch"><select aria-label="Preview page" value={pageId} onChange={e=>{setAnchor('');setPageId(e.target.value);}}>{pageList(project).map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select><button className={!mobile?'selected':''} onClick={()=>setMobile(false)}>Desktop</button><button className={mobile?'selected':''} onClick={()=>setMobile(true)}>Mobile</button></div></div>
-  {result.html?<iframe ref={iframe} title="Generated website preview" sandbox="allow-scripts" srcDoc={result.html} style={{width:mobile?'min(390px, 100%)':'100%'}}/>:<div className="export-empty">Resolve the export issue to preview your website.</div>}</main></div></div>;
+  </section></aside><main className="export-card exported-preview"><div className="section-title"><div><h2>Generated website</h2><p className="muted">Interactive isolated preview. External enquiry links are disabled here.</p></div><div className="preview-switch"><select aria-label="Preview page" value={pageId} onChange={e=>{setAnchor('');setPageId(e.target.value);}}>{pageList(project).map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select>{(['desktop','tablet','mobile','narrow'] as const).map(v=><button key={v} aria-pressed={viewport===v} className={viewport===v?'selected':''} onClick={()=>setViewport(v)}>{({desktop:'Desktop',tablet:'Tablet',mobile:'Mobile',narrow:'Narrow'})[v]}</button>)}</div></div>
+  {html?<iframe ref={iframe} title="Generated website preview" sandbox="allow-scripts" srcDoc={html} style={{width:({desktop:'100%',tablet:'min(768px, 100%)',mobile:'min(390px, 100%)',narrow:'min(320px, 100%)'})[viewport]}}/>:<div className="export-empty">Resolve the export issue to preview your website.</div>}</main></div></div>;
 }

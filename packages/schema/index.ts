@@ -6,7 +6,7 @@ const id = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/);
 const featureId = z.string().regex(/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/);
 const text = z.string().min(1).max(4000);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
-const route = z.string().regex(/^\/(?:[a-z0-9-]+\/)*[a-z0-9-]*$/).refine(v => v === '/' || !v.endsWith('/'), 'Use canonical route without trailing slash');
+const route = z.string().max(180).regex(/^\/(?:[a-z0-9-]+\/)*[a-z0-9-]*$/).refine(v => v === '/' || !v.endsWith('/'), 'Use canonical route without trailing slash').refine(v=>v!=='/assets'&&!v.startsWith('/assets/'),'Route is reserved for generated assets');
 const mail = z.string().email().max(254);
 const name = z.string().min(1).max(120);
 const money = z.number().int().min(0).max(100_000_000);

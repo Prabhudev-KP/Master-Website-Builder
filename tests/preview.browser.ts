@@ -36,7 +36,12 @@ test('standalone release preview opens offline and new style studio is interacti
   const generated=page.frameLocator('iframe[title="Generated website preview"]');
   await generated.getByText('Masala dosa',{exact:true}).waitFor();
   assert.equal(await generated.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(13, 16, 32)');
+  await page.getByRole('heading',{name:'Build quality checks'}).waitFor();
+  await page.getByText('No blocking issues',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Narrow',exact:true}).click();
+  await page.getByText('No overflow · 320 px',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Mobile',exact:true}).click();
+  await page.getByText('No overflow · 390 px',{exact:true}).waitFor();
   await generated.getByText('Masala dosa',{exact:true}).waitFor();
   const dish=generated.locator('.cards li').filter({hasText:'Masala dosa'});
   let padding='';for(let i=0;i<20;i++){padding=await dish.evaluate(el=>getComputedStyle(el).padding);if(padding==='9px')break;await new Promise(ok=>setTimeout(ok,100));}assert.equal(padding,'9px');
@@ -65,6 +70,10 @@ test('sample, blank and every visual starter open in a preview that disallows fo
   const app=page.frameLocator('iframe[title="Embedded builder"]');
   await app.getByRole('button',{name:'Open sample project'}).click();
   await app.getByRole('button',{name:'Review & export'}).waitFor();
+  await app.getByRole('button',{name:'Pages & layout'}).click();
+  await app.getByLabel('Page title',{exact:true}).fill('Restricted preview page');
+  await app.getByRole('button',{name:'Create page'}).click();
+  await app.frameLocator('iframe').getByRole('heading',{name:'Restricted preview page'}).waitFor();
   await app.getByRole('button',{name:'← Projects'}).click();
   const logo=Buffer.from(await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=32;canvas.height=32;const ctx=canvas.getContext('2d')!;ctx.fillStyle='#187a5a';ctx.fillRect(0,0,32,32);return canvas.toDataURL('image/png').split(',')[1]!;}),'base64');
   const entries=[/New blank project/,/Blank canvas/,/Food & Hospitality/,/Portfolio/,/Landing page/];

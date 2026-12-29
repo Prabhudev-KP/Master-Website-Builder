@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.11 · 29 December 2026** · Visual workspace development underway
+**v0.0.12 · 29 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -82,3 +82,7 @@ The brand setup adds entrance (fade, rise, gentle zoom, kinetic headline), hover
 ### Project media library (v0.0.11)
 
 Open Media library from the editor. Upload PNG/JPEG/WebP locally (10 MB input, 40 megapixels); canvas re-encodes as WebP or PNG fallback, at most 1600 px and a 1 MB encoded asset. Each project supports up to 40 images / 6 MB encoded. Duplicate optimised images reuse an existing asset. Search, rename, reuse and delete unused media; deletion clears component undo history. Add images with per-placement alternative text or decorative flag, aspect ratio, fit, caption and component styling. Informative images require alternative text before website export. Only referenced assets are included in the ZIP; portable JSON and workspace backups preserve the full media library. No remote asset uploads, SVG, video or global cross-project media library.
+
+### Quality validation (v0.0.12)
+
+Review & export now checks generated local routes, anchors and assets, duplicate IDs, generated header policies, unexpected inline markup, basic accessibility and gzip size budgets. Blocking file/security findings prevent ZIP export; heading, description, estimated contrast and size findings are advisory. Download the quality JSON or build report. The preview measures actual viewport width and horizontal overflow in its isolated frame; Narrow, Mobile, Tablet and Desktop choices fit available space. Generated pages include a keyboard skip link. Page creation works even in previews that disallow native form submission. No external scanning or telemetry. This is not a full WCAG, security, Core Web Vitals or hosting audit.

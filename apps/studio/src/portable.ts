@@ -1,3 +1,4 @@
+import {auditBuild} from '../../../packages/quality/index.ts';
 import {assetPath} from '../../../packages/media/index.ts';
 import {parseProject} from '../../../packages/schema/index.ts';
 import type {Project,Block} from '../../../packages/schema/index.ts';
@@ -89,14 +90,14 @@ export function fromPortable(input:unknown):WorkspaceProject{
 }
 export async function buildWebsite(p:Project){
   const rendered=renderStatic(p);
+  const audit=auditBuild(p,rendered);if(audit.errors)throw new Error('Generated build has '+audit.errors+' blocking quality issues.');
   const files:Record<string,Uint8Array>={};
   for(const [path,content] of rendered.files)files[path]=strToU8(content);
   for(const [path,content] of rendered.binaryFiles)files[path]=content;
   const inventory=await Promise.all(Object.entries(files).sort(([a],[b])=>a.localeCompare(b)).map(async([path,content])=>({path,bytes:content.byteLength,sha256:[...new Uint8Array(await crypto.subtle.digest('SHA-256',Uint8Array.from(content)))].map(n=>n.toString(16).padStart(2,'0')).join('')})));
-  return {zip:zipSync(files,{level:6,mtime:new Date('2026-01-01T00:00:00Z')}),manifest:{schemaVersion:rendered.schemaVersion,catalogVersion:rendered.catalogVersion,features:rendered.features,files:inventory}};
+  return {zip:zipSync(files,{level:6,mtime:new Date('2026-01-01T00:00:00Z')}),manifest:{schemaVersion:rendered.schemaVersion,catalogVersion:rendered.catalogVersion,features:rendered.features,files:inventory,quality:audit}};
 }
-export function previewHTML(p:Project,pageId='home',anchor=''){
-  const r=renderStatic(p);
+export function previewHTML(p:Project,pageId='home',anchor='',r=renderStatic(p),probeKey=''){
   const page=p.pages.find(x=>x.id===pageId)??p.pages[0]!;
   let html=r.files.get(page.path==='/'?'index.html':page.path.slice(1)+'/index.html')!;
   const base=page.path==='/'?'./':'../'.repeat(page.path.slice(1).split('/').length);
@@ -105,5 +106,6 @@ export function previewHTML(p:Project,pageId='home',anchor=''){
   html=html.replaceAll('src="'+base+'assets/logo.png"','src="'+(p.branding?.logo??'')+'"');
   for(const a of p.media??[])html=html.replaceAll('src="'+base+assetPath(a)+'"','src="'+a.data+'"');
   const csp='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'">';
-  return html.replace('<head>','<head>'+csp).replace('</body>',"<script>document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;const h=a.getAttribute('href')||'';if(a.dataset.page){e.preventDefault();parent.postMessage({type:'mwb-preview-page',id:a.dataset.page,anchor:a.dataset.anchor||''},'*')}else if(!h.startsWith('#'))e.preventDefault()});"+(anchor&&/^[a-z][a-z0-9_-]{0,63}$/.test(anchor)?"document.getElementById("+JSON.stringify(anchor)+")?.scrollIntoView();":"")+"</script></body>");
+  const probe=probeKey?";(()=>{let last='';const send=()=>{const data={type:'mwb-preview-quality',key:"+JSON.stringify(probeKey).replaceAll('<','\\u003c')+",width:innerWidth,scroll:document.documentElement.scrollWidth};const next=JSON.stringify(data);if(last!==next){last=next;parent.postMessage(data,'*')}};window.addEventListener('load',send);window.addEventListener('resize',send);if(typeof ResizeObserver!=='undefined')new ResizeObserver(send).observe(document.documentElement);requestAnimationFrame(send)})();":"";
+  return html.replace('<head>','<head>'+csp).replace('</body>',"<script>document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;const h=a.getAttribute('href')||'';if(a.dataset.page){e.preventDefault();parent.postMessage({type:'mwb-preview-page',id:a.dataset.page,anchor:a.dataset.anchor||''},'*')}else if(!h.startsWith('#'))e.preventDefault()});"+(anchor&&/^[a-z][a-z0-9_-]{0,63}$/.test(anchor)?"document.getElementById("+JSON.stringify(anchor)+")?.scrollIntoView();":"")+probe+"</script></body>");
 }

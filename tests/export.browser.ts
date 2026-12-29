@@ -47,6 +47,10 @@ test('clean static server: selected features, interactions, network isolation an
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,key+' '+width);
         assert.equal(await page.locator('h1').count(),1);
       }
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(()=>document.activeElement?.textContent),'Skip to content');
+      await page.keyboard.press('Enter');
+      assert.equal(await page.evaluate(()=>document.activeElement?.id),'__mwb-main');
       if(key==='order'){
         await page.getByRole('button',{name:'Add Masala dosa'}).click();
         await page.getByRole('button',{name:'Add Masala dosa'}).click();

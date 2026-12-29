@@ -1,4 +1,4 @@
-import {DesignSelectionSchema,ComponentStyleSchema,GroupLayoutSchema,designStudioSchema,LayoutSchema,LightingSchema,MotionSchema} from '../design/index.ts';
+import {DesignSelectionSchema,ComponentStyleSchema,RichTextSchema,GroupLayoutSchema,designStudioSchema,LayoutSchema,LightingSchema,MotionSchema} from '../design/index.ts';
 import { z } from 'zod';
 import {MediaSchema,imageFields} from '../media/index.ts';
 
@@ -16,11 +16,11 @@ const design=ComponentStyleSchema.optional();
 const hidden=z.boolean().optional(),locked=z.boolean().optional();
 const block = z.discriminatedUnion('type', [
   z.strictObject({ design,hidden,locked, type: z.literal('heading'), text, level: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),
-  z.strictObject({ design,hidden,locked, type: z.literal('paragraph'), text:optionalText }),
+  z.strictObject({ design,hidden,locked, type: z.literal('paragraph'), text:optionalText,rich:RichTextSchema.optional() }),
   z.strictObject({ design,hidden,locked, type: z.literal('header'), logo: z.array(id).max(100), navigation:z.array(id).max(100), compact:z.boolean() }),
   z.strictObject({ design,hidden,locked, type: z.literal('logo'), name:optionalText }),
   z.strictObject({ design,hidden,locked, type: z.literal('navItem'), label:optionalText, target:z.union([z.enum(['home','menu','about','none']),z.string().regex(/^page:[a-z][a-z0-9_-]{0,63}$/)]) }),
-  z.strictObject({ design,hidden,locked, type: z.literal('footer'), text:optionalText }),
+  z.strictObject({ design,hidden,locked, type: z.literal('footer'), text:optionalText,rich:RichTextSchema.optional() }),
   z.strictObject({ design,hidden,locked, type: z.literal('hero'), eyebrow:optionalText, title:optionalText, description:optionalText }),
   z.strictObject({ design,hidden,locked, type: z.literal('dish'), name:optionalText, description:optionalText, priceMinor:money }),
   z.strictObject({ design,hidden,locked, type: z.literal('section'), children: z.array(id).max(100),layout:GroupLayoutSchema.optional() }),

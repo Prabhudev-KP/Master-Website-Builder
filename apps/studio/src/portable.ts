@@ -32,8 +32,8 @@ export function toPortable(workspace:WorkspaceProject,options:ExportOptions=vali
       case 'Logo':node={type:'logo',name:item.props.name};break;
       case 'NavItem':node={type:'navItem',label:item.props.label,target:item.props.target??targetFor(item.props.label)};break;
       case 'Hero':node={type:'hero',eyebrow:item.props.eyebrow,title:item.props.title,description:item.props.description};break;
-      case 'Footer':node={type:'footer',text:item.props.text};break;
-      case 'Paragraph':node={type:'paragraph',text:item.props.text};break;
+      case 'Footer':node={type:'footer',text:item.props.text,...(item.props.rich?.source===item.props.text?{rich:item.props.rich}:{})};break;
+      case 'Paragraph':node={type:'paragraph',text:item.props.text,...(item.props.rich?.source===item.props.text?{rich:item.props.rich}:{})};break;
       case 'Dish':node={type:'dish',name:item.props.name,description:item.props.description,priceMinor:Math.round(item.props.price*100)};break;
       case 'Image':{const {assetId,alt,decorative,fit,ratio,caption}=item.props;node={type:'image',assetId,alt,decorative,fit,ratio,caption};break;}
       case 'Feature':node={type:'feature',title:item.props.title,description:item.props.description};break;
@@ -70,8 +70,8 @@ export function fromPortable(input:unknown):WorkspaceProject{
       case 'logo':return {type:'Logo',props:{id,...styled,name:b.name}};
       case 'navItem':return {type:'NavItem',props:{id,...styled,label:b.label,target:b.target as TrialProps['NavItem']['target']}};
       case 'hero':return {type:'Hero',props:{id,...styled,eyebrow:b.eyebrow,title:b.title,description:b.description}};
-      case 'footer':return {type:'Footer',props:{id,...styled,text:b.text}};
-      case 'paragraph':return {type:'Paragraph',props:{id,...styled,text:b.text}};
+      case 'footer':return {type:'Footer',props:{id,...styled,text:b.text,...(b.rich?.source===b.text?{rich:b.rich}:{})}};
+      case 'paragraph':return {type:'Paragraph',props:{id,...styled,text:b.text,...(b.rich?.source===b.text?{rich:b.rich}:{})}};
       case 'dish':return {type:'Dish',props:{id,...styled,name:b.name,description:b.description,price:b.priceMinor/100}};
       case 'image':{const {assetId,alt,decorative,fit,ratio,caption}=b;return {type:'Image',props:{id,...styled,assetId,alt,decorative,fit,ratio,caption}};}
       case 'feature':return {type:'Feature',props:{id,...styled,title:b.title,description:b.description}};

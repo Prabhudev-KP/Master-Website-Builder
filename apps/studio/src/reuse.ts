@@ -35,8 +35,8 @@ export function sectionSnapshot(block:Block,includeText=false,fresh=false):Block
    case 'Hero':fields={title:t('title','Section headline'),eyebrow:t('eyebrow','WELCOME'),description:t('description','Introduce your idea here.')};break;
    case 'Menu':fields={title:t('title','Our menu'),columns:p.columns,items:(p.items as Block[]).map(copy)};break;
    case 'Dish':fields={name:t('name','Menu item'),description:t('description','Item description'),price:includeText?p.price:0};break;
-   case 'Paragraph':fields={text:t('text','Add your text here.')};break;
-   case 'Footer':fields={text:t('text','Your brand')};break;
+   case 'Paragraph':fields={text:t('text','Add your text here.'),...(includeText&&p.rich&&(p.rich as {source:string}).source===p.text?{rich:p.rich}:{})};break;
+   case 'Footer':fields={text:t('text','Your brand'),...(includeText&&p.rich&&(p.rich as {source:string}).source===p.text?{rich:p.rich}:{})};break;
    case 'Feature':fields={title:t('title','Feature title'),description:t('description','Describe this feature.')};break;
    case 'Testimonial':fields={quote:t('quote','Add an approved testimonial.'),author:t('author','Author')};break;
    case 'FAQ':fields={question:t('question','Frequently asked question'),answer:t('answer','Add your answer.')};break;

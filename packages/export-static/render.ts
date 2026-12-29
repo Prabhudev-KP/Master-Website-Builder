@@ -1,5 +1,5 @@
 import {assetPath,bytesOf} from '../media/index.ts';
-import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
+import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,textSegments,textLines,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -83,7 +83,7 @@ export function renderStatic(input: Project) {
   const styledKinds=['header','logo','navItem','hero','menuList','dish','footer','paragraph','feature','testimonial','faq','cta','image'];
   function styleFor(key:string,kind:VisualKind,override?:Project['nodes'][string]['design']){
     const cls=nodeClass(key);const css=cssDeclarations(visualStyle(kind,p.theme.design,override));
-    const responsive=responsiveCss(cls,override)+(kind==='dish'?boxCss(cls,override):'');if(css||responsive)designRules.set(cls,(css?'.'+cls+'.'+cls+'.'+cls+'{'+css+'}':'')+responsive);
+    const responsive=responsiveCss(cls,override)+typographyCss(cls,override,['hero','menuList','dish','feature','testimonial','faq','cta'].includes(kind))+(kind==='dish'?boxCss(cls,override):'');if(css||responsive)designRules.set(cls,(css?'.'+cls+'.'+cls+'.'+cls+'{'+css+'}':'')+responsive);
     return cls;
   }
   const addClass=(html:string,cls:string,start=0)=>html.slice(0,start)+html.slice(start).replace(/^<([a-z0-9]+)([^>]*?)>/,(_,tag:string,attrs:string)=>'<'+tag+(attrs.includes('class="')?attrs.replace('class="','class="'+cls+' '):' class="'+cls+'"'+attrs)+'>');
@@ -104,38 +104,45 @@ export function renderStatic(input: Project) {
     const box=nodeClass(key)+'-box';const css=boxCss(box,b.design,undefined,html.startsWith('<div id='),b.type==='image');if(css){designRules.set(box,css);html=addClass(html,box);}
     return html;
   }
+  function textContent(key:string,text:string,rich?:RichText,start=0,end=text.length){
+    const content=textSegments(text,rich,start,end).map((r,i)=>{if(!Object.keys(r.style).length)return esc(r.text);const cls=nodeClass(key)+'-range-'+start+'-'+i;designRules.set(cls,'.'+cls+'{'+cssDeclarations(rangeCss(r.style))+'}');return '<span class="'+cls+'">'+esc(r.text)+'</span>';}).join('');
+    const design=p.nodes[key]?.design??Object.values(p.collections).flatMap(c=>c.type==='menu'?c.items:[]).find(i=>i.id===key)?.design;
+    return rich||design?.highlight||design?.tablet?.highlight||design?.mobile?.highlight?'<span class="mwb-text-content">'+content+'</span>':content;
+  }
   function renderNode(key:string): string {
     const b=p.nodes[key]!;
     switch(b.type){
       case 'header':{const cls=nodeClass(key)+'-region';region('.'+cls+' > .brand-group',b.logo);region('.'+cls+' > nav',b.navigation);return `<header class="${cls} visual-header${b.compact?' stack-mobile':''}"><div class="brand-group">${b.logo.map(render).join('')}</div><nav aria-label="Primary">${b.navigation.map(render).join('')}</nav></header>`;}
-      case 'logo':return `<div class="visual-logo">${logoUsed?`<img src="${assetBase}assets/logo.png" width="${p.branding!.logoSize}" height="${p.branding!.logoSize}" alt="${esc(b.name)} logo">`:''}${esc(b.name)}</div>`;
-      case 'navItem':{if(b.target.startsWith('page:')){const q=p.pages.find(x=>x.id===b.target.slice(5));return q?`<a href="${pathFor(q.path)}" data-page="${esc(q.id)}"${q.id===currentPageId?' aria-current="page"':''}>${esc(b.label)}</a>`:`<span>${esc(b.label)}</span>`;}const target=b.target==='home'?'top':b.target==='menu'?findTarget('menuList'):b.target==='about'?findTarget('paragraph')??findTarget('hero'):undefined;if(target)return `<a href="#${esc(target)}">${esc(b.label)}</a>`;
-        if(b.target==='menu'||b.target==='about'){for(const q of p.pages){const k=flatten(q.root).find(id=>p.nodes[id]?.type===(b.target==='menu'?'menuList':'paragraph'))??(b.target==='about'?flatten(q.root).find(id=>p.nodes[id]?.type==='hero'):undefined);if(k)return `<a href="${pathFor(q.path)}#${esc(k)}" data-page="${esc(q.id)}" data-anchor="${esc(k)}">${esc(b.label)}</a>`;}}
-        return `<span>${esc(b.label)}</span>`;}
-      case 'footer':return `<footer class="visual-footer">${esc(b.text)}</footer>`;
-      case 'hero':return wrap(key,`<section class="visual-hero"><div class="eyebrow">${esc(b.eyebrow)}</div><h1>${esc(b.title)}</h1><p>${esc(b.description)}</p></section>`);
-      case 'dish':return `<article class="visual-dish"><h3>${esc(b.name)}</h3><p>${esc(b.description)}</p><strong>${esc(money(b.priceMinor))}</strong></article>`;
+      case 'logo':return `<div class="visual-logo">${logoUsed?`<img src="${assetBase}assets/logo.png" width="${p.branding!.logoSize}" height="${p.branding!.logoSize}" alt="${esc(b.name)} logo">`:''}${textContent(key,b.name)}</div>`;
+      case 'navItem':{if(b.target.startsWith('page:')){const q=p.pages.find(x=>x.id===b.target.slice(5));return q?`<a href="${pathFor(q.path)}" data-page="${esc(q.id)}"${q.id===currentPageId?' aria-current="page"':''}>${textContent(key,b.label)}</a>`:`<span>${textContent(key,b.label)}</span>`;}const target=b.target==='home'?'top':b.target==='menu'?findTarget('menuList'):b.target==='about'?findTarget('paragraph')??findTarget('hero'):undefined;if(target)return `<a href="#${esc(target)}">${textContent(key,b.label)}</a>`;
+        if(b.target==='menu'||b.target==='about'){for(const q of p.pages){const k=flatten(q.root).find(id=>p.nodes[id]?.type===(b.target==='menu'?'menuList':'paragraph'))??(b.target==='about'?flatten(q.root).find(id=>p.nodes[id]?.type==='hero'):undefined);if(k)return `<a href="${pathFor(q.path)}#${esc(k)}" data-page="${esc(q.id)}" data-anchor="${esc(k)}">${textContent(key,b.label)}</a>`;}}
+        return `<span>${textContent(key,b.label)}</span>`;}
+      case 'footer':return `<footer class="visual-footer">${textContent(key,b.text,b.rich)}</footer>`;
+      case 'hero':return wrap(key,`<section class="visual-hero"><div class="eyebrow">${textContent(key,b.eyebrow)}</div><h1>${textContent(key,b.title)}</h1><p>${textContent(key,b.description)}</p></section>`);
+      case 'dish':return `<article class="visual-dish"><h3>${textContent(key,b.name)}</h3><p>${textContent(key,b.description)}</p><strong>${esc(money(b.priceMinor))}</strong></article>`;
       case 'image':{const a=p.media!.find(a=>a.id===b.assetId)!;const path=assetPath(a);if(!binaryFiles.has(path))binaryFiles.set(path,bytesOf(a.data));return wrap(key,`<figure class="visual-image"><img class="image-fit-${b.fit} image-ratio-${b.ratio}" src="${assetBase+path}" width="${a.width}" height="${a.height}" alt="${b.decorative?'':esc(b.alt)}" loading="lazy" decoding="async">${b.caption?`<figcaption>${esc(b.caption)}</figcaption>`:''}</figure>`);}
-      case 'feature':return `<article class="visual-extra"><h2>${esc(b.title)}</h2><p>${esc(b.description)}</p></article>`;
-      case 'testimonial':return `<figure class="visual-extra"><blockquote>${esc(b.quote)}</blockquote><figcaption>${esc(b.author)}</figcaption></figure>`;
-      case 'faq':return `<details class="visual-extra"><summary>${esc(b.question)}</summary><p>${esc(b.answer)}</p></details>`;
-      case 'cta':{const target=p.pages.find(q=>b.target==='page:'+q.id);const link=b.target==='none'?'':target?`<a href="${pathFor(target.path)}" data-page="${esc(target.id)}">${esc(b.label)}</a>`:`<a href="#top">${esc(b.label)}</a>`;return `<section class="visual-extra"><h2>${esc(b.title)}</h2><p>${esc(b.description)}</p>${link}</section>`;}
+      case 'feature':return `<article class="visual-extra"><h2>${textContent(key,b.title)}</h2><p>${textContent(key,b.description)}</p></article>`;
+      case 'testimonial':return `<figure class="visual-extra"><blockquote>${textContent(key,b.quote)}</blockquote><figcaption>${textContent(key,b.author)}</figcaption></figure>`;
+      case 'faq':return `<details class="visual-extra"><summary>${textContent(key,b.question)}</summary><p>${textContent(key,b.answer)}</p></details>`;
+      case 'cta':{const target=p.pages.find(q=>b.target==='page:'+q.id);const link=b.target==='none'?'':target?`<a href="${pathFor(target.path)}" data-page="${esc(target.id)}">${textContent(key,b.label)}</a>`:`<a href="#top">${textContent(key,b.label)}</a>`;return `<section class="visual-extra"><h2>${textContent(key,b.title)}</h2><p>${textContent(key,b.description)}</p>${link}</section>`;}
       case 'heading': return `<h${b.level}>${esc(b.text)}</h${b.level}>`;
-      case 'paragraph':return themed?wrap(key,`<p class="visual-paragraph">${esc(b.text)}</p>`):`<p>${esc(b.text)}</p>`;
+      case 'paragraph':{const role=b.design?.textRole??'paragraph',list=role==='bullet'||role==='number',tag=list?(role==='bullet'?'ul':'ol'):role==='paragraph'?'p':role;
+        const rich=b.rich?.source===b.text?b.rich:undefined,body=list?textLines(b.text).map(l=>'<li>'+textContent(key,b.text,rich,l.start,l.end)+'</li>').join(''):textContent(key,b.text,rich);
+        const html='<'+tag+' class="visual-paragraph mwb-text-object">'+body+'</'+tag+'>';return themed?wrap(key,html):!b.design&&!b.rich?'<p>'+esc(b.text)+'</p>':html;}
       case 'section':{if(!b.layout)return `<section>${b.children.map(render).join('\n')}</section>`;const cls=nodeClass(key),container=cls+'-group';region('.'+container,b.children);const style=cssDeclarations(visualStyle('paragraph',undefined,b.design));designRules.set(cls,(style?'.'+cls+'{'+style+'}':'')+responsiveCss(cls,b.design)+groupCss(container,b.layout));return `<section class="${cls} visual-group"><div class="${container}">${b.children.map(render).join('\n')}</div></section>`;}
-      case 'contact':return `<p><a href="mailto:${esc(b.email)}">${esc(b.label)}</a></p>`;
+      case 'contact':return `<p><a href="mailto:${esc(b.email)}">${textContent(key,b.label)}</a></p>`;
       case 'projects': {
         const c=p.collections[b.source]!;
         if(c.type!=='projects')throw new Error('Invalid projects source');
-        return `<ul class="cards">${c.items.map(i=>`<li><h2>${esc(i.name)}</h2><p>${esc(i.description)}</p></li>`).join('')}</ul>`;
+        return `<ul class="cards">${c.items.map(i=>`<li><h2>${esc(i.name)}</h2><p>${textContent(i.id,i.description)}</p></li>`).join('')}</ul>`;
       }
       case 'menuList':{
         const c=p.collections[b.source]!;
         if(c.type!=='menu')throw new Error('Invalid menu source');
         const surface=nodeClass(key)+'-items';const css=placementRegion('.'+surface,c.items.map(i=>i.design?.placement));if(css)designRules.set(surface,css);
-        const list=`<ul class="${surface} cards${b.columns==='1'?' single-column':''}">${c.items.map(i=>`<li${p.theme.design||i.design?' class="'+styleFor(b.source+':'+i.id,'dish',i.design)+' '+placeClass(i.id,effectivePlacement(i.design?.placement,false))+'"':''}><h3>${esc(i.name)}</h3><p>${esc(i.description)}</p><p><strong>${esc(money(i.priceMinor))}</strong></p>${has('basket')?`<button type="button" data-add="${b.source}:${i.id}" data-name="${esc(i.name)}" data-price="${i.priceMinor}">Add ${esc(i.name)}</button>`:''}</li>`).join('')}</ul>`;
+        const list=`<ul class="${surface} cards${b.columns==='1'?' single-column':''}">${c.items.map(i=>`<li${p.theme.design||i.design?' class="'+styleFor(b.source+':'+i.id,'dish',i.design)+' '+placeClass(i.id,effectivePlacement(i.design?.placement,false))+'"':''}><h3>${textContent(i.id,i.name)}</h3><p>${textContent(i.id,i.description)}</p><p><strong>${esc(money(i.priceMinor))}</strong></p>${has('basket')?`<button type="button" data-add="${b.source}:${i.id}" data-name="${esc(i.name)}" data-price="${i.priceMinor}">Add ${esc(i.name)}</button>`:''}</li>`).join('')}</ul>`;
         const content=c.items.length?list:'<p class="menu-empty">Menu items are currently unavailable.</p>';
-        return themed?wrap(key,`<section class="visual-menu"><h2>${esc(b.title??'Menu')}</h2>${content}</section>`):content;
+        return themed?wrap(key,`<section class="visual-menu"><h2>${textContent(key,b.title??'Menu')}</h2>${content}</section>`):content;
       }
     }
   }
@@ -165,7 +172,7 @@ export function renderStatic(input: Project) {
 <body id="top"${p.theme.layout||p.theme.lighting||p.theme.motion?' class="mwb-site"':''}><a class="mwb-skip" href="#__mwb-main">Skip to content</a>${p.shared?.header?render(p.shared.header):themed?'':`<header><strong>${esc(p.title)}</strong><nav aria-label="Primary">${nav}</nav></header>`}<main id="__mwb-main" tabindex="-1"${themed?' class="visual-main '+surface+'"':''}>${page.root.map(render).join('\n')}${panel}</main>${p.shared?.footer?render(p.shared.footer):themed?'':`<footer>${esc(p.title)}</footer>`}${order?`<script defer src="${base}assets/message.js"></script>`:''}${basket?`<script defer src="${base}assets/basket.js"></script>`:''}</body></html>\n`;
     files.set(page.path==='/'?'index.html':page.path.slice(1)+'/index.html',html);
   }
-  let extraCss=Object.values(p.nodes).some(b=>['feature','testimonial','faq','cta'].includes(b.type))?'.visual-extra{margin:16px;padding:24px;border:1px solid #8885;border-radius:14px;overflow-wrap:anywhere}.visual-extra summary{cursor:pointer}':'';
+  let extraCss='.mwb-text-object{white-space:pre-wrap;overflow-wrap:anywhere}'+(Object.values(p.nodes).some(b=>['feature','testimonial','faq','cta'].includes(b.type))?'.visual-extra{margin:16px;padding:24px;border:1px solid #8885;border-radius:14px;overflow-wrap:anywhere}.visual-extra summary{cursor:pointer}':'');
   if(Object.values(p.nodes).some(b=>b.type==='image'))extraCss+='.visual-image{margin:16px;overflow:hidden}.visual-image img{display:block;width:100%;height:auto;max-width:100%;border-radius:inherit}.visual-image figcaption{font-size:.875rem;margin-top:8px;overflow-wrap:anywhere}.image-fit-contain{object-fit:contain}.image-fit-cover{object-fit:cover}.image-ratio-16x9{aspect-ratio:16/9}.image-ratio-4x3{aspect-ratio:4/3}.image-ratio-1x1{aspect-ratio:1/1}';
   if(p.theme.design)extraCss+='.visual-hero h1{'+cssDeclarations(headingStyle(p.theme.design))+'}';
   files.set('assets/site.css',files.get('assets/site.css')!+extraCss+'\n'+layoutCss(p.theme.layout)+lightingCss(p.theme.lighting)+motionCss(p.theme.motion)+'\n'+[...designRules.values()].join('\n'));

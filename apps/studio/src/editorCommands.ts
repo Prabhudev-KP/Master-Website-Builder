@@ -17,7 +17,7 @@ function itemsFor(data:TrialData,parent:string){
 }
 function fresh(b:TrialBlock,plain:boolean):TrialBlock{
  const copy=structuredClone(b);
- for(const node of walkTrial([copy])){node.props.id='node-'+crypto.randomUUID();delete node.props.locked;if(plain)delete node.props.design;}
+ for(const node of walkTrial([copy])){node.props.id='node-'+crypto.randomUUID();delete node.props.locked;if(plain){delete node.props.design;if(node.type==='Paragraph'||node.type==='Footer')delete node.props.rich;}}
  return copy;
 }
 export function copyElements(input:TrialData,ids:string[]):ElementClipboard{

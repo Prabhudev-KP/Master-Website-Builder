@@ -1,7 +1,7 @@
 // The editor trial format is intentionally separate from the portable Project schema.
 import {ImageSettingsSchema,type ImageSettings} from '../../../packages/media/index.ts';
 import type { Data, Slot } from '@puckeditor/core';
-import {ComponentStyleSchema,GroupLayoutSchema,type GroupLayout,type ComponentStyle} from '../../../packages/design/index.ts';
+import {ComponentStyleSchema,GroupLayoutSchema,RichTextSchema,type RichText,type GroupLayout,type ComponentStyle} from '../../../packages/design/index.ts';
 type BaseProps = {
   Group:{children:Slot;layout:GroupLayout};
   Header:{logo:Slot;navigation:Slot;compact:'yes'|'no'};
@@ -10,8 +10,8 @@ type BaseProps = {
   Hero:{eyebrow:string;title:string;description:string};
   Menu:{title:string;items:Slot;columns:'1'|'2'};
   Dish:{name:string;description:string;price:number};
-  Paragraph:{text:string};
-  Footer:{text:string};
+  Paragraph:{text:string;rich?:RichText};
+  Footer:{text:string;rich?:RichText};
   Feature:{title:string;description:string};
   Testimonial:{quote:string;author:string};
   FAQ:{question:string;answer:string};
@@ -65,12 +65,14 @@ export function validateTrial(input:unknown):TrialData {
         case 'Testimonial':requireStrings(['quote','author']);break;
         case 'FAQ':requireStrings(['question','answer']);break;
         case 'CTA':requireStrings(['title','description','label','target']);if(!['home','none'].includes(String(p.target))&&!/^page:[a-z][a-z0-9_-]{0,63}$/.test(String(p.target)))throw new Error('Invalid CTA destination');break;
-        case 'Footer':case 'Paragraph':requireStrings(['text']);break;
+        case 'Footer':case 'Paragraph':requireStrings(['text']);if(p.rich!==undefined)RichTextSchema.parse(p.rich);break;
       }
     }
   };
   slots(input.content,types,0);
-  return structuredClone(input) as TrialData;
+  const result=structuredClone(input) as TrialData;
+  for(const b of walkTrial(result.content))if((b.type==='Paragraph'||b.type==='Footer')&&b.props.rich&&b.props.rich.source!==b.props.text)delete b.props.rich;
+  return result;
 }
 
 export type TrialBlock=TrialData['content'][number];

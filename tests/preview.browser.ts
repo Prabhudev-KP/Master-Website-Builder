@@ -537,3 +537,27 @@ test('left workspace navigation, marked ribbon and right-click clipboard command
   await page.getByRole('button',{name:'Review & export'}).click();const exported=page.frameLocator('iframe[title="Generated website preview"]');await exported.locator('#intro').waitFor();assert.equal(await exported.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('v0.0.25 text ribbon, selected ranges, semantic lists and exported styles work',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[],requests:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+  await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');
+  const project=newProject('portfolio',defaultBrand);
+  await page.getByLabel('Import project JSON').setInputFiles({name:'text.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(project)))});
+  const ribbon=page.getByLabel('Main editing toolbox'),tab=ribbon.getByRole('tab',{name:'Text',exact:true});await tab.waitFor();assert.equal(await tab.getAttribute('data-release-new'),version);
+  const frame=page.frameLocator('iframe'),intro=frame.locator('.'+nodeClass('intro'));
+  await intro.click();await tab.click();
+  await ribbon.getByLabel('Ribbon Font family').selectOption('Georgia');
+  await ribbon.getByLabel('Ribbon Font size (px)').fill('28');await ribbon.getByLabel('Ribbon Font size (px)').press('Tab');
+  assert.equal(await intro.evaluate(e=>getComputedStyle(e).fontSize),'28px');
+  await ribbon.getByRole('button',{name:'Text range & properties'}).click();
+  await page.getByText('Selected text formatting',{exact:true}).click();
+  const input=page.getByLabel('Range text editor');await input.focus();await input.press('Home');await input.press('Shift+ArrowRight');await input.press('Shift+ArrowRight');await page.getByRole('button',{name:'Range Bold',exact:true}).click();
+  const span=intro.locator('.mwb-text-content > span');await span.waitFor();assert.equal(await span.evaluate(e=>getComputedStyle(e).fontWeight),'700');assert.equal(await span.textContent(),'Ad');
+  await ribbon.getByLabel('Ribbon Text object / list').selectOption('number');await frame.locator('ol.'+nodeClass('intro')).waitFor();
+  await page.getByRole('button',{name:'Review & export'}).click();const generated=page.frameLocator('iframe[title="Generated website preview"]');const out=generated.locator('#intro ol');await out.waitFor();assert.equal(await out.evaluate(e=>getComputedStyle(e).fontSize),'28px');assert.equal(await out.locator('.mwb-text-content > span').evaluate(e=>getComputedStyle(e).fontWeight),'700');assert.equal(await generated.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+ }finally{await browser.close();}
+});

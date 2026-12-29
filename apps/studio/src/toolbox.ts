@@ -1,5 +1,5 @@
 // Single, validated command contract for contextual toolbar, inspector and future shortcuts.
-import {ComponentStyleSchema,GroupLayoutSchema,defaultGroup,type ComponentStyle,type Breakpoint} from '../../../packages/design/index.ts';
+import {ComponentStyleSchema,GroupLayoutSchema,defaultGroup,fonts,textRoles,formatRange,type RangeStyle,type ComponentStyle,type Breakpoint} from '../../../packages/design/index.ts';
 import {assertLocked,layerEntries,type LayerEntry} from './layers.ts';
 import {validateTrial,walkTrial,type TrialBlock,type TrialData} from './trial.ts';
 type Value=string|number|boolean|undefined;
@@ -7,7 +7,22 @@ type Group='Typography'|'Appearance'|'Layout'|'Image'|'Accessibility';
 type Command={label:string;group:Group;kind:'number'|'select'|'color'|'text';min?:number;max?:number;options?:readonly string[];types?:readonly TrialBlock['type'][];target:'design'|'layout'|'props';key:string;reset?:Value};
 const textTypes=['Logo','NavItem','Hero','Menu','Dish','Paragraph','Footer','Feature','Testimonial','FAQ','CTA'] as const;
 export const commands={
- align:{label:'Text alignment',group:'Typography',kind:'select',options:['left','center','right'],types:textTypes,target:'design',key:'align'},
+ align:{label:'Text alignment',group:'Typography',kind:'select',options:['left','center','right','justify'],types:textTypes,target:'design',key:'align'},
+ fontFamily:{label:'Font family',group:'Typography',kind:'select',options:fonts,types:textTypes,target:'design',key:'fontFamily'},
+ textSize:{label:'Font size (px)',group:'Typography',kind:'number',min:8,max:160,types:textTypes,target:'design',key:'textSize'},
+ fontWeight:{label:'Font weight',group:'Typography',kind:'number',min:100,max:900,types:textTypes,target:'design',key:'fontWeight'},
+ fontStyle:{label:'Italic',group:'Typography',kind:'select',options:['normal','italic'],types:textTypes,target:'design',key:'fontStyle'},
+ underline:{label:'Underline',group:'Typography',kind:'select',options:['yes','no'],types:textTypes,target:'design',key:'underline'},
+ strike:{label:'Strikethrough',group:'Typography',kind:'select',options:['yes','no'],types:textTypes,target:'design',key:'strike'},
+ textCase:{label:'Text case',group:'Typography',kind:'select',options:['none','uppercase','lowercase','capitalize'],types:textTypes,target:'design',key:'textCase'},
+ letterSpacing:{label:'Letter spacing (px)',group:'Typography',kind:'number',min:-5,max:30,types:textTypes,target:'design',key:'letterSpacing'},
+ lineSpacing:{label:'Line height (%)',group:'Typography',kind:'number',min:80,max:300,types:textTypes,target:'design',key:'lineSpacing'},
+ paragraphSpacing:{label:'Paragraph spacing (px)',group:'Typography',kind:'number',min:0,max:96,types:textTypes,target:'design',key:'paragraphSpacing'},
+ highlight:{label:'Text highlight',group:'Typography',kind:'color',types:textTypes,target:'design',key:'highlight'},
+ script:{label:'Baseline',group:'Typography',kind:'select',options:['normal','sub','super'],types:textTypes,target:'design',key:'script'},
+ decorationStyle:{label:'Decoration style',group:'Typography',kind:'select',options:['solid','double','dotted','dashed','wavy'],types:textTypes,target:'design',key:'decorationStyle'},
+ textRole:{label:'Text object / list',group:'Typography',kind:'select',options:textRoles,types:['Paragraph'],target:'design',key:'textRole'},
+ listIndent:{label:'List indentation (px)',group:'Typography',kind:'number',min:0,max:96,types:['Paragraph'],target:'design',key:'listIndent'},
  foreground:{label:'Text colour',group:'Typography',kind:'color',types:textTypes,target:'design',key:'foreground'},
  background:{label:'Background',group:'Appearance',kind:'color',target:'design',key:'background'},
  radius:{label:'Corner radius (px)',group:'Appearance',kind:'number',min:0,max:64,target:'design',key:'radius'},
@@ -27,7 +42,7 @@ export function commandInfo(id:CommandId):Command{return commands[id];}
 export function editable(row:LayerEntry){return !row.ancestorLocked&&!walkTrial([row.block]).some(b=>b.props.locked);}
 export function compatible(id:CommandId,row:LayerEntry){const spec=commandInfo(id);return !spec.types||spec.types.includes(row.block.type);}
 export function commandValue(id:CommandId,block:TrialBlock,breakpoint:Breakpoint):Value{
- const spec=commandInfo(id);
+ const spec=commandInfo(id);if(id==='textRole')breakpoint='desktop';
  if(spec.target==='design'){const style=block.props.design??{};const source=breakpoint==='desktop'?style:style[breakpoint]??{};return (source as Record<string,Value>)[spec.key];}
  if(spec.target==='layout'&&block.type==='Group')return (block.props.layout as unknown as Record<string,Value>)[spec.key];
  return (block.props as unknown as Record<string,Value>)[spec.key];
@@ -37,6 +52,7 @@ export function selectionValue(id:CommandId,rows:LayerEntry[],breakpoint:Breakpo
 }
 export function applyToolbox(input:TrialData,ids:string[],id:CommandId,raw:Value,breakpoint:Breakpoint='desktop'):TrialData{
  if(!Object.hasOwn(commands,id)||!['desktop','tablet','mobile'].includes(breakpoint))throw new Error('Unknown toolbox command or breakpoint.');
+ if(id==='textRole')breakpoint='desktop';
  const spec=commandInfo(id),data=validateTrial(input),rows=layerEntries(data),unique=new Set(ids),selected=rows.filter(r=>unique.has(r.id));
  if(!ids.length||unique.size!==ids.length||selected.length!==ids.length||selected.some(r=>!editable(r)||!compatible(id,r)))throw new Error('Choose compatible unlocked elements.');
  let value=raw===undefined?spec.reset:raw;
@@ -58,4 +74,19 @@ export function applyToolbox(input:TrialData,ids:string[],id:CommandId,raw:Value
   else if(spec.target==='props'){(b.props as unknown as Record<string,Value>)[spec.key]=value;}
  }
  const next=validateTrial(data);assertLocked(input,next);return next;
+}
+
+export const isNewTypography=(id:CommandId)=>commandInfo(id).group==='Typography';
+export function resetTextStyle(input:TrialData,ids:string[],breakpoint:Breakpoint='desktop'){
+ let next=input;for(const id of commandIds.filter(isNewTypography)){if(id==='textRole')continue;const rows=layerEntries(next).filter(r=>ids.includes(r.id)&&compatible(id,r));if(rows.length)next=applyToolbox(next,rows.map(r=>r.id),id,undefined,breakpoint);}
+ return next;
+}
+export function applyTextRange(input:TrialData,id:string,start:number,end:number,patch:RangeStyle|null){
+ const d=validateTrial(input),r=layerEntries(d).find(x=>x.id===id);if(!r||!editable(r)||r.block.type!=='Paragraph'&&r.block.type!=='Footer')throw Error('Select an unlocked paragraph or footer.');
+ const p=r.block.props,rich=formatRange(p.text,p.rich,start,end,patch);if(rich)p.rich=rich;else delete p.rich;
+ const next=validateTrial(d);assertLocked(input,next);return next;
+}
+export function replaceText(input:TrialData,id:string,text:string){
+ const d=validateTrial(input),r=layerEntries(d).find(x=>x.id===id);if(!r||!editable(r)||r.block.type!=='Paragraph'&&r.block.type!=='Footer')throw Error('Select an unlocked paragraph or footer.');
+ if(text!==r.block.props.text){r.block.props.text=text;delete r.block.props.rich;}const next=validateTrial(d);assertLocked(input,next);return next;
 }

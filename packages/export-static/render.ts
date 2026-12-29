@@ -101,7 +101,7 @@ export function renderStatic(input: Project) {
       if(p.theme.design||b.design){const start=html.startsWith('<div id=')?html.indexOf('>')+1:0;html=addClass(html,cls,start);}
     }
     const place=placeClass(key,effective(key));if(place)html=addClass(html,place);
-    const box=nodeClass(key)+'-box';const css=boxCss(box,b.design,undefined,html.startsWith('<div id='));if(css){designRules.set(box,css);html=addClass(html,box);}
+    const box=nodeClass(key)+'-box';const css=boxCss(box,b.design,undefined,html.startsWith('<div id='),b.type==='image');if(css){designRules.set(box,css);html=addClass(html,box);}
     return html;
   }
   function renderNode(key:string): string {

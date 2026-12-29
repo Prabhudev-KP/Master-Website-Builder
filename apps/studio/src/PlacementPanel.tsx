@@ -22,6 +22,7 @@ export function PlacementPanel({project,data,scope,onApply,onClose}:{project:Wor
  const active=effectivePlacement(p,floatAllowed,asset?.id);
  const canvas=useRef<HTMLDivElement>(null);
  const [bounds,setBounds]=useState<{left:number;top:number;width:number;height:number}>();
+ const [ghost,setGhost]=useState<{left:number;top:number;width:number;height:number;rotation?:number}>();
  const box=boxAt(entry?.block.props.design,viewport);
  const resize=useRef<{handle:ResizeHandle|'rotate';x:number;y:number;width:number;height:number;parentWidth:number;angle:number;cx:number;cy:number;target:HTMLElement}|null>(null);
  useLayoutEffect(()=>{
@@ -53,8 +54,13 @@ export function PlacementPanel({project,data,scope,onApply,onClose}:{project:Wor
   const cx=r.left+r.width/2,cy=r.top+r.height/2;
   resize.current={handle,x:e.clientX,y:e.clientY,width:target.offsetWidth,height:target.offsetHeight,parentWidth:(parent as HTMLElement|null)?.clientWidth??0,cx,cy,angle:Math.atan2(e.clientY-cy,e.clientX-cx)*180/Math.PI,target};e.currentTarget.setPointerCapture(e.pointerId);
  }
+ function previewResize(e:PointerEvent<HTMLButtonElement>){
+  const d=resize.current;if(!d||!bounds)return;e.stopPropagation();
+  if(d.handle==='rotate'){const angle=Math.atan2(e.clientY-d.cy,e.clientX-d.cx)*180/Math.PI;setGhost({...bounds,rotation:angle-d.angle});}
+  else {const next=resizeRect(d.width,d.height,e.clientX-d.x,e.clientY-d.y,d.handle,!!box.aspectLock||e.shiftKey);setGhost({left:bounds.left+next.dx,top:bounds.top+next.dy,width:next.width,height:next.height});}
+ }
  function finishResize(e:PointerEvent<HTMLButtonElement>,cancel=false){
-  e.stopPropagation();const d=resize.current;resize.current=null;if(!d||cancel)return;
+  e.stopPropagation();const d=resize.current;resize.current=null;setGhost(undefined);if(!d||cancel)return;
   if(d.handle==='rotate'){const angle=Math.atan2(e.clientY-d.cy,e.clientX-d.cx)*180/Math.PI;boxChange({...ownBox,rotation:Math.round(((box.rotation??0)+angle-d.angle+540)%360-180)});}
   else changeSize(d.handle,e.clientX-d.x,e.clientY-d.y,d,!!box.aspectLock||e.shiftKey);
  }
@@ -121,8 +127,8 @@ export function PlacementPanel({project,data,scope,onApply,onClose}:{project:Wor
   {error&&<p className="warning" role="alert">{error}</p>}
   </aside><div className="placement-canvas-scroll"><div ref={canvas} className="placement-canvas" style={{width:viewport==='desktop'?'100%':viewport==='tablet'?900:390,minWidth:viewport==='desktop'?800:0,position:'relative'}} aria-label="Composition canvas" onPointerDown={down} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)}>
    {entry&&<style>{'.placement-canvas .'+nodeClass(id)+'{outline:2px solid #24775a!important;outline-offset:-2px;'+(geometry.mode==='free'&&!protectedLayer?'cursor:grab;touch-action:none;':'')+'}'}</style>}
-   <Render config={config} data={data}/>{bounds&&entry&&!protectedLayer&&!busy&&<div className="resize-overlay" style={bounds} aria-label="Transform handles">{(!sized||geometry.mode==='free'&&(desktop||!p.wrap))&&handles.map(h=><button key={h} className={'resize-handle resize-'+h} aria-label={'Resize '+h} onPointerDown={e=>startResize(e,h)} onPointerUp={e=>finishResize(e)} onPointerCancel={e=>finishResize(e,true)} onKeyDown={e=>{const delta=e.shiftKey?10:1;const dx=e.key==='ArrowLeft'?-delta:e.key==='ArrowRight'?delta:0,dy=e.key==='ArrowUp'?-delta:e.key==='ArrowDown'?delta:0;if(dx||dy){e.preventDefault();e.stopPropagation();const t=canvas.current?.querySelector<HTMLElement>('.'+nodeClass(id));if(t)changeSize(h,dx,dy,{width:t.offsetWidth,height:t.offsetHeight,parentWidth:(geometry.mode==='free'?(t.offsetParent as HTMLElement|null):t.parentElement)?.clientWidth??0});}}}/>)}
-   <button className="resize-handle rotate-handle" aria-label="Rotate selected layer" onPointerDown={e=>startResize(e,'rotate')} onPointerUp={e=>finishResize(e)} onPointerCancel={e=>finishResize(e,true)} onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();boxChange({...ownBox,rotation:bounded((box.rotation??0)+(e.key==='ArrowLeft'?-5:5),-360,360)});}}}/></div>}{guide&&<div aria-hidden="true" className="placement-guides"><i style={{left:guide.x,top:guide.top,height:guide.height}}/><b style={{top:guide.y,left:guide.left,width:guide.width}}/></div>}
+   <Render config={config} data={data}/>{bounds&&entry&&!protectedLayer&&!busy&&<div className="resize-overlay" style={bounds} aria-label="Transform handles">{(!sized||geometry.mode==='free'&&(desktop||!p.wrap))&&handles.map(h=><button key={h} className={'resize-handle resize-'+h} aria-label={'Resize '+h} onPointerDown={e=>startResize(e,h)} onPointerMove={previewResize} onPointerUp={e=>finishResize(e)} onPointerCancel={e=>finishResize(e,true)} onKeyDown={e=>{const delta=e.shiftKey?10:1;const dx=e.key==='ArrowLeft'?-delta:e.key==='ArrowRight'?delta:0,dy=e.key==='ArrowUp'?-delta:e.key==='ArrowDown'?delta:0;if(dx||dy){e.preventDefault();e.stopPropagation();const t=canvas.current?.querySelector<HTMLElement>('.'+nodeClass(id));if(t)changeSize(h,dx,dy,{width:t.offsetWidth,height:t.offsetHeight,parentWidth:(geometry.mode==='free'?(t.offsetParent as HTMLElement|null):t.parentElement)?.clientWidth??0});}}}/>)}
+   <button className="resize-handle rotate-handle" aria-label="Rotate selected layer" onPointerDown={e=>startResize(e,'rotate')} onPointerMove={previewResize} onPointerUp={e=>finishResize(e)} onPointerCancel={e=>finishResize(e,true)} onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();boxChange({...ownBox,rotation:bounded((box.rotation??0)+(e.key==='ArrowLeft'?-5:5),-360,360)});}}}/></div>}{ghost&&<div className="resize-ghost" aria-hidden="true" style={{left:ghost.left,top:ghost.top,width:ghost.width,height:ghost.height,transform:ghost.rotation?'rotate('+ghost.rotation+'deg)':undefined}}/>}{guide&&<div aria-hidden="true" className="placement-guides"><i style={{left:guide.x,top:guide.top,height:guide.height}}/><b style={{top:guide.y,left:guide.left,width:guide.width}}/></div>}
   </div></div></div>
  </div>;
 }

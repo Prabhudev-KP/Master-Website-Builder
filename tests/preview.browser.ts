@@ -476,8 +476,9 @@ test('size and transform controls resize composition elements and persist to gen
  const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
  try{
   const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
-  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass,defaultGroup}=await import('../packages/design/index.ts');const {groupSelection}=await import('../apps/studio/src/layers.ts');
   const draft=newProject('portfolio',{...defaultBrand,name:'Transform acceptance'});
+  draft.data=groupSelection(draft.data,['hero','intro'],{...defaultGroup,mode:'canvas'});const groupId=draft.data.content.find(b=>b.type==='Group')!.props.id;
   await page.getByLabel('Import project JSON').setInputFiles({name:'transform.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
   await page.getByRole('button',{name:'Free positioning',exact:true}).click();const panel=page.getByRole('dialog',{name:'Free positioning'});await panel.getByLabel('Position layer').selectOption('intro');
   const target=panel.locator('.placement-canvas .'+nodeClass('intro'));
@@ -490,9 +491,21 @@ test('size and transform controls resize composition elements and persist to gen
   await panel.getByLabel('Transform rotation').fill('15');assert.notEqual(await target.evaluate(e=>getComputedStyle(e).transform),'none');
   await panel.getByLabel('Positioning viewport').selectOption('mobile');await width.fill('200px');await width.press('Enter');assert.equal(await target.evaluate(e=>getComputedStyle(e).width),'200px');
   await panel.getByLabel('Positioning viewport').selectOption('desktop');assert.equal(await target.evaluate(e=>getComputedStyle(e).width),'360px');
+  await panel.getByLabel('Position layer').selectOption('hero');await panel.getByLabel('Free to move').check();await panel.getByLabel('Width (%)').fill('40');await panel.getByLabel('Height (px)').fill('200');
+  const hero=panel.locator('.placement-canvas .'+nodeClass('hero'));assert.equal(await hero.evaluate(e=>getComputedStyle(e).height),'200px');
+  const south=panel.getByRole('button',{name:'Resize s',exact:true});await south.focus();await south.press('Shift+ArrowDown');assert.equal(await panel.getByLabel('Height (px)').inputValue(),'210');
+  await panel.getByLabel('Position layer').selectOption(groupId);await width.fill('600px');await width.press('Enter');assert.equal(await panel.locator('.placement-canvas .'+nodeClass(groupId)).evaluate(e=>getComputedStyle(e).width),'600px');
+  await panel.getByLabel('Position layer').selectOption('nav-home');await width.fill('100px');await width.press('Enter');assert.equal(await panel.locator('.placement-canvas .'+nodeClass('nav-home')).evaluate(e=>getComputedStyle(e).width),'100px');
+  await panel.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:'Media library'}).click();const media=page.getByRole('dialog',{name:'Media library'});
+  const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=120;c.height=60;const ctx=c.getContext('2d')!;ctx.fillStyle='#24775a';ctx.fillRect(0,0,120,60);return c.toDataURL('image/png').split(',')[1]!;}),'base64');
+  await media.getByLabel('Upload image').setInputFiles({name:'resize.png',mimeType:'image/png',buffer:png});await media.getByLabel('Alternative text').fill('Resize fixture');await media.getByRole('button',{name:'Add image to page'}).click();
+  const imageId=await page.getByLabel('Move component').locator('option').filter({hasText:/Image · image-/}).getAttribute('value');assert.ok(imageId);
+  await page.getByRole('button',{name:'Free positioning',exact:true}).click();await panel.getByLabel('Position layer').selectOption(imageId);await width.fill('300px');await width.press('Enter');await h.fill('150px');await h.press('Enter');const image=panel.locator('.placement-canvas .'+nodeClass(imageId));assert.equal(await image.evaluate(e=>getComputedStyle(e).height),'150px');assert.equal(await image.locator('img').evaluate(e=>Math.round(e.getBoundingClientRect().height)),150);
   await panel.getByRole('button',{name:'Close',exact:true}).click();await page.getByText('Draft saved locally',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Review & export'}).click();const frame=page.frameLocator('iframe[title="Generated website preview"]'),out=frame.locator('#intro');
   await out.waitFor();assert.equal(await out.evaluate(e=>getComputedStyle(e).width),'360px');assert.notEqual(await out.evaluate(e=>getComputedStyle(e).transform),'none');
+  const exportedImage=frame.locator('#'+imageId);assert.equal(await exportedImage.evaluate(e=>getComputedStyle(e).height),'150px');assert.equal(await exportedImage.locator('img').evaluate(e=>Math.round(e.getBoundingClientRect().height)),150);assert.equal(await frame.locator('#hero').evaluate(e=>getComputedStyle(e).height),'210px');
   await page.getByRole('button',{name:'Mobile',exact:true}).click();for(let n=0;n<30;n++){if(await out.evaluate(e=>getComputedStyle(e).width)==='200px')break;await new Promise(ok=>setTimeout(ok,100));}assert.equal(await out.evaluate(e=>getComputedStyle(e).width),'200px');assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

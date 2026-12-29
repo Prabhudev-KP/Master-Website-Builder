@@ -470,3 +470,29 @@ test('contextual toolbox follows canvas selection, applies batch properties, res
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('size and transform controls resize composition elements and persist to generated output',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');
+  const draft=newProject('portfolio',{...defaultBrand,name:'Transform acceptance'});
+  await page.getByLabel('Import project JSON').setInputFiles({name:'transform.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
+  await page.getByRole('button',{name:'Free positioning',exact:true}).click();const panel=page.getByRole('dialog',{name:'Free positioning'});await panel.getByLabel('Position layer').selectOption('intro');
+  const target=panel.locator('.placement-canvas .'+nodeClass('intro'));
+  const width=panel.getByLabel('Transform Width',{exact:true});await width.fill('320px');await width.press('Enter');
+  const h=panel.getByLabel('Transform Height',{exact:true});await h.fill('120px');await h.press('Enter');
+  assert.equal(await target.evaluate(e=>getComputedStyle(e).width),'320px');assert.equal(await panel.getByRole('button',{name:/^Resize /}).count(),8);
+  const handle=panel.getByRole('button',{name:'Resize e',exact:true});await handle.scrollIntoViewIfNeeded();const r=await handle.boundingBox();assert.ok(r);
+  await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.mouse.move(r.x+r.width/2+40,r.y+r.height/2);await page.mouse.up();
+  assert.equal(await target.evaluate(e=>getComputedStyle(e).width),'360px');
+  await panel.getByLabel('Transform rotation').fill('15');assert.notEqual(await target.evaluate(e=>getComputedStyle(e).transform),'none');
+  await panel.getByLabel('Positioning viewport').selectOption('mobile');await width.fill('200px');await width.press('Enter');assert.equal(await target.evaluate(e=>getComputedStyle(e).width),'200px');
+  await panel.getByLabel('Positioning viewport').selectOption('desktop');assert.equal(await target.evaluate(e=>getComputedStyle(e).width),'360px');
+  await panel.getByRole('button',{name:'Close',exact:true}).click();await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Review & export'}).click();const frame=page.frameLocator('iframe[title="Generated website preview"]'),out=frame.locator('#intro');
+  await out.waitFor();assert.equal(await out.evaluate(e=>getComputedStyle(e).width),'360px');assert.notEqual(await out.evaluate(e=>getComputedStyle(e).transform),'none');
+  await page.getByRole('button',{name:'Mobile',exact:true}).click();for(let n=0;n<30;n++){if(await out.evaluate(e=>getComputedStyle(e).width)==='200px')break;await new Promise(ok=>setTimeout(ok,100));}assert.equal(await out.evaluate(e=>getComputedStyle(e).width),'200px');assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

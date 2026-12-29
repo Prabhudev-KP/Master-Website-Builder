@@ -5,6 +5,8 @@ export * from './motion.ts';
 export * from './placement.ts';
 export * from './contour.ts';
 export * from './snap.ts';
+export * from './box.ts';
+import {BoxSchema} from './box.ts';
 import {PlacementSchema} from './placement.ts';
 export const aestheticNames=['Minimalism','Expressive Minimalism','Maximalism','Flat Design','Material Design','Skeuomorphism / Light Skeuomorphism','Neumorphism (Soft UI)','Glassmorphism / Liquid Glass / Frosted Glass','Claymorphism','Brutalism / Neo-Brutalism / Tactile Brutalism','Cute-alism (Brutalism + Playful/Kawaii)','Swiss / International Typographic Style','Editorial / Magazine Style','Bauhaus','Art Deco','Retro / Vintage','Y2K / Early-2000s / Dial-Up Aesthetic','Vaporwave / Synthwave','Cyberpunk / Futuristic / Sci-Fi','Abstract / Conceptual / Surreal','Organic / Biophilic / Nature-Inspired','Hand-Drawn / Doodle / Human Scribble','Collage / Scrapbook / Zine','Pop Art / Comic / Halftone','Memphis Design','Corporate / Clean / Professional','Luxury / High-Fashion / Elegant','Cozy / Warm / Snug Simple','Industrial / Technical / Wireframe'] as const;
 export const layoutNames=['Bento Grid','Asymmetrical Grid','Split-Screen Layout','Card-Based Layout','Masonry Grid','Single-Column / One-Page Layout','F-Pattern Layout','Z-Pattern Layout','Full-Screen Hero / Full-Bleed Layout','Typography-First / Text-Only Hero Layout','Sidebar / Dashboard Layout','Modular / Block Layout','Horizontal Scrolling Layout','Mobile-First / Thumb-Zone Layout'] as const;
@@ -20,7 +22,7 @@ const CustomTokensSchema=z.strictObject({radius:z.number().int().min(0).max(64).
 export type CustomTokens=z.infer<typeof CustomTokensSchema>;
 export const DesignSelectionSchema=z.strictObject({version:z.literal(1),aesthetic:z.enum(presetIds),intensity:z.number().int().min(0).max(100),hybrid:z.strictObject({secondary:z.enum(presetIds),mix:z.number().int().min(0).max(100)}).optional(),custom:CustomTokensSchema.optional()});
 export type DesignSelection=z.infer<typeof DesignSelectionSchema>;
-const componentFields={padding:z.number().int().min(0).max(96).optional(),radius:z.number().int().min(0).max(64).optional(),borderWidth:z.number().int().min(0).max(8).optional(),align:z.enum(['left','center','right']).optional(),background:z.string().regex(/^#[a-f0-9]{6}$/i).optional(),foreground:z.string().regex(/^#[a-f0-9]{6}$/i).optional()};
+const componentFields={box:BoxSchema.optional(),padding:z.number().int().min(0).max(96).optional(),radius:z.number().int().min(0).max(64).optional(),borderWidth:z.number().int().min(0).max(8).optional(),align:z.enum(['left','center','right']).optional(),background:z.string().regex(/^#[a-f0-9]{6}$/i).optional(),foreground:z.string().regex(/^#[a-f0-9]{6}$/i).optional()};
 const BreakpointStyleSchema=z.strictObject(componentFields);
 export const ComponentStyleSchema=z.strictObject({...componentFields,placement:PlacementSchema.optional(),tablet:BreakpointStyleSchema.optional(),mobile:BreakpointStyleSchema.optional()});
 export type ComponentStyle=z.infer<typeof ComponentStyleSchema>;

@@ -1,5 +1,5 @@
 import {childSlots,validateTrial,walkTrial,type TrialBlock,type TrialData} from './trial.ts';
-import {defaultGroup,nodeClass,placementCss,placementRegion,effectivePlacement,PlacementSchema,defaultPlacement,type Placement,type GroupLayout,type Breakpoint} from '../../../packages/design/index.ts';
+import {defaultGroup,nodeClass,placementCss,placementRegion,effectivePlacement,PlacementSchema,defaultPlacement,BoxSchema,ComponentStyleSchema,type Box,type Placement,type GroupLayout,type Breakpoint} from '../../../packages/design/index.ts';
 import {pageList,siteOf} from './pages.ts';
 import type {WorkspaceProject} from './projects.ts';
 export type LayerEntry={block:TrialBlock;id:string;depth:number;parent:string;index:number;count:number;position:string;ancestorLocked:boolean;ancestorHidden:boolean};
@@ -115,4 +115,14 @@ export function editorPlacementCss(data:TrialData,preview?:Breakpoint){
   for(const b of items)for(const slot of childSlots(b))region(slot.items,'.'+nodeClass(b.props.id)+'-'+(b.type==='Group'?'group':slot.name+'-slot'));
  }
  region(data.content,'.mwb-site');return rules.join('');
+}
+
+export function updateBox(input:TrialData,id:string,breakpoint:Breakpoint,box:Box|undefined){
+ const data=validateTrial(input),r=layerEntries(data).find(e=>e.id===id);
+ if(!r||r.ancestorLocked||walkTrial([r.block]).some(b=>b.props.locked))throw new Error('Unlock the selected layer and its descendants first.');
+ const design={...r.block.props.design},target=breakpoint==='desktop'?design:{...design[breakpoint]};
+ if(box&&Object.keys(box).length)target.box=BoxSchema.parse(box);else delete target.box;
+ if(breakpoint!=='desktop'){if(Object.keys(target).length)design[breakpoint]=target;else delete design[breakpoint];}
+ if(Object.keys(design).length)r.block.props.design=ComponentStyleSchema.parse(design);else delete r.block.props.design;
+ const next=validateTrial(data);assertLocked(input,next);return next;
 }

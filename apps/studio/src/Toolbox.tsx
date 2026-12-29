@@ -1,6 +1,7 @@
 import {createUsePuck,type Config} from '@puckeditor/core';
 import {useState,useEffect,type ReactNode} from 'react';
-import {layerEntries} from './layers.ts';
+import {TransformControls} from './TransformControls.tsx';
+import {updateBox,layerEntries} from './layers.ts';
 import {applyToolbox,commandIds,commandInfo,compatible,editable,selectionValue,type CommandId} from './toolbox.ts';
 import type {TrialData,TrialProps} from './trial.ts';
 import type {Breakpoint} from '../../../packages/design/index.ts';
@@ -14,7 +15,7 @@ function useToolbox(){
  function apply(ids:string[],id:CommandId,value:string|number|boolean|undefined,breakpoint:Breakpoint='desktop'){
   try{const next=applyToolbox(data,ids,id,value,breakpoint);dispatch({type:'setData',data:()=>next});setError('');}catch(e){setError(e instanceof Error?e.message:'Command failed');}
  }
- return {rows,selected,selectedId,apply,error,dispatch};
+ return {rows,selected,selectedId,apply,error,dispatch,applyBox:(b:Breakpoint,v:import('../../../packages/design/index.ts').Box|undefined)=>{try{const next=updateBox(data,selectedId,b,v);dispatch({type:'setData',data:()=>next});setError('');}catch(e){setError(e instanceof Error?e.message:'Transform failed');}}};
 }
 export function ToolboxToolbar(){
  const {selected,selectedId,apply,error,dispatch}=useToolbox();
@@ -35,7 +36,7 @@ function EditValue({id,value,mixed,disabled,apply}:{id:CommandId;value:string|nu
  return <input aria-label={label} type={spec.kind==='number'?'number':'text'} disabled={disabled} value={draft} min={spec.min} max={spec.max} step={spec.kind==='number'?1:undefined} maxLength={spec.kind==='text'?240:undefined} placeholder={mixed?'Mixed':value===undefined?'Inherit':undefined} onChange={e=>setDraft(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}else if(e.key==='Escape'){setDraft(initial);}}}/>;
 }
 export function ToolboxInspector({children}:{children:ReactNode}){
- const {rows,selected,selectedId,apply,error}=useToolbox();
+ const {rows,selected,selectedId,apply,error,applyBox}=useToolbox();
  const [additional,setAdditional]=useState<string[]>([]),[breakpoint,setBreakpoint]=useState<Breakpoint>('desktop');
  useEffect(()=>setAdditional([]),[selectedId]);
  if(!selected)return <>{children}</>;
@@ -47,6 +48,7 @@ export function ToolboxInspector({children}:{children:ReactNode}){
  {locked&&<p className="toolbox-note" role="status">Protected layer or descendant. Unlock it in Layers & layout to edit.</p>}
  <label className="toolbox-breakpoint">Style breakpoint<select aria-label="Toolbox breakpoint" value={breakpoint} onChange={e=>setBreakpoint(e.target.value as Breakpoint)}><option value="desktop">Desktop / base</option><option value="tablet">Tablet</option><option value="mobile">Mobile</option></select></label>
  {(['Typography','Appearance','Layout','Image','Accessibility'] as const).map(group=>{const items=visible.filter(id=>commandInfo(id).group===group);return items.length>0&&<details className="toolbox-section" key={group} open={group==='Appearance'||group==='Typography'||group==='Image'}><summary>{group}</summary>{items.map(id=>{const spec=commandInfo(id),v=selectionValue(id,selectedRows,breakpoint);return <div className="toolbox-field" key={id}><label>{spec.label}{spec.target!=='design'&&breakpoint!=='desktop'?<small>All breakpoints</small>:null}<EditValue id={id} disabled={locked} value={v.value} mixed={v.mixed} apply={value=>apply(ids,id,value,breakpoint)}/></label><button type="button" disabled={locked} aria-label={'Reset '+spec.label} title="Reset this property" onClick={()=>apply(ids,id,undefined,breakpoint)}>↺</button>{v.mixed&&<small className="toolbox-mixed">Mixed values</small>}</div>;})}</details>;})}
+ <details className="toolbox-section"><summary>Size & transform</summary><TransformControls design={selected.block.props.design} breakpoint={breakpoint} disabled={locked||additional.length>0} text={['Paragraph','NavItem','Logo','Footer'].includes(selected.block.type)} onChange={v=>applyBox(breakpoint,v)}/></details>
  {error&&<p className="toolbox-note" role="alert">{error}</p>}
  <details className="toolbox-section" open><summary>Component fields</summary>{children}</details></div>;
 }

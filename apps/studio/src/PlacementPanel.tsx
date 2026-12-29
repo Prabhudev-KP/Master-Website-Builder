@@ -1,7 +1,8 @@
-import {useRef,useState,useMemo,type PointerEvent} from 'react';
+import {useRef,useState,useMemo,useLayoutEffect,type PointerEvent} from 'react';
 import {Render} from '@puckeditor/core';
-import {defaultPlacement,defaultWrap,nodeClass,wrapModes,wrapLabels,withWrap,isFloatWrap,effectivePlacement,geometryAt,snapGeometry,blendModes,type WrapMode,type Placement,type Geometry,type Breakpoint} from '../../../packages/design/index.ts';
-import {editorPlacementCss,layerEntries,placementStack,updatePlacement,supportsFloat,layerDestinations,reparentLayer} from './layers.ts';
+import {defaultPlacement,defaultWrap,nodeClass,wrapModes,wrapLabels,withWrap,isFloatWrap,effectivePlacement,geometryAt,snapGeometry,blendModes,boxAt,resizeRect,handles,type ResizeHandle,type Box,type WrapMode,type Placement,type Geometry,type Breakpoint} from '../../../packages/design/index.ts';
+import {editorPlacementCss,layerEntries,placementStack,updatePlacement,supportsFloat,layerDestinations,reparentLayer,updateBox} from './layers.ts';
+import {TransformControls} from './TransformControls.tsx';
 import {mediaContour} from './media.ts';
 import {pageList} from './pages.ts';
 import {makeConfig} from './config.tsx';
@@ -20,11 +21,43 @@ export function PlacementPanel({project,data,scope,onApply,onClose}:{project:Wor
  const wrap=p.wrap??defaultWrap, isFloat=isFloatWrap(wrap.mode), sized=geometry.mode==='free'||desktop&&(isFloat||wrap.mode==='top-bottom');
  const active=effectivePlacement(p,floatAllowed,asset?.id);
  const canvas=useRef<HTMLDivElement>(null);
+ const [bounds,setBounds]=useState<{left:number;top:number;width:number;height:number}>();
+ const box=boxAt(entry?.block.props.design,viewport);
+ const resize=useRef<{handle:ResizeHandle|'rotate';x:number;y:number;width:number;height:number;parentWidth:number;angle:number;cx:number;cy:number;target:HTMLElement}|null>(null);
+ useLayoutEffect(()=>{
+  const root=canvas.current,target=root?.querySelector<HTMLElement>('.'+nodeClass(id));if(!root||!target||!target.getClientRects().length){setBounds(undefined);return;}
+  const measure=()=>{const c=root.getBoundingClientRect(),r=target.getBoundingClientRect();setBounds({left:r.left-c.left,top:r.top-c.top,width:r.width,height:r.height});};
+  measure();const observer=new ResizeObserver(measure);observer.observe(root);observer.observe(target);return ()=>observer.disconnect();
+ },[id,data,viewport]);
  const drag=useRef<{element:HTMLElement;pointer:number;x:number;y:number;left:number;top:number;width:number;initial:Geometry;next:Geometry;parent:HTMLElement}|null>(null);
- const config=useMemo(()=>makeConfig(project.brand,pageList(project),project.media??[],editorPlacementCss(data,viewport)),[data,project,viewport]);
+ const config=useMemo(()=>makeConfig(project.brand,pageList(project),project.media??[],editorPlacementCss(data,viewport),viewport),[data,project,viewport]);
  const apply=(fn:()=>TrialData)=>{setError('');try{onApply(fn());}catch(e){setError(e instanceof Error?e.message:'Unable to position layer');}};
  const patch=(change:Partial<Placement>)=>apply(()=>updatePlacement(data,id,{...p,...change}));
  const setGeometry=(change:Partial<Geometry>)=>{const next={...geometry,...change};if(desktop)patch({...next,...(change.mode&&change.mode!==geometry.mode?{wrap:undefined,z:next.mode==='free'?p.z||1:p.z}:{})});else patch({[viewport]:next,z:next.mode==='free'?p.z||1:p.z});};
+ const boxChange=(v:Box|undefined)=>apply(()=>updateBox(data,id,viewport,v));
+ const ownBox=(desktop?entry?.block.props.design?.box:entry?.block.props.design?.[viewport]?.box)??{};
+ function changeSize(handle:ResizeHandle,dx:number,dy:number,base:{width:number;height:number;parentWidth:number},lock=!!box.aspectLock){
+  if(protectedLayer||busy||!base.parentWidth)return;
+  const next=resizeRect(base.width,base.height,dx,dy,handle,lock);
+  if(geometry.mode==='free'&&!(!desktop&&p.wrap)){
+   const width=bounded(next.width*100/base.parentWidth,5,100),height=bounded(next.height,32,1600);
+   setGeometry({width,height,x:bounded(Math.min(geometry.x,100-geometry.width)+next.dx*100/base.parentWidth,0,100-width),y:bounded(geometry.y+next.dy,0,6000)});
+  }else if(!sized){
+   const w=bounded(next.width,1,9999),h=bounded(next.height,1,9999);
+   boxChange({...ownBox,...(handle.includes('e')||handle.includes('w')||lock?{width:w+'px'}:{}),...(handle.includes('n')||handle.includes('s')||lock?{height:h+'px'}:{})});
+  }
+ }
+ function startResize(e:PointerEvent<HTMLButtonElement>,handle:ResizeHandle|'rotate'){
+  e.stopPropagation();e.preventDefault();const target=canvas.current?.querySelector<HTMLElement>('.'+nodeClass(id));if(!target||protectedLayer||busy)return;
+  const r=target.getBoundingClientRect(),parent=geometry.mode==='free'?target.offsetParent:target.parentElement;
+  const cx=r.left+r.width/2,cy=r.top+r.height/2;
+  resize.current={handle,x:e.clientX,y:e.clientY,width:target.offsetWidth,height:target.offsetHeight,parentWidth:(parent as HTMLElement|null)?.clientWidth??0,cx,cy,angle:Math.atan2(e.clientY-cy,e.clientX-cx)*180/Math.PI,target};e.currentTarget.setPointerCapture(e.pointerId);
+ }
+ function finishResize(e:PointerEvent<HTMLButtonElement>,cancel=false){
+  e.stopPropagation();const d=resize.current;resize.current=null;if(!d||cancel)return;
+  if(d.handle==='rotate'){const angle=Math.atan2(e.clientY-d.cy,e.clientX-d.cx)*180/Math.PI;boxChange({...ownBox,rotation:Math.round(((box.rotation??0)+angle-d.angle+540)%360-180)});}
+  else changeSize(d.handle,e.clientX-d.x,e.clientY-d.y,d,!!box.aspectLock||e.shiftKey);
+ }
  const layerChange=(value:string)=>{setId(value);setDestination('');};
  async function chooseWrap(mode:WrapMode){
   if(protectedLayer||busy||!desktop)return;setError('');setBusy(true);
@@ -75,6 +108,8 @@ export function PlacementPanel({project,data,scope,onApply,onClose}:{project:Wor
   {fields.map(([key,label,min,max])=><label key={key}>{label}<input type="number" aria-label={label} min={min} max={max} value={key==='z'?p.z:geometry[key]} disabled={protectedLayer||busy||(!desktop&&!!p.wrap)||(key==='width'?!sized:key==='z'?!!p.wrap&&p.mode!=='free':geometry.mode!=='free')} onChange={e=>{const value=bounded(Number(e.target.value)||0,min,max);if(key==='z')patch({z:value});else setGeometry({[key]:value});}}/></label>)}
   <div className="placement-nudge">{(['up','down','left','right'] as const).map(d=><button className="secondary" key={d} disabled={protectedLayer||busy||geometry.mode!=='free'||!desktop&&!!p.wrap} onClick={()=>setGeometry(d==='up'||d==='down'?{y:bounded(geometry.y+(d==='up'?-8:8),0,6000)}:{x:bounded(geometry.x+(d==='left'?-1:1),0,100-geometry.width)})}>Nudge {d}</button>)}</div>
   {geometry.mode==='free'&&<div className="placement-nudge">{(['left','center','right'] as const).map(a=><button key={a} className="secondary" disabled={protectedLayer||busy||!desktop&&!!p.wrap} onClick={()=>setGeometry({x:Math.round(a==='left'?0:a==='right'?100-geometry.width:(100-geometry.width)/2)})}>Align {a}</button>)}</div>}
+  <h3>Size & transform</h3>
+  <TransformControls design={entry.block.props.design} breakpoint={viewport} disabled={protectedLayer||busy} text={['Paragraph','NavItem','Logo','Footer'].includes(entry.block.type)} onChange={boxChange}/>
   <h3>Compositing</h3>
   <label>Opacity (%)<input type="number" aria-label="Layer opacity (%)" min={0} max={100} value={p.opacity??100} disabled={protectedLayer||busy} onChange={e=>patch({opacity:bounded(Number(e.target.value)||0,0,100)})}/></label>
   <label>Blend mode<select aria-label="Blend mode" value={p.blend??'normal'} disabled={protectedLayer||busy} onChange={e=>patch({blend:e.target.value as typeof blendModes[number]})}>{blendModes.map(b=><option key={b} value={b}>{b}</option>)}</select></label>
@@ -86,7 +121,8 @@ export function PlacementPanel({project,data,scope,onApply,onClose}:{project:Wor
   {error&&<p className="warning" role="alert">{error}</p>}
   </aside><div className="placement-canvas-scroll"><div ref={canvas} className="placement-canvas" style={{width:viewport==='desktop'?'100%':viewport==='tablet'?900:390,minWidth:viewport==='desktop'?800:0,position:'relative'}} aria-label="Composition canvas" onPointerDown={down} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)}>
    {entry&&<style>{'.placement-canvas .'+nodeClass(id)+'{outline:2px solid #24775a!important;outline-offset:-2px;'+(geometry.mode==='free'&&!protectedLayer?'cursor:grab;touch-action:none;':'')+'}'}</style>}
-   <Render config={config} data={data}/>{guide&&<div aria-hidden="true" className="placement-guides"><i style={{left:guide.x,top:guide.top,height:guide.height}}/><b style={{top:guide.y,left:guide.left,width:guide.width}}/></div>}
+   <Render config={config} data={data}/>{bounds&&entry&&!protectedLayer&&!busy&&<div className="resize-overlay" style={bounds} aria-label="Transform handles">{(!sized||geometry.mode==='free'&&(desktop||!p.wrap))&&handles.map(h=><button key={h} className={'resize-handle resize-'+h} aria-label={'Resize '+h} onPointerDown={e=>startResize(e,h)} onPointerUp={e=>finishResize(e)} onPointerCancel={e=>finishResize(e,true)} onKeyDown={e=>{const delta=e.shiftKey?10:1;const dx=e.key==='ArrowLeft'?-delta:e.key==='ArrowRight'?delta:0,dy=e.key==='ArrowUp'?-delta:e.key==='ArrowDown'?delta:0;if(dx||dy){e.preventDefault();e.stopPropagation();const t=canvas.current?.querySelector<HTMLElement>('.'+nodeClass(id));if(t)changeSize(h,dx,dy,{width:t.offsetWidth,height:t.offsetHeight,parentWidth:(geometry.mode==='free'?(t.offsetParent as HTMLElement|null):t.parentElement)?.clientWidth??0});}}}/>)}
+   <button className="resize-handle rotate-handle" aria-label="Rotate selected layer" onPointerDown={e=>startResize(e,'rotate')} onPointerUp={e=>finishResize(e)} onPointerCancel={e=>finishResize(e,true)} onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();boxChange({...ownBox,rotation:bounded((box.rotation??0)+(e.key==='ArrowLeft'?-5:5),-360,360)});}}}/></div>}{guide&&<div aria-hidden="true" className="placement-guides"><i style={{left:guide.x,top:guide.top,height:guide.height}}/><b style={{top:guide.y,left:guide.left,width:guide.width}}/></div>}
   </div></div></div>
  </div>;
 }

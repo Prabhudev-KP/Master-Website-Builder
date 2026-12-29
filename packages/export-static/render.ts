@@ -1,5 +1,5 @@
 import {assetPath,bytesOf} from '../media/index.ts';
-import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
+import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -83,7 +83,7 @@ export function renderStatic(input: Project) {
   const styledKinds=['header','logo','navItem','hero','menuList','dish','footer','paragraph','feature','testimonial','faq','cta','image'];
   function styleFor(key:string,kind:VisualKind,override?:Project['nodes'][string]['design']){
     const cls=nodeClass(key);const css=cssDeclarations(visualStyle(kind,p.theme.design,override));
-    const responsive=responsiveCss(cls,override);if(css||responsive)designRules.set(cls,(css?'.'+cls+'.'+cls+'.'+cls+'{'+css+'}':'')+responsive);
+    const responsive=responsiveCss(cls,override)+(kind==='dish'?boxCss(cls,override):'');if(css||responsive)designRules.set(cls,(css?'.'+cls+'.'+cls+'.'+cls+'{'+css+'}':'')+responsive);
     return cls;
   }
   const addClass=(html:string,cls:string,start=0)=>html.slice(0,start)+html.slice(start).replace(/^<([a-z0-9]+)([^>]*?)>/,(_,tag:string,attrs:string)=>'<'+tag+(attrs.includes('class="')?attrs.replace('class="','class="'+cls+' '):' class="'+cls+'"'+attrs)+'>');
@@ -101,6 +101,7 @@ export function renderStatic(input: Project) {
       if(p.theme.design||b.design){const start=html.startsWith('<div id=')?html.indexOf('>')+1:0;html=addClass(html,cls,start);}
     }
     const place=placeClass(key,effective(key));if(place)html=addClass(html,place);
+    const box=nodeClass(key)+'-box';const css=boxCss(box,b.design,undefined,html.startsWith('<div id='));if(css){designRules.set(box,css);html=addClass(html,box);}
     return html;
   }
   function renderNode(key:string): string {

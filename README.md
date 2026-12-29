@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.21 · 29 December 2026** · Visual workspace development underway
+**v0.0.22 · 29 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -109,7 +109,10 @@ In Free positioning, choose Text wrapping: Inline, Square, Behind text, In front
 
 ### Approved Advanced Editing Toolbox (M2-T, planned)
 
-The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.21; plan changes do not bump the application version.
+The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.22; plan changes do not bump the application version.
 
 
 [M2 extension acceptance evidence](docs/M2-EXTENSION-ACCEPTANCE.md). Next v0.0.22; user preview review welcome before proceeding.
+
+
+**v0.0.22 verified:** Select an element on canvas to use the contextual toolbar and Advanced properties inspector. Expand Selection & batch edit to choose compatible unlocked elements; mixed values and individual reset are supported. Select a style breakpoint to edit overrides. Existing native fields and Free positioning remain accessible; v0.0.23 adds universal resize/transform. [Progress](docs/PROGRESS.md).

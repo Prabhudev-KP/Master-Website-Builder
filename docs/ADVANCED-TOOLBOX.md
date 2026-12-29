@@ -70,3 +70,8 @@ Word-derived supplemental website features assigned: v24 in-canvas command searc
 User-supplied five screenshots and Canva feature list are the primary brief. Functional reference only:
 - Microsoft Support: [Resize pictures/shapes/text boxes](https://support.microsoft.com/en-us/word/change-the-size-of-a-picture-shape-text-box-or-wordart-in-word) and [Move and stack objects](https://support.microsoft.com/en-us/word/move-wordart-a-text-box-or-shape-in-word).
 - Canva Help: [Format text](https://www.canva.com/help/format-text/), [Image editor](https://www.canva.com/help/image-editor/), [Shapes](https://www.canva.com/help/add-edit-shapes/), [Rulers and guides](https://www.canva.com/help/adding-and-removing-guides/). 
+
+
+### Implementation status — v0.0.22 verified
+
+Selection-aware command registry/inspector and contextual quick commands implemented for existing blocks, validated batch style/image/container properties, mixed values and individual resets. Current scope does not include full geometry/effects inspector integration (existing Free positioning remains accessible), text font/effect commands, shapes, context menu or marquee. See [progress](PROGRESS.md) for exact acceptance evidence. Next v0.0.23. 1/18 M2-T releases verified.

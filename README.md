@@ -9,7 +9,7 @@ Build a site by choosing its purpose, adding only the features it needs, editing
 1. [Product requirements and user journeys](docs/PRD.md)
 2. [Category and feature catalogue](docs/CATALOG.md)
 3. [Architecture, security and verification](docs/ARCHITECTURE.md)
-4. [Delivery plan and next-session instructions](docs/ROADMAP.md)
+4. [Delivery plan, complete sub-version roadmap and next-session instructions](docs/ROADMAP.md)
 5. [Approved additional features](docs/ADDONS.md)
 6. [Development progress and evidence](docs/PROGRESS.md)
 7. [Editor evaluation and screenshot](docs/EDITOR-TRIAL.md)

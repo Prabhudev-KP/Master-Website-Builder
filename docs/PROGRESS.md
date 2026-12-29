@@ -9,8 +9,8 @@ Version 0.0.11. Foundation, portable export, IndexedDB storage and multi-page ed
 | M1.2 | Verified | Pure feature resolver, reason chains, alternative providers, exclusions, conflicts, pruning and stable order. |
 | M1.3 | Verified static proof | Three independent static outputs. Browser verifies basket totals, no unexpected requests, 320/390/768/1440 layouts, and removal of unused code. |
 | M1.4 | Verified trial | Controlled snapshot history, explicit keyboard-accessible sibling movement, nested editing, pointer reorder, mobile header override and local restore passed. |
-| M1.5 | Review | All local checks passed; independent CI confirms publication once complete. Puck retained provisionally for M2 with the command adapter. |
-| M2 | Started | Redesigned dashboard, four starter choices, searchable planned catalogue, brand-first setup, per-project local drafts, brand settings and visual workspace. |
+| M1.5 | Verified | Passing CI recorded in Notion and ROADMAP.md. Puck retained provisionally for M2 with the command adapter. |
+| M2 | In progress · v0.0.11 | Ten verified M2 releases; five proposed remaining. See ROADMAP.md for complete sub-version history and the exit gates. |
 
 ## v0.0.2 scope and limits (historical)
 
@@ -48,7 +48,7 @@ Version 0.0.11. Foundation, portable export, IndexedDB storage and multi-page ed
 
 ## Next task
 
-M2: verify v0.0.8 layout/colour and breakpoint controls in browser/standalone preview. Next: advanced rendering/accessibility validation before M2 exit review.
+M2 next: v0.0.12 performance, security and accessibility validation; then v0.0.13 reusable sections/brand kits, v0.0.14 safe cloning/authoring transactions, v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion assessment. Future numbering is provisional; do not mark milestones complete until acceptance gates pass.
 
 ## v0.0.6 — design engine foundation
 - 62 entries across four catalogue dimensions; six implemented aesthetic presets.
@@ -88,4 +88,9 @@ M2: verify v0.0.8 layout/colour and breakpoint controls in browser/standalone pr
 ## v0.0.11 — project media assets
 - Project-scoped validated raster library with local optimisation, duplicate detection, search, rename and reference-safe deletion. Reusable Image block supports descriptive alternative text/decorative selection, crop/fit, caption, responsive size and existing styling. Empty/unlabelled informative images block publish but remain editable drafts.
 - Portable schema and backups preserve assets once; static exporter emits referenced images only, with relative routes and offline data-URI preview. No outside network or new script. Limits: 40 images, 6 MB encoded/project, 1600 px maximum, 10 MB single source. No global library or video/SVG yet.
-- Next advanced accessibility/performance and M2 exit review.
+- Next v0.0.12 performance/security/accessibility validation, followed by remaining M2 release queue in ROADMAP.md.
+
+## Roadmap documentation revision — 29 December 2026
+- Dev requested a complete release-by-release history and prospective sub-version plan for all milestones, plus the recordkeeping workflow. ROADMAP.md now includes M0/M1, verified M2 v0.0.2–v0.0.11 with commits and CI, five provisionally planned M2 releases v0.0.12–v0.0.16, and planned M3–M8 version series.
+- The future count is a planning choice, not an agreed fixed release count or proof of implementation. The M2 queue now explicitly covers reusable brand kits/sections, structure-only cloning, shared detach and structural layout gaps before exit review.
+- Documentation-only change: application version remains v0.0.11; existing HTML preview and application bytes are unchanged. Record each future release and its working preview in GitHub, Notion and Library.

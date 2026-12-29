@@ -1,6 +1,6 @@
 # Delivery plan and model handoff
 
-**28 December 2026 · M0 complete, M1 foundation verified, M2 portable export, local storage and multi-page editing verified.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
+**29 December 2026 · Current application release v0.0.11 · M0 complete, M1 verified, M2 in progress.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
 
 ## Milestones
 
@@ -27,7 +27,7 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 
 ## Model handoff prompt
 
-> Work on Prabhudev-KP/Master-Website-Builder. Read README.md and docs/PRD.md, CATALOG.md, ARCHITECTURE.md, ADDONS.md, PROGRESS.md and ROADMAP.md. Check the current GitHub branch, repository instructions and latest Notion status. Continue from the current progress record. The branded editor now converts to portable Project JSON and selective static ZIP. IndexedDB project storage, migration, quota handling and backup/restore are integrated. Multi-page authoring and shared header/footer are integrated. Next expand reusable section compositions, per-component styling/spacing and media asset management in M2. Use synthetic fixtures. Preserve the portable document and selected-only export requirements. Implement and test one task at a time. Record the commit, commands, results, remaining risks and next task in the tracker. Do not introduce payments, cloud accounts, AI keys or production deployments in M1. If Notion is unavailable, report the unsynced update explicitly.
+> Work on Prabhudev-KP/Master-Website-Builder. Read README.md and docs/PRD.md, CATALOG.md, ARCHITECTURE.md, ADDONS.md, PROGRESS.md and ROADMAP.md. Check current GitHub main/tree and Notion tracker. The latest verified application release is v0.0.11, with M1 completed and M2 in progress. Begin v0.0.12 (performance, security and accessibility validation), then follow the release queue below. Do not skip unfinished M2 acceptance items or assume future capabilities work. Preserve existing projects, portable schema compatibility, offline operation and selected-only exports. Use synthetic fixtures and implement one scoped release at a time. Run typecheck, lint, unit tests, production build, browser regression suites, standalone preview and demo. At every release update the version, feature delta, tests/CI, source commit, release preview and checksum, decisions, limits, rollback notes and next milestone in PROGRESS.md and the Notion tracker; keep ROADMAP.md's release rows current. Provide Dev with the working interactive HTML preview, not just screenshots. If tests or user verification fail, mark the release blocked and fix before proceeding. Never silently enable paid providers, production deployment, accounts or keys. If Notion or Library is unavailable, report the unsynced item explicitly.
 
 ## Operating record
 
@@ -36,12 +36,114 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 - For each release record schema and catalogue versions, changed features, migration and rollback steps, exported artifact checksums and known limitations. Never put secrets or confidential client material in logs.
 - Review gates before hosted work: operating budget, hosting region, data ownership, retention, support expectations and incident owner. Before public plugins: distribution licenses, moderation, revocation and maintenance responsibilities.
 
-### Approved M2 extension — design engine
-- v0.0.6: component library expansion and style foundation (six presets, all 62 catalogue names).
-- v0.0.7: expand aesthetic engine, custom/hybrid, presets and comparison.
-- v0.0.8: layout and colour/lighting dimensions, responsive overrides.
-- v0.0.9: project creation hotfix for restricted embedded previews.
-- v0.0.10: CSS motion foundation, micro-interactions, reduced motion, targeted palette contrast and CSS budget.
-- v0.0.11: project media library and reusable image blocks.
-- v0.0.12+: broader performance/accessibility validation and M2 exit review; advanced rendering plugins and admin-managed design catalogue remain planned.
-Existing M2 storage, page and export capabilities remain in scope; the add-on does not replace subsequent functional-feature phases.
+## Sub-version release plan and history
+
+**Version convention.** M0 was unversioned planning. M1 and M2 share the initial 0.0.x release series. M3 onward use separate minor-release series. This is a proposed planning convention, not a published version guarantee; additional bug fixes and splits can change future release counts. Do not bump the app version for documentation-only changes. Checked items below indicate implementation and recorded verification, not production release or completion of every related add-on.
+
+### M0 / M1 — planning and foundation (complete)
+
+| Release | State | Features delivered | Evidence |
+|---|---|---|---|
+| M0 (no app version) | Complete | Product requirements, structure, category/feature catalogue, architecture, roadmap, approved additions | [Planning baseline](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/930d6498b0dcae59af4cd7d67f0b64332ed71e30) |
+| v0.0.1 · M1 | Verified | TypeScript foundation, portable schema v1, dependency resolver, selective static portfolio/café export, editor trial, manifest, tests | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/453cddf283696bea3681d2a802ca9f3e74cf29d8) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52330333376) |
+
+### M2 — visual studio (current)
+
+**Working baseline: v0.0.11.** Ten releases delivered in M2 (v0.0.2–v0.0.11 inclusive). Five more are provisionally scheduled (v0.0.12–v0.0.16), for 15 M2 releases total if no additional fixes/splits are required. M2 is not complete merely because a version number is reached.
+
+| Release | State | Features delivered / planned | Verification or exit gate |
+|---|---|---|---|
+| v0.0.2 | Verified | Dashboard, four starters, brand setup, logo, palette, typography, nested visual editor, keyboard reorder, undo/redo | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/cbca0478d2f4945586254ff53b760bbbae64d0ec) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52338160359) |
+| v0.0.3 | Verified | Portable JSON import/export, desktop/mobile generated preview, static ZIP, build manifest, optional basket and WhatsApp enquiry | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/36f07cd2cda12e4b1ce3f786d8e3199f0593b1fa) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52341730416) |
+| v0.0.4 | Verified | IndexedDB autosave, migration, backup/restore, duplicate/delete, cross-tab write protection, quota recovery | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/5d5c3baae017fb81d555314d0e01fce5f3ae8f14) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52345685239) |
+| v0.0.5 | Verified | Multi-page authoring, route/SEO metadata, shared header/footer, route-linked navigation, relative assets | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/6da7020d25a9ae40c0e722af5c693c9994a53774) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52347859685) |
+| v0.0.6 | Verified | A23 design catalogue and six aesthetic presets, Feature/Testimonial/FAQ/CTA blocks, component overrides | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/a398bdbf0a723ecd13f582cf28aa210a01fa1303) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52437583396) |
+| v0.0.7 | Verified | 29 aesthetics, hybrid/custom, intensity, saved styles, lock, comparison and restore history | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/4a66cd7ecc502da69160296a54f16fe5778dc880) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52438794848) |
+| v0.0.8 | Verified | 13 layout presets, 10 colour/lighting presets, component desktop/tablet/mobile overrides; sidebar/dashboard planned | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/f28e264e48a83b57cc3c087353366c37fac14cf5) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52444176059) |
+| v0.0.9 | Verified | Creation hotfix for blank/all starters and brand re-edit in restricted preview | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/acd63f7883f4e1ce497893cc209c419cee3074ae) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52446083266) · Dev confirmed |
+| v0.0.10 | Verified | Four CSS entrance animations, three micro-interactions, basic scroll entry, reduced motion and palette/size checks | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/58444899e76d72ea3b69e404d80894bc68838e58) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52447012344) |
+| v0.0.11 | Verified · current | Project media library, optimisation, asset reuse, image block, alt/caption/fit, reference-safe delete, selected assets export | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/10fca7b72cf811ce1315ad50eb3ee489e4bc86ba) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52448278670) |
+| v0.0.12 | Planned · next | Performance/security/accessibility validation; route and asset checks, responsive and keyboard checks, close actionable issues | Measured budgets and test results; no blanket WCAG/security claims |
+| v0.0.13 | Planned | Reusable sections and brand kits: save, insert, detach, update and safely reuse across projects | A05/A11, fresh IDs, private content excluded by default, backup round trip |
+| v0.0.14 | Planned | Safe structural cloning, project rename/archive/recovery, shared layout detach and stronger reversible transactions | A12/A02/P01, no secret/customer data carry-over by default, restore and undo tests |
+| v0.0.15 | Planned | Finish structural layout and inspector/layer gaps: sidebar/dashboard layout, bounded grid/flex grouping, visibility/lock and keyboard moves in supported scopes | P04/P05; responsive fallback, stable IDs, invalid nesting rejected |
+| v0.0.16 | Planned | M2 completion review and release candidate: verify previous gaps, clean checkout, rollback/restore and regression checklist | M2 exit evidence, user review, recorded unresolved/deferred items; no production launch |
+
+A05, A11, A12 and structural editing are not fully delivered by existing prototypes. The remaining M2 releases explicitly close those gaps. Advanced 3D/WebGL, full scrollytelling, rich dashboards, experimental navigation and gamification are separately scheduled for later capability packs, not claimed complete. Admin-managed catalogue is M5.
+
+### M3 — pilot release (proposed v0.1.x; depends on M2)
+
+| Release | Planned features | Gate |
+|---|---|---|
+| v0.1.0 | Guided pilot presets and custom mix, static blog/posts, improve café/portfolio/landing/blank | Independent fixtures for five starter paths |
+| v0.1.1 | Feature store and local preset editor; required/optional/conflicting capabilities, provider/cost notices | Selected-only dependency add/remove and no silent paid services |
+| v0.1.2 | SEO and multilingual foundation: semantic headings, sitemap, canonical setting, Kannada/Unicode and locale routes | Unique metadata, narrow-width language fixtures |
+| v0.1.3 | Review panel: link, missing media, sample content, accessible navigation, responsive image variants and performance reports | Responsive/keyboard/review gates |
+| v0.1.4 | Export workflow: independent source/build ZIP, named snapshots, visual version compare and restore | Clean external serve/build, manifest and rollback |
+| v0.1.5 | Opt-in GitHub integration and Cloudflare staging adapter, setup/cost report | User-approved target, actual staging headers/routes, rollback; never production by default |
+| v0.1.6 | Pilot acceptance tests and release | Test both PRD journeys, first-time user workflow, record blockers and validated scope |
+
+### M4 — AI bridge (proposed v0.2.x; requires M2; may run after M3 in this working sequence)
+
+| Release | Planned features | Gate |
+|---|---|---|
+| v0.2.0 | Scoped text/JSON context export, redaction and explicit consent | No private assets or secrets by default |
+| v0.2.1 | Typed suggested-change import, schema and stale revision validation | Reject unsupported or privileged operations |
+| v0.2.2 | Diff, approve/reject, transaction apply and undo | Manual control and reversible patches |
+| v0.2.3 | Optional local AI adapter; optional provider connection only with approval | Offline manual workflow remains usable; cost/privacy controls |
+| v0.2.4 | AI bridge acceptance and recovery tests | Invalid changes rejected, no fixture secrets sent |
+
+### M5 — platform administration (proposed v0.3.x; requires M3)
+
+| Release | Planned features | Gate |
+|---|---|---|
+| v0.3.0 | Versioned category/subtype/preset catalogue and administrator workspace | New subtype without code edit |
+| v0.3.1 | Reviewed block/theme/feature registration and bounded plugin manifests | Dependency/conflict and permission validation |
+| v0.3.2 | Draft, preview, test, approve, publish, retire and rollback | Existing projects pinned to compatible versions |
+| v0.3.3 | Impact reports, migration, emergency disable and reference protection | Preserve previous projects and forbid unsafe removal |
+| v0.3.4 | Administration acceptance and audit trail | Reproducible catalogue upgrade/rollback |
+
+### M6 — reference lab (proposed v0.4.x; requires M3 and M4)
+
+| Release | Planned features | Gate |
+|---|---|---|
+| v0.4.0 | Inert HTML/prose intake, structure detection and source provenance | No imported script execution |
+| v0.4.1 | Safe isolated URL analysis and evidence/confidence display | Permission-aware, no credential capture |
+| v0.4.2 | Time-stamped video observations and uncertain-state handling | Only observed behaviour described |
+| v0.4.3 | Selective component blueprint, original-theme adaptation, approve into new draft | No unapproved copying, original source unchanged |
+| v0.4.4 | Reference acceptance and deletion lifecycle | Test each supported input, remove source on request |
+
+### M7 — hosted and transactional modules (proposed v0.5.x; requires M5 and explicit provider/hosting decisions)
+
+| Release | Planned features | Gate |
+|---|---|---|
+| v0.5.0 | Tenant identity, roles, protected storage and policy decisions | Cross-tenant denial, private recovery, operating budget |
+| v0.5.1 | Secure forms, consent and abuse controls | Validation, rate limits, restricted data access |
+| v0.5.2 | Hosted guest checkout/order workflow; no live payment yet | Idempotency, inventory/fulfilment validation |
+| v0.5.3 | Room/booking holds and expiry | Last-room race and cancellation tests |
+| v0.5.4 | One payment sandbox with verified callbacks and refunds | Sandbox only, duplicate callback/rollback, provider approval |
+| v0.5.5 | Expiring client preview links, team roles and collaboration foundation | Access, expiry, revoke and conflict tests |
+| v0.5.6 | Domain management, DNS/TLS, hosting/staging and recovery | Verified ownership, actual staged rollback |
+| v0.5.7 | Hosted acceptance and operational review | No live transactions or production launch without explicit readiness/approval |
+
+### M8 — catalogue and advanced capability packs (proposed v0.6.x; per-capability prerequisites)
+
+| Release | Planned features | Gate |
+|---|---|---|
+| v0.6.0 | Nonprofit and consulting/service packs | Responsive fixtures, accessible/selected-only exports |
+| v0.6.1 | Hotel/hospitality and store packs (static first, hosted modules only if verified) | Subtype-specific acceptance tests |
+| v0.6.2 | Broader category expansion and multilingual content variants | Each preset has fixtures and documentation |
+| v0.6.3 | SPA and PWA delivery adapters | Independent builds, offline/update behaviour |
+| v0.6.4 | Dynamic delivery adapter and compatible backend selections | Auth/storage requirements and cost decisions |
+| v0.6.5 | Advanced design plugins: parallax/scrollytelling, 3D/WebGL, interactive dashboards, experimental navigation and gamification | Progressive and accessible fallback, measured performance, explicit supported features |
+| v0.6.6 | Reviewed plugin marketplace foundation | Licensing, permissions, review, revocation and rollback |
+| v0.6.7 | Catalogue release review and expansion backlog | Each advertised capability verified separately |
+
+**Beyond these proposed releases:** additional category packs, user feedback, bug fixes and production readiness may require more versions. A final v1.0.0 is not scheduled and must not be declared solely by reaching v0.6.7.
+
+## Maintaining the release records
+
+- GitHub ROADMAP.md is the durable plan and ordering; PROGRESS.md is the technical record. Notion is the readable milestone tracker, decision and work log. ChatGPT Library contains versioned interactive HTML previews retained separately from source code.
+- Each release row must show the delta, state (planned / in progress / blocked / verified), source commit, passing CI and any limits. Add new rows for unplanned fixes, shift provisional future numbers rather than overwrite history.
+- At the end of every scoped implementation, update PROGRESS.md and Notion with the release number, changed features, tests/outcomes, preview filename/link and SHA-256, schema/catalogue compatibility, limitations and next task. Preserve past records and include the user's preview confirmation when received.
+- Verification requires the actual tests and usable preview; a model's statement or a checklist alone is not sufficient. Changes to plan alone do not create a new application version.

@@ -3,6 +3,7 @@ export * from './dimensions.ts';
 export * from './groups.ts';
 export * from './motion.ts';
 export * from './placement.ts';
+export * from './contour.ts';
 import {PlacementSchema} from './placement.ts';
 export const aestheticNames=['Minimalism','Expressive Minimalism','Maximalism','Flat Design','Material Design','Skeuomorphism / Light Skeuomorphism','Neumorphism (Soft UI)','Glassmorphism / Liquid Glass / Frosted Glass','Claymorphism','Brutalism / Neo-Brutalism / Tactile Brutalism','Cute-alism (Brutalism + Playful/Kawaii)','Swiss / International Typographic Style','Editorial / Magazine Style','Bauhaus','Art Deco','Retro / Vintage','Y2K / Early-2000s / Dial-Up Aesthetic','Vaporwave / Synthwave','Cyberpunk / Futuristic / Sci-Fi','Abstract / Conceptual / Surreal','Organic / Biophilic / Nature-Inspired','Hand-Drawn / Doodle / Human Scribble','Collage / Scrapbook / Zine','Pop Art / Comic / Halftone','Memphis Design','Corporate / Clean / Professional','Luxury / High-Fashion / Elegant','Cozy / Warm / Snug Simple','Industrial / Technical / Wireframe'] as const;
 export const layoutNames=['Bento Grid','Asymmetrical Grid','Split-Screen Layout','Card-Based Layout','Masonry Grid','Single-Column / One-Page Layout','F-Pattern Layout','Z-Pattern Layout','Full-Screen Hero / Full-Bleed Layout','Typography-First / Text-Only Hero Layout','Sidebar / Dashboard Layout','Modular / Block Layout','Horizontal Scrolling Layout','Mobile-First / Thumb-Zone Layout'] as const;

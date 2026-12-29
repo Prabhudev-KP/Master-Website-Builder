@@ -1,5 +1,5 @@
 import {childSlots,validateTrial,walkTrial,type TrialBlock,type TrialData} from './trial.ts';
-import {defaultGroup,nodeClass,placementCss,placementRegion,PlacementSchema,defaultPlacement,type Placement,type GroupLayout} from '../../../packages/design/index.ts';
+import {defaultGroup,nodeClass,placementCss,placementRegion,effectivePlacement,PlacementSchema,defaultPlacement,type Placement,type GroupLayout} from '../../../packages/design/index.ts';
 import {pageList,siteOf} from './pages.ts';
 import type {WorkspaceProject} from './projects.ts';
 export type LayerEntry={block:TrialBlock;id:string;depth:number;parent:string;index:number;count:number;position:string;ancestorLocked:boolean;ancestorHidden:boolean};
@@ -95,13 +95,14 @@ export function placementStack(input:TrialData,id:string,command:'front'|'back'|
  const p=entry.block.props.design?.placement??{...defaultPlacement,mode:'flow' as const,z:0};
  const peers=rows.filter(r=>r.parent===entry.parent).map(r=>r.block.props.design?.placement?.z??0);
  const z=command==='front'?Math.max(...peers)+1:command==='back'?Math.min(...peers)-1:command==='forward'?p.z+1:p.z-1;
- return updatePlacement(input,id,{...p,z:Math.max(-1000,Math.min(1000,z))});
+ return updatePlacement(input,id,{...p,wrap:undefined,z:Math.max(-1000,Math.min(1000,z))});
 }
 export function editorPlacementCss(data:TrialData){
  const rules:string[]=[];const rows=layerEntries(data);
- for(const r of rows){const p=r.block.props.design?.placement;if(p)rules.push(placementCss(nodeClass(r.id),p));}
+ const effective=(b:TrialBlock,root:boolean)=>effectivePlacement(b.props.design?.placement,root&&b.type!=='Header'&&b.type!=='Footer',b.type==='Image'&&b.props.ratio==='auto'&&!b.props.caption?b.props.assetId:undefined);
+ for(const r of rows){const p=effective(r.block,r.depth===0);if(p)rules.push(placementCss(nodeClass(r.id),p));if(r.block.props.hidden)rules.push('.'+nodeClass(r.id)+'{display:none!important}');}
  function region(items:TrialData['content'],selector:string){
-  rules.push(placementRegion(selector,items.map(b=>b.props.design?.placement)));
+  rules.push(placementRegion(selector,items.filter(b=>!b.props.hidden).map(b=>effective(b,selector==='.mwb-site'))));
   for(const b of items)for(const slot of childSlots(b))region(slot.items,'.'+nodeClass(b.props.id)+'-'+(b.type==='Group'?'group':slot.name+'-slot'));
  }
  region(data.content,'.mwb-site');return rules.join('');

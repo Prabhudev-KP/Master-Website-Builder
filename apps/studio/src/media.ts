@@ -1,3 +1,4 @@
+import {alphaContour} from '../../../packages/design/contour.ts';
 import {MediaAssetSchema,maxUploadBytes,maxAssetData,maxMediaDimension,type MediaAsset} from '../../../packages/media/index.ts';
 export async function readMedia(file:File):Promise<MediaAsset>{
  if(!['image/png','image/jpeg','image/webp'].includes(file.type)||!file.size||file.size>maxUploadBytes)throw new Error('Choose a PNG, JPEG or WebP image under 10 MB.');
@@ -17,4 +18,8 @@ export async function readMedia(file:File):Promise<MediaAsset>{
   }
   throw new Error('Image could not fit the per-image storage budget.');
  }finally{bitmap.close();}
+}
+
+export async function mediaContour(asset:MediaAsset,mode:'tight'|'through'){
+ const image=new Image();image.src=asset.data;await image.decode();const canvas=document.createElement('canvas');canvas.width=64;canvas.height=32;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Image contour processing is unavailable.');ctx.drawImage(image,0,0,64,32);const data=ctx.getImageData(0,0,64,32).data;return {assetId:asset.id,points:alphaContour(Uint8ClampedArray.from({length:64*32},(_,i)=>data[i*4+3]!),64,32,mode)};
 }

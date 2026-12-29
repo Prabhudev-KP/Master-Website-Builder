@@ -366,3 +366,37 @@ test('free positioning canvas drags text independently, persists stack order and
   assert.equal(await placed.evaluate(e=>getComputedStyle(e).position),'static');assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('seven wrap modes on real transparent media, concave text flow, overlays and persisted narrow export',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');
+  const draft=newProject('portfolio',{...defaultBrand,name:'Wrap test'});const paragraph=draft.data.content.find(b=>b.type==='Paragraph')!;if(paragraph.type==='Paragraph')paragraph.props.text='A practical example of transparent image wrapping with readable website text. '.repeat(42);
+  await page.getByLabel('Import project JSON').setInputFiles({name:'wrap.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
+  await page.getByRole('button',{name:'Media library'}).click();const dialog=page.getByRole('dialog',{name:'Media library'});
+  const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=320;c.height=320;const ctx=c.getContext('2d')!;ctx.fillStyle='#147855';ctx.fillRect(0,0,320,64);ctx.fillRect(0,256,320,64);ctx.fillRect(0,0,80,320);return c.toDataURL('image/png').split(',')[1]!;}),'base64');
+  await dialog.getByLabel('Upload image').setInputFiles({name:'contour.png',mimeType:'image/png',buffer:png});await dialog.getByLabel('Alternative text').fill('Transparent C shape');await dialog.getByRole('button',{name:'Add image to page'}).click();
+  const imageId=await page.getByLabel('Move component').locator('option').filter({hasText:/Image · image-/}).getAttribute('value');assert.ok(imageId);
+  await page.getByLabel('Move component').selectOption(imageId);await page.getByRole('button',{name:'↑ Move up'}).click();
+  await page.getByRole('button',{name:'Free positioning',exact:true}).click();const panel=page.getByRole('dialog',{name:'Free positioning'});await panel.getByLabel('Position layer').selectOption(imageId);
+  const image=panel.locator('.placement-canvas .'+nodeClass(imageId));const text=panel.locator('.placement-canvas .'+nodeClass('intro'));const mode=panel.getByLabel('Text wrapping');
+  const choose=async(value:string)=>{await mode.selectOption(value);for(let i=0;i<30;i++){if(await mode.inputValue()===value&&await mode.isEnabled())return;await new Promise(ok=>setTimeout(ok,100));}assert.equal(await mode.inputValue(),value);};
+  await choose('inline');assert.equal(await image.evaluate(e=>getComputedStyle(e).float),'none');
+  await choose('square');await panel.getByLabel('Width (%)').fill('40');await panel.getByLabel('Text gap (px)').fill('0');assert.equal(await image.evaluate(e=>getComputedStyle(e).float),'left');await panel.getByLabel('Wrap side').selectOption('right');assert.equal(await image.evaluate(e=>getComputedStyle(e).float),'right');await panel.getByLabel('Wrap side').selectOption('left');
+  // Measure actual line fragments in the middle of the C-shaped image.
+  const middleLine=async()=>{const rect=await image.boundingBox();assert.ok(rect);return text.evaluate((node,im)=>{const range=document.createRange();range.selectNodeContents(node);const lines=Array.from(range.getClientRects()).filter(r=>r.top>=im.y+im.height*.35&&r.top<=im.y+im.height*.65);return lines.length?Math.min(...lines.map(r=>r.left)):null;},rect);};
+  await choose('tight');const tight=await image.evaluate(e=>getComputedStyle(e).shapeOutside);assert.match(tight,/polygon/);const tx=await middleLine();assert.notEqual(tx,null);
+  await choose('through');const through=await image.evaluate(e=>getComputedStyle(e).shapeOutside);assert.notEqual(through,tight);const ux=await middleLine();assert.notEqual(ux,null);assert.ok(ux!+30<tx!,`Expected visible text to enter open recess, tight ${tx}, through ${ux}`);
+  await panel.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('button',{name:'Review & export'}).click();const frame=page.frameLocator('iframe[title="Generated website preview"]');const exported=frame.locator('#'+imageId);await exported.waitFor();assert.equal(await exported.evaluate(e=>getComputedStyle(e).shapeOutside),through);assert.equal(await exported.evaluate(e=>getComputedStyle(e).float),'left');
+  await page.getByRole('button',{name:'Narrow',exact:true}).click();for(let i=0;i<30;i++){if(await exported.evaluate(e=>getComputedStyle(e).float)==='none')break;await new Promise(ok=>setTimeout(ok,100));}assert.equal(await exported.evaluate(e=>getComputedStyle(e).float),'none');
+  await page.getByRole('button',{name:/Back to editor/}).click();await page.getByRole('button',{name:'Free positioning',exact:true}).click();await panel.getByLabel('Position layer').selectOption(imageId);
+  await choose('top-bottom');assert.equal(await image.evaluate(e=>getComputedStyle(e).clear),'both');
+  await choose('behind');assert.equal(await image.evaluate(e=>getComputedStyle(e).position),'absolute');assert.equal(await image.evaluate(e=>getComputedStyle(e).zIndex),'-1');
+  await choose('front');assert.equal(await image.evaluate(e=>getComputedStyle(e).zIndex),'1');
+  await panel.getByRole('button',{name:'Close',exact:true}).click();await page.getByText('Draft saved locally',{exact:true}).waitFor();await page.reload();await page.getByRole('button',{name:/Wrap test.*Local draft/}).click();
+  await page.getByRole('button',{name:'Free positioning',exact:true}).click();await panel.getByLabel('Position layer').selectOption(imageId);assert.equal(await mode.inputValue(),'front');await panel.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:'Review & export'}).click();await exported.waitFor();assert.equal(await exported.evaluate(e=>getComputedStyle(e).zIndex),'1');assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

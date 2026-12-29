@@ -1,5 +1,5 @@
 import {assetPath,bytesOf} from '../media/index.ts';
-import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,groupCss,placementCss,placementRegion,type Placement,type VisualKind} from '../design/index.ts';
+import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -72,6 +72,7 @@ export function renderStatic(input: Project) {
   const themed=p.branding!==undefined;
   let assetBase='./';
   let pageNodeKeys:string[]=[];
+  let pageRootKeys:string[]=[];
   let currentPageId='home';
   const flatten=(keys:string[]):string[]=>keys.flatMap(k=>{const b=p.nodes[k]!;return b.type==='section'?[k,...flatten(b.children)]:[k];});
   const pathFor=(path:string)=>path==='/'?assetBase:assetBase+path.slice(1)+'/';
@@ -88,8 +89,9 @@ export function renderStatic(input: Project) {
   function placeClass(key:string,p?:Placement){
     if(!p)return '';const cls=nodeClass(key)+'-placement';designRules.set(cls,placementCss(cls,p));return cls;
   }
+  function effective(key:string){const b=p.nodes[key];return b?effectivePlacement(b.design?.placement,pageRootKeys.includes(key)&&b.type!=='header'&&b.type!=='footer',b.type==='image'&&b.ratio==='auto'&&!b.caption?b.assetId:undefined):undefined;}
   function region(selector:string,keys:string[]){
-    const css=placementRegion(selector,keys.map(k=>p.nodes[k]?.design?.placement));if(css)designRules.set(selector,css);
+    const css=placementRegion(selector,keys.map(effective));if(css)designRules.set(selector,css);
   }
   function render(key:string):string{
     const b=p.nodes[key]!;let html=renderNode(key);
@@ -97,7 +99,7 @@ export function renderStatic(input: Project) {
       const cls=styleFor(key,b.type as VisualKind,b.design);
       if(p.theme.design||b.design){const start=html.startsWith('<div id=')?html.indexOf('>')+1:0;html=addClass(html,cls,start);}
     }
-    const place=placeClass(key,b.design?.placement);if(place)html=addClass(html,place);
+    const place=placeClass(key,effective(key));if(place)html=addClass(html,place);
     return html;
   }
   function renderNode(key:string): string {
@@ -129,7 +131,7 @@ export function renderStatic(input: Project) {
         const c=p.collections[b.source]!;
         if(c.type!=='menu')throw new Error('Invalid menu source');
         const surface=nodeClass(key)+'-items';const css=placementRegion('.'+surface,c.items.map(i=>i.design?.placement));if(css)designRules.set(surface,css);
-        const list=`<ul class="${surface} cards${b.columns==='1'?' single-column':''}">${c.items.map(i=>`<li${p.theme.design||i.design?' class="'+styleFor(b.source+':'+i.id,'dish',i.design)+' '+placeClass(i.id,i.design?.placement)+'"':''}><h3>${esc(i.name)}</h3><p>${esc(i.description)}</p><p><strong>${esc(money(i.priceMinor))}</strong></p>${has('basket')?`<button type="button" data-add="${b.source}:${i.id}" data-name="${esc(i.name)}" data-price="${i.priceMinor}">Add ${esc(i.name)}</button>`:''}</li>`).join('')}</ul>`;
+        const list=`<ul class="${surface} cards${b.columns==='1'?' single-column':''}">${c.items.map(i=>`<li${p.theme.design||i.design?' class="'+styleFor(b.source+':'+i.id,'dish',i.design)+' '+placeClass(i.id,effectivePlacement(i.design?.placement,false))+'"':''}><h3>${esc(i.name)}</h3><p>${esc(i.description)}</p><p><strong>${esc(money(i.priceMinor))}</strong></p>${has('basket')?`<button type="button" data-add="${b.source}:${i.id}" data-name="${esc(i.name)}" data-price="${i.priceMinor}">Add ${esc(i.name)}</button>`:''}</li>`).join('')}</ul>`;
         const content=c.items.length?list:'<p class="menu-empty">Menu items are currently unavailable.</p>';
         return themed?wrap(key,`<section class="visual-menu"><h2>${esc(b.title??'Menu')}</h2>${content}</section>`):content;
       }
@@ -150,7 +152,7 @@ export function renderStatic(input: Project) {
   for(const page of p.pages){
     const depth=page.path==='/'?0:page.path.slice(1).split('/').length;
     const base=depth?'../'.repeat(depth):'./';
-    assetBase=base;pageNodeKeys=flatten(page.root);currentPageId=page.id;const surface='mwb-page-'+page.id;region('.'+surface,page.root);
+    assetBase=base;pageRootKeys=page.root;pageNodeKeys=flatten(page.root);currentPageId=page.id;const surface='mwb-page-'+page.id;region('.'+surface,page.root);
     const url=(path:string)=>path==='/'?base:base+path.slice(1)+'/';
     const basket=has('basket')&&pageHasMenu(page.root);
     const order=basket&&has('order.message');

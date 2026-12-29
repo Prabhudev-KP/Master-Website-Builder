@@ -1,6 +1,6 @@
 # Development progress · 29 December 2026
 
-Version 0.0.14 (verification pending). Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
+Version 0.0.14. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -48,7 +48,7 @@ Version 0.0.14 (verification pending). Foundation, portable export, IndexedDB st
 
 ## Next task
 
-M2 next after v0.0.14 verification: v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion assessment. Future numbering is provisional; do not mark milestones complete until acceptance gates pass.
+M2 next: v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion assessment. Future numbering is provisional; do not mark milestones complete until acceptance gates pass.
 
 ## v0.0.6 — design engine foundation
 - 62 entries across four catalogue dimensions; six implemented aesthetic presets.
@@ -117,3 +117,5 @@ M2 next after v0.0.14 verification: v0.0.15 structural layout and inspector gaps
 - Archive/restore is a revision-checked IndexedDB metadata update; archived projects are hidden from active list, remain in project backups, count toward the 500-project cap, and can be restored. Permanent deletion retains explicit confirmation. No change to DB version or portable/catalog schema.
 - Duplicated pages have fresh component IDs. Shared layout detach materializes independent local header/footer copies on each page, preserving existing page content and links. Compound operations validate the complete project before committing. Undo/redo across page scopes covers page creation/deletion/rename, shared detach, linked sections, brand kits, media and export preferences, within the open editor session. Up to 50 snapshots per stack / 24M serialized characters per stack; older history evicted, oversized states clear affected history. Library-wide template edits and dashboard operations are not editor history; archive is independently reversible. History does not persist across reopening/refresh.
 - Local tests cover privacy preservation, internal route remapping, clone export, metadata/backup and layout detach. Browser regression covers undo page deletion, redo, detach/undo, rename, archival recovery after reload and safe clone. Next v0.0.15 structural layout and inspector after verification.
+
+- Verified application [commit 9777b3a](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/9777b3a060a8b2281126fda234c074060b06a1ba) and [CI run 52465746366](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52465746366): frozen install, typecheck, lint, 44 unit tests, all six browser suites (including five standalone preview journeys), production and standalone builds, demo passed. [Interactive v0.0.14 preview](https://chatgpt.com/library?file_id=libfile_496aed76e9188191935e19bba3f606d7&account_id=personal), SHA-256 `dcb089170d62b3b9ce941a3f104b8eb1bcfd51adf0bf101202004dbca40070aa`. Prior previews retained. Project backups now contain optional archive/display-name metadata; older editors may discard this metadata, so export a new backup before downgrade. Separate library backup remains required. No production hosting. Next v0.0.15.

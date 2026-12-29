@@ -1,4 +1,4 @@
-import {validateTrial} from './trial.ts';
+import {validateTrial,walkTrial} from './trial.ts';
 import type {TrialData} from './trial.ts';
 import type {WorkspaceProject} from './projects.ts';
 export type PageMeta={id:string;path:string;title:string;description:string};
@@ -24,7 +24,7 @@ export function validateSite(value:unknown,homeData:TrialData):SitePages{
   const layout=validateTrial(s.layout);
   if(layout.content.some(b=>!['Header','Footer'].includes(b.type))||layout.content.filter(b=>b.type==='Header').length>1||layout.content.filter(b=>b.type==='Footer').length>1)throw new Error('Shared layout accepts at most one header and one footer.');
   const ids=new Set([home,...pages].map(p=>p.id));
-  function check(data:TrialData){for(const b of data.content){const links=b.type==='Header'?b.props.navigation:(b.type==='NavItem'||b.type==='CTA')?[b]:[];for(const n of links){if((n.type==='NavItem'||n.type==='CTA')&&n.props.target?.startsWith('page:')&&!ids.has(n.props.target.slice(5)))throw new Error('Navigation points to a missing page.');}}}
+  function check(data:TrialData){for(const n of walkTrial(data.content)){if((n.type==='NavItem'||n.type==='CTA')&&n.props.target?.startsWith('page:')&&!ids.has(n.props.target.slice(5)))throw new Error('Navigation points to a missing page.');}}
   [homeData,...pages.map(p=>p.data),layout].forEach(check);
   return {home,pages,layout};
 }
@@ -40,7 +40,7 @@ export function deletePage(p:WorkspaceProject,id:string):WorkspaceProject{
   if(id==='home'||id==='layout')throw new Error('Home and shared layout cannot be removed.');
   const s=structuredClone(siteOf(p)),data=structuredClone(p.data);
   s.pages=s.pages.filter(x=>x.id!==id);
-  function unlink(d:TrialData){for(const b of d.content){const links=b.type==='Header'?b.props.navigation:(b.type==='NavItem'||b.type==='CTA')?[b]:[];for(const n of links)if((n.type==='NavItem'||n.type==='CTA')&&n.props.target==='page:'+id)n.props.target='none';}}
+  function unlink(d:TrialData){for(const n of walkTrial(d.content)){if((n.type==='NavItem'||n.type==='CTA')&&n.props.target==='page:'+id)n.props.target='none';}}
   [data,s.layout,...s.pages.map(x=>x.data)].forEach(unlink);return {...p,data,site:s};
 }
 export function useSharedLayout(p:WorkspaceProject):WorkspaceProject{

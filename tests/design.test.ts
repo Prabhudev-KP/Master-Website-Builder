@@ -5,8 +5,8 @@ import {defaultBrand} from '../apps/studio/src/branding.ts';
 import {newProject} from '../apps/studio/src/projects.ts';
 import {toPortable,fromPortable} from '../apps/studio/src/portable.ts';
 import {renderStatic} from '../packages/export-static/render.ts';
-test('62 catalogue entries, 54 executable catalogue entries, bounded safe styling',()=>{
- assert.equal(styleCatalogue.length,62);assert.equal(styleCatalogue.filter(x=>x.status==='ready').length,54);
+test('62 catalogue entries, 55 executable catalogue entries, bounded safe styling',()=>{
+ assert.equal(styleCatalogue.length,62);assert.equal(styleCatalogue.filter(x=>x.status==='ready').length,55);
  for(const aesthetic of presetIds){const s={version:1 as const,aesthetic,intensity:100};assert.ok(visualStyle('dish',s).borderRadius);assert.equal(visualStyle('dish',s,{radius:7}).borderRadius,'7px');}
  assert.throws(()=>DesignSelectionSchema.parse({version:1,aesthetic:'unknown',intensity:100}));
  assert.throws(()=>ComponentStyleSchema.parse({background:'red;display:none'}));
@@ -59,9 +59,9 @@ test('style history, lock, preset persistence and portable export do not leak au
 test('layout and lighting dimensions remain independent and restore base brand colours',()=>{
  const original=defaultBrand.palette;
  assert.deepEqual(resolvePalette(original),original);
- const active=layoutIds.filter(id=>id!=='sidebar');
- assert.equal(new Set(active.map(id=>layoutCss(id))).size,13);
- assert.throws(()=>LayoutSchema.parse('sidebar'));
+ const active=layoutIds;
+ assert.equal(new Set(active.map(id=>layoutCss(id))).size,14);
+ assert.equal(LayoutSchema.parse('sidebar'),'sidebar');
  assert.equal(new Set(lightingIds.map(id=>JSON.stringify(resolvePalette(original,id)))).size,10);
  assert.ok(lightingCss('gradient').includes('linear-gradient'));
  const p=newProject('cafe',{...defaultBrand,layout:'bento',lighting:'neon'});

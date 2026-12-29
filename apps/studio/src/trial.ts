@@ -1,8 +1,9 @@
 // The editor trial format is intentionally separate from the portable Project schema.
 import {ImageSettingsSchema,type ImageSettings} from '../../../packages/media/index.ts';
 import type { Data, Slot } from '@puckeditor/core';
-import {ComponentStyleSchema,type ComponentStyle} from '../../../packages/design/index.ts';
+import {ComponentStyleSchema,GroupLayoutSchema,type GroupLayout,type ComponentStyle} from '../../../packages/design/index.ts';
 type BaseProps = {
+  Group:{children:Slot;layout:GroupLayout};
   Header:{logo:Slot;navigation:Slot;compact:'yes'|'no'};
   Logo:{name:string};
   NavItem:{label:string;target?:'home'|'menu'|'about'|'none'|`page:${string}`};
@@ -17,7 +18,7 @@ type BaseProps = {
   Image:ImageSettings;
   CTA:{title:string;description:string;label:string;target:string};
 };
-export type TrialProps = {[K in keyof BaseProps]:BaseProps[K]&{design?:ComponentStyle}};
+export type TrialProps = {[K in keyof BaseProps]:BaseProps[K]&{design?:ComponentStyle;hidden?:boolean;locked?:boolean}};
 export type TrialData = Data<TrialProps>;
 export const sample:TrialData={
   root:{props:{title:'Copperleaf Café'}},
@@ -39,8 +40,9 @@ export function validateTrial(input:unknown):TrialData {
   if(!record(input)||!Array.isArray(input.content)||!record(input.root))throw new Error('Invalid editor snapshot');
   if(input.zones && (!record(input.zones)||Object.keys(input.zones).length))throw new Error('Legacy drop zones are unsupported');
   const seen=new Set<string>();
-  const types=['Header','Logo','NavItem','Hero','Menu','Dish','Paragraph','Footer','Feature','Testimonial','FAQ','CTA','Image'];
-  const slots=(value:unknown,allowed:string[],depth:number)=>{
+  const groupTypes=['Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image'];
+  const types=['Group','Header','Logo','NavItem','Hero','Menu','Dish','Paragraph','Footer','Feature','Testimonial','FAQ','CTA','Image'];
+  const slots=(value:unknown,allowed:string[],depth:number,groupDepth=0)=>{
     if(!Array.isArray(value)||value.length>100||depth>12)throw new Error('Invalid component slot');
     for(const item of value){
       if(!record(item)||typeof item.type!=='string'||!allowed.includes(item.type)||!record(item.props))throw new Error('Invalid component type');
@@ -48,8 +50,10 @@ export function validateTrial(input:unknown):TrialData {
       if(typeof p.id!=='string'||p.id.length>120||seen.has(p.id)||!p.id||seen.size>=1000)throw new Error('Duplicate or invalid component ID');
       seen.add(p.id);
       if(p.design!==undefined)ComponentStyleSchema.parse(p.design);
+      if(p.hidden!==undefined&&typeof p.hidden!=='boolean'||p.locked!==undefined&&typeof p.locked!=='boolean')throw new Error('Invalid layer state');
       const requireStrings=(keys:string[])=>{for(const k of keys)if(!str(p[k]))throw new Error('Invalid field '+k);};
       switch(item.type){
+        case 'Group':if(groupDepth>=3)throw new Error('Maximum three nested groups');GroupLayoutSchema.parse(p.layout);slots(p.children,groupTypes,depth+1,groupDepth+1);break;
         case 'Header':if(!['yes','no'].includes(String(p.compact)))throw new Error('Invalid header setting');slots(p.logo,['Logo'],depth+1);slots(p.navigation,['NavItem'],depth+1);break;
         case 'Logo':requireStrings(['name']);break;
         case 'NavItem':requireStrings(['label']);if(p.target!==undefined&&!['home','menu','about','none'].includes(String(p.target))&&!(typeof p.target==='string'&&/^page:[a-z][a-z0-9_-]{0,63}$/.test(p.target)))throw new Error('Invalid navigation target');break;
@@ -67,4 +71,15 @@ export function validateTrial(input:unknown):TrialData {
   };
   slots(input.content,types,0);
   return structuredClone(input) as TrialData;
+}
+
+export type TrialBlock=TrialData['content'][number];
+export function childSlots(b:TrialBlock):{name:string;items:TrialData['content']}[]{
+ if(b.type==='Group')return [{name:'children',items:b.props.children}];
+ if(b.type==='Header')return [{name:'logo',items:b.props.logo},{name:'navigation',items:b.props.navigation}];
+ if(b.type==='Menu')return [{name:'items',items:b.props.items}];
+ return [];
+}
+export function walkTrial(items:TrialData['content'],visibleOnly=false):TrialBlock[]{
+ const out:TrialBlock[]=[];function walk(rows:TrialData['content']){for(const b of rows){if(visibleOnly&&b.props.hidden)continue;out.push(b);for(const s of childSlots(b))walk(s.items);}}walk(items);return out;
 }

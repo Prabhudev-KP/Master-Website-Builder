@@ -1,4 +1,4 @@
-import {DesignSelectionSchema,ComponentStyleSchema,designStudioSchema,LayoutSchema,LightingSchema,MotionSchema} from '../design/index.ts';
+import {DesignSelectionSchema,ComponentStyleSchema,GroupLayoutSchema,designStudioSchema,LayoutSchema,LightingSchema,MotionSchema} from '../design/index.ts';
 import { z } from 'zod';
 import {MediaSchema,imageFields} from '../media/index.ts';
 
@@ -13,27 +13,28 @@ const money = z.number().int().min(0).max(100_000_000);
 const optionalText = z.string().max(4000);
 const png = z.string().max(500000).refine(v=>{if(v==='')return true;if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v))return false;try{return atob(v.slice(22)).startsWith('\x89PNG\r\n\x1a\n');}catch{return false;}},'Invalid PNG logo');
 const design=ComponentStyleSchema.optional();
+const hidden=z.boolean().optional(),locked=z.boolean().optional();
 const block = z.discriminatedUnion('type', [
-  z.strictObject({ design, type: z.literal('heading'), text, level: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),
-  z.strictObject({ design, type: z.literal('paragraph'), text:optionalText }),
-  z.strictObject({ design, type: z.literal('header'), logo: z.array(id).max(100), navigation:z.array(id).max(100), compact:z.boolean() }),
-  z.strictObject({ design, type: z.literal('logo'), name:optionalText }),
-  z.strictObject({ design, type: z.literal('navItem'), label:optionalText, target:z.union([z.enum(['home','menu','about','none']),z.string().regex(/^page:[a-z][a-z0-9_-]{0,63}$/)]) }),
-  z.strictObject({ design, type: z.literal('footer'), text:optionalText }),
-  z.strictObject({ design, type: z.literal('hero'), eyebrow:optionalText, title:optionalText, description:optionalText }),
-  z.strictObject({ design, type: z.literal('dish'), name:optionalText, description:optionalText, priceMinor:money }),
-  z.strictObject({ design, type: z.literal('section'), children: z.array(id).max(100) }),
-  z.strictObject({ design, type: z.literal('projects'), source: id }),
-  z.strictObject({ design, type: z.literal('menuList'), source: id, title:optionalText.optional(), columns:z.enum(['1','2']).optional() }),
-  z.strictObject({design,type:z.literal('feature'),title:optionalText,description:optionalText}),
-  z.strictObject({design,type:z.literal('testimonial'),quote:optionalText,author:optionalText}),
-  z.strictObject({design,type:z.literal('faq'),question:optionalText,answer:optionalText}),
-  z.strictObject({design,type:z.literal('cta'),title:optionalText,description:optionalText,label:optionalText,target:z.union([z.enum(['home','none']),z.string().regex(/^page:[a-z][a-z0-9_-]{0,63}$/)])}),
-  z.strictObject({ design,type:z.literal('image'),...imageFields }),
-  z.strictObject({ design, type: z.literal('contact'), email: mail, label: name }),
+  z.strictObject({ design,hidden,locked, type: z.literal('heading'), text, level: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),
+  z.strictObject({ design,hidden,locked, type: z.literal('paragraph'), text:optionalText }),
+  z.strictObject({ design,hidden,locked, type: z.literal('header'), logo: z.array(id).max(100), navigation:z.array(id).max(100), compact:z.boolean() }),
+  z.strictObject({ design,hidden,locked, type: z.literal('logo'), name:optionalText }),
+  z.strictObject({ design,hidden,locked, type: z.literal('navItem'), label:optionalText, target:z.union([z.enum(['home','menu','about','none']),z.string().regex(/^page:[a-z][a-z0-9_-]{0,63}$/)]) }),
+  z.strictObject({ design,hidden,locked, type: z.literal('footer'), text:optionalText }),
+  z.strictObject({ design,hidden,locked, type: z.literal('hero'), eyebrow:optionalText, title:optionalText, description:optionalText }),
+  z.strictObject({ design,hidden,locked, type: z.literal('dish'), name:optionalText, description:optionalText, priceMinor:money }),
+  z.strictObject({ design,hidden,locked, type: z.literal('section'), children: z.array(id).max(100),layout:GroupLayoutSchema.optional() }),
+  z.strictObject({ design,hidden,locked, type: z.literal('projects'), source: id }),
+  z.strictObject({ design,hidden,locked, type: z.literal('menuList'), source: id, title:optionalText.optional(), columns:z.enum(['1','2']).optional() }),
+  z.strictObject({design,hidden,locked,type:z.literal('feature'),title:optionalText,description:optionalText}),
+  z.strictObject({design,hidden,locked,type:z.literal('testimonial'),quote:optionalText,author:optionalText}),
+  z.strictObject({design,hidden,locked,type:z.literal('faq'),question:optionalText,answer:optionalText}),
+  z.strictObject({design,hidden,locked,type:z.literal('cta'),title:optionalText,description:optionalText,label:optionalText,target:z.union([z.enum(['home','none']),z.string().regex(/^page:[a-z][a-z0-9_-]{0,63}$/)])}),
+  z.strictObject({ design,hidden,locked,type:z.literal('image'),...imageFields }),
+  z.strictObject({ design,hidden,locked, type: z.literal('contact'), email: mail, label: name }),
 ]);
 const collection = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('menu'), items: z.array(z.strictObject({ id, design, name:optionalText, description:optionalText, priceMinor: money })).max(1000) }),
+  z.strictObject({ type: z.literal('menu'), items: z.array(z.strictObject({ id, design,hidden,locked, name:optionalText, description:optionalText, priceMinor: money })).max(1000) }),
   z.strictObject({ type: z.literal('projects'), items: z.array(z.strictObject({ id, name, description: text })).max(1000) }),
 ]);
 
@@ -73,14 +74,14 @@ export const ProjectSchema = z.strictObject({
   for (const [key, c] of Object.entries(p.collections)) unique(c.items.map(x=>x.id), ['collections',key,'items']);
   const seen = new Set<string>();
   const stack = new Set<string>();
-  function visit(key: string, depth: number) {
+  function visit(key: string, depth: number, groups=0) {
     if (depth > 32) { issue('Block depth exceeds 32', ['nodes',key]); return; }
     if (stack.has(key)) { issue('Block cycle', ['nodes',key]); return; }
     if (seen.has(key)) { issue('Block used more than once', ['nodes',key]); return; }
     if (!Object.hasOwn(p.nodes,key)) { issue('Missing block', ['nodes',key]); return; }
     const b = p.nodes[key]!;
     seen.add(key); stack.add(key);
-    if (b.type === 'section') b.children.forEach(child=>visit(child,depth+1));
+    if (b.type === 'section'){const n=groups+(b.layout?1:0);if(n>3)issue('Maximum three nested layout groups',['nodes',key]);for(const child of b.children){if(b.layout&&(!['section','hero','menuList','paragraph','feature','testimonial','faq','cta','image'].includes(p.nodes[child]?.type??'')||(p.nodes[child]?.type==='section'&&!p.nodes[child].layout)))issue('Invalid group child',['nodes',key]);visit(child,depth+1,n);}}
     if(b.type==='header'){for(const [keys,type] of [[b.logo,'logo'],[b.navigation,'navItem']] as const)for(const child of keys){if(p.nodes[child]?.type!==type)issue('Invalid header slot type',['nodes',key]);visit(child,depth+1);}}
     if (b.type === 'menuList' || b.type === 'projects') {
       const c = Object.hasOwn(p.collections,b.source) ? p.collections[b.source] : undefined;
@@ -119,3 +120,23 @@ export const FeatureSchema = z.strictObject({
   tests: z.array(z.string()),
 });
 export type Feature = z.infer<typeof FeatureSchema>;
+
+// Editable portable documents retain hidden nodes. Publishing projects only visible subtrees.
+export function visibleProject(input:Project):Project{
+ const p=parseProject(input);
+ if(!Object.values(p.nodes).some(n=>n.hidden)&&!Object.values(p.collections).some(c=>c.type==='menu'&&c.items.some(i=>i.hidden)))return p;
+ const nodes:Project['nodes']={},collections:Project['collections']={};
+ function take(key:string):boolean{
+  const b=p.nodes[key]!;if(b.hidden)return false;
+  if(b.type==='section')nodes[key]={...b,children:b.children.filter(take)};
+  else if(b.type==='header')nodes[key]={...b,logo:b.logo.filter(take),navigation:b.navigation.filter(take)};
+  else{
+   nodes[key]=b;
+   if(b.type==='menuList'||b.type==='projects'){const c=p.collections[b.source]!;collections[b.source]=c.type==='menu'?{...c,items:c.items.filter(i=>!i.hidden)}:c;}
+  }
+  return true;
+ }
+ const pages=p.pages.map(q=>({...q,root:q.root.filter(take)}));
+ const shared:NonNullable<Project['shared']>={};for(const k of ['header','footer'] as const){const id=p.shared?.[k];if(id&&take(id))shared[k]=id;}
+ return parseProject({...p,pages,nodes,collections,shared:Object.keys(shared).length?shared:undefined});
+}

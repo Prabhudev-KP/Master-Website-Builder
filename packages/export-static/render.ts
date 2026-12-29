@@ -1,5 +1,5 @@
 import {assetPath,bytesOf} from '../media/index.ts';
-import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,type VisualKind} from '../design/index.ts';
+import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,groupCss,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -73,6 +73,7 @@ export function renderStatic(input: Project) {
   let assetBase='./';
   let pageNodeKeys:string[]=[];
   let currentPageId='home';
+  const flatten=(keys:string[]):string[]=>keys.flatMap(k=>{const b=p.nodes[k]!;return b.type==='section'?[k,...flatten(b.children)]:[k];});
   const pathFor=(path:string)=>path==='/'?assetBase:assetBase+path.slice(1)+'/';
   const wrap=(key:string,html:string)=>'<div id="'+esc(key)+'">'+html+'</div>';
   function findTarget(type:'menuList'|'hero'|'paragraph'){return pageNodeKeys.find(k=>p.nodes[k]?.type===type);}
@@ -98,7 +99,7 @@ export function renderStatic(input: Project) {
       case 'header':return `<header class="visual-header${b.compact?' stack-mobile':''}"><div class="brand-group">${b.logo.map(render).join('')}</div><nav aria-label="Primary">${b.navigation.map(render).join('')}</nav></header>`;
       case 'logo':return `<div class="visual-logo">${logoUsed?`<img src="${assetBase}assets/logo.png" width="${p.branding!.logoSize}" height="${p.branding!.logoSize}" alt="${esc(b.name)} logo">`:''}${esc(b.name)}</div>`;
       case 'navItem':{if(b.target.startsWith('page:')){const q=p.pages.find(x=>x.id===b.target.slice(5));return q?`<a href="${pathFor(q.path)}" data-page="${esc(q.id)}"${q.id===currentPageId?' aria-current="page"':''}>${esc(b.label)}</a>`:`<span>${esc(b.label)}</span>`;}const target=b.target==='home'?'top':b.target==='menu'?findTarget('menuList'):b.target==='about'?findTarget('paragraph')??findTarget('hero'):undefined;if(target)return `<a href="#${esc(target)}">${esc(b.label)}</a>`;
-        if(b.target==='menu'||b.target==='about'){for(const q of p.pages){const k=q.root.find(id=>p.nodes[id]?.type===(b.target==='menu'?'menuList':'paragraph'))??(b.target==='about'?q.root.find(id=>p.nodes[id]?.type==='hero'):undefined);if(k)return `<a href="${pathFor(q.path)}#${esc(k)}" data-page="${esc(q.id)}" data-anchor="${esc(k)}">${esc(b.label)}</a>`;}}
+        if(b.target==='menu'||b.target==='about'){for(const q of p.pages){const k=flatten(q.root).find(id=>p.nodes[id]?.type===(b.target==='menu'?'menuList':'paragraph'))??(b.target==='about'?flatten(q.root).find(id=>p.nodes[id]?.type==='hero'):undefined);if(k)return `<a href="${pathFor(q.path)}#${esc(k)}" data-page="${esc(q.id)}" data-anchor="${esc(k)}">${esc(b.label)}</a>`;}}
         return `<span>${esc(b.label)}</span>`;}
       case 'footer':return `<footer class="visual-footer">${esc(b.text)}</footer>`;
       case 'hero':return wrap(key,`<section class="visual-hero"><div class="eyebrow">${esc(b.eyebrow)}</div><h1>${esc(b.title)}</h1><p>${esc(b.description)}</p></section>`);
@@ -110,7 +111,7 @@ export function renderStatic(input: Project) {
       case 'cta':{const target=p.pages.find(q=>b.target==='page:'+q.id);const link=b.target==='none'?'':target?`<a href="${pathFor(target.path)}" data-page="${esc(target.id)}">${esc(b.label)}</a>`:`<a href="#top">${esc(b.label)}</a>`;return `<section class="visual-extra"><h2>${esc(b.title)}</h2><p>${esc(b.description)}</p>${link}</section>`;}
       case 'heading': return `<h${b.level}>${esc(b.text)}</h${b.level}>`;
       case 'paragraph':return themed?wrap(key,`<p class="visual-paragraph">${esc(b.text)}</p>`):`<p>${esc(b.text)}</p>`;
-      case 'section':return `<section>${b.children.map(render).join('\n')}</section>`;
+      case 'section':{if(!b.layout)return `<section>${b.children.map(render).join('\n')}</section>`;const cls=nodeClass(key),container=cls+'-group';const style=cssDeclarations(visualStyle('paragraph',undefined,b.design));designRules.set(cls,(style?'.'+cls+'{'+style+'}':'')+responsiveCss(cls,b.design)+groupCss(container,b.layout));return `<section class="${cls} visual-group"><div class="${container}">${b.children.map(render).join('\n')}</div></section>`;}
       case 'contact':return `<p><a href="mailto:${esc(b.email)}">${esc(b.label)}</a></p>`;
       case 'projects': {
         const c=p.collections[b.source]!;
@@ -140,7 +141,7 @@ export function renderStatic(input: Project) {
   for(const page of p.pages){
     const depth=page.path==='/'?0:page.path.slice(1).split('/').length;
     const base=depth?'../'.repeat(depth):'./';
-    assetBase=base;pageNodeKeys=page.root;currentPageId=page.id;
+    assetBase=base;pageNodeKeys=flatten(page.root);currentPageId=page.id;
     const url=(path:string)=>path==='/'?base:base+path.slice(1)+'/';
     const basket=has('basket')&&pageHasMenu(page.root);
     const order=basket&&has('order.message');

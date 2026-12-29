@@ -1,6 +1,6 @@
 # Delivery plan and model handoff
 
-**29 December 2026 · Current application release v0.0.14 · M0 complete, M1 verified, M2 in progress.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
+**29 December 2026 · Current verified application release v0.0.14 · v0.0.15 awaiting CI · M0 complete, M1 verified, M2 in progress.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
 
 ## Milestones
 
@@ -66,7 +66,7 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 | v0.0.12 | Verified | Static quality report and export gate, compressed budgets, route/asset checks, contrast, keyboard skip link, measured viewport overflow | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/0cb57bf421a0bb31f7515174b5eda38fd822a943) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52461110956) |
 | v0.0.13 | Verified | Reusable sections and brand style kits, save, insert, detach, explicit refresh, update templates, IndexedDB persistence and library backup | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/59fa4061db288d308aae90c249f40cce9cce6da8) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52463435780) |
 | v0.0.14 | Verified · current | Privacy-safe structure clone, explicit full copy, rename/archive/restore, shared layout detach, project-wide session undo/redo | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/9777b3a060a8b2281126fda234c074060b06a1ba) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52465746366) |
-| v0.0.15 | Planned · next | Finish structural layout and inspector/layer gaps: sidebar/dashboard layout, bounded grid/flex grouping, visibility/lock and keyboard moves in supported scopes | P04/P05; responsive fallback, stable IDs, invalid nesting rejected |
+| v0.0.15 | Implemented · awaiting CI | Sidebar/dashboard preset, nested grid/flex/stack/sidebar containers, gap/align inspector, layer tree, show/hide, lock/unlock, keyboard sibling moves, group/ungroup | P04/P05; verification pending |
 | v0.0.16 | Planned | M2 completion review and release candidate: verify previous gaps, clean checkout, rollback/restore and regression checklist | M2 exit evidence, user review, recorded unresolved/deferred items; no production launch |
 
 A05/A11 core library scope is verified; shared layout reuse, broader asset sharing and transaction history are limited. A12 privacy-safe cloning and A02 compound editor history are verified within supported components and the current session. Structural editing is not fully delivered. The remaining M2 releases explicitly close those gaps. Advanced 3D/WebGL, full scrollytelling, rich dashboards, experimental navigation and gamification are separately scheduled for later capability packs, not claimed complete. Admin-managed catalogue is M5.

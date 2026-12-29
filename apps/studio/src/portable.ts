@@ -4,7 +4,7 @@ import {parseProject} from '../../../packages/schema/index.ts';
 import type {Project,Block} from '../../../packages/schema/index.ts';
 import {renderStatic} from '../../../packages/export-static/render.ts';
 import {validateBrand} from './branding.ts';
-import {validateTrial} from './trial.ts';
+import {validateTrial,walkTrial} from './trial.ts';
 import type {TrialData,TrialProps} from './trial.ts';
 import {pageList,siteOf,validateSite} from './pages.ts';
 import {validateOptions,validateProject} from './projects.ts';
@@ -27,6 +27,7 @@ export function toPortable(workspace:WorkspaceProject,options:ExportOptions=vali
     const id=key(item.props.id);
     let node:Block;
     switch(item.type){
+      case 'Group':node={type:'section',children:item.props.children.map(convert),layout:item.props.layout};break;
       case 'Header':node={type:'header',logo:(item.props.logo as TrialData['content']).map(convert),navigation:(item.props.navigation as TrialData['content']).map(convert),compact:item.props.compact==='yes'};break;
       case 'Logo':node={type:'logo',name:item.props.name};break;
       case 'NavItem':node={type:'navItem',label:item.props.label,target:item.props.target??targetFor(item.props.label)};break;
@@ -41,18 +42,20 @@ export function toPortable(workspace:WorkspaceProject,options:ExportOptions=vali
       case 'CTA':node={type:'cta',title:item.props.title,description:item.props.description,label:item.props.label,target:item.props.target};break;
       case 'Menu':{
         const source=id;
-        collections[source]={type:'menu',items:(item.props.items as TrialData['content']).map(i=>{if(i.type!=='Dish')throw new Error('Menu contains unsupported block');return {id:key(i.props.id),...(i.props.design?{design:i.props.design}:{}),name:i.props.name,description:i.props.description,priceMinor:Math.round(i.props.price*100)};})};
+        collections[source]={type:'menu',items:(item.props.items as TrialData['content']).map(i=>{if(i.type!=='Dish')throw new Error('Menu contains unsupported block');return {id:key(i.props.id),...(i.props.design?{design:i.props.design}:{}),...(i.props.hidden!==undefined?{hidden:i.props.hidden}:{}),...(i.props.locked!==undefined?{locked:i.props.locked}:{}),name:i.props.name,description:i.props.description,priceMinor:Math.round(i.props.price*100)};})};
         node={type:'menuList',source,title:item.props.title,columns:item.props.columns};break;
       }
     }
-    nodes[id]=item.props.design?{...node,design:item.props.design}:node;return id;
+    nodes[id]={...node,...(item.props.design?{design:item.props.design}:{}),...(item.props.hidden!==undefined?{hidden:item.props.hidden}:{}),...(item.props.locked!==undefined?{locked:item.props.locked}:{})};return id;
   }
   const pages=pageList(workspace).map(page=>{scope=page.id;return {id:page.id,path:page.path,title:page.title,...(page.description?{description:page.description}:{}),root:page.data.content.map(convert)};});
   scope='layout';const shared:NonNullable<Project['shared']>={};
   for(const item of siteOf(workspace).layout.content){const id=convert(item);if(item.type==='Header')shared.header=id;else if(item.type==='Footer')shared.footer=id;}
 
-  const requested=opts.message?['order.message']:opts.basket?['basket']:[];
-  return parseProject({schemaVersion:1,projectId:stable(workspace.id),revision:Math.max(0,Math.round(workspace.updated)),preset:presets[workspace.preset],catalogVersion:'1',title:brand.name,locale:'en-IN',currency:'INR',target:{delivery:'static',navigation:'mpa',pwa:false},requested,excluded:[],providers:{},theme:{...brand.palette,font:brand.font,...(brand.motion?{motion:brand.motion}:{}),...(brand.layout?{layout:brand.layout}:{}),...(brand.lighting?{lighting:brand.lighting}:{}),...(brand.design?{design:brand.design}:{})},branding:{name:brand.name,tagline:brand.tagline,logo:brand.logo,logoSize:brand.logoSize,mode:brand.mode,...(brand.designStudio?{designStudio:brand.designStudio}:{})},...(workspace.media?{media:workspace.media}:{}),pages,...(Object.keys(shared).length?{shared}:{}),nodes,collections,...(opts.message?{order:{destination:opts.destination||undefined}}:{})});
+  const visibleMenu=pageList(workspace).some(p=>walkTrial(p.data.content,true).some(b=>b.type==='Menu'));
+  const menuHidden=!visibleMenu&&pageList(workspace).some(p=>walkTrial(p.data.content).some(b=>b.type==='Menu'));
+  const requested=menuHidden?[]:opts.message?['order.message']:opts.basket?['basket']:[];
+  return parseProject({schemaVersion:1,projectId:stable(workspace.id),revision:Math.max(0,Math.round(workspace.updated)),preset:presets[workspace.preset],catalogVersion:'1',title:brand.name,locale:'en-IN',currency:'INR',target:{delivery:'static',navigation:'mpa',pwa:false},requested,excluded:[],providers:{},theme:{...brand.palette,font:brand.font,...(brand.motion?{motion:brand.motion}:{}),...(brand.layout?{layout:brand.layout}:{}),...(brand.lighting?{lighting:brand.lighting}:{}),...(brand.design?{design:brand.design}:{})},branding:{name:brand.name,tagline:brand.tagline,logo:brand.logo,logoSize:brand.logoSize,mode:brand.mode,...(brand.designStudio?{designStudio:brand.designStudio}:{})},...(workspace.media?{media:workspace.media}:{}),pages,...(Object.keys(shared).length?{shared}:{}),nodes,collections,...(!menuHidden&&opts.message?{order:{destination:opts.destination||undefined}}:{})});
 }
 export function fromPortable(input:unknown):WorkspaceProject{
   const p=parseProject(input);
@@ -60,8 +63,9 @@ export function fromPortable(input:unknown):WorkspaceProject{
   const preset=(Object.entries(presets).find(([,v])=>v===p.preset)?.[0]) as Preset|undefined;if(!preset)throw new Error('Unsupported visual starter');
   const brand=validateBrand({...p.branding,palette:{accent:p.theme.accent,secondary:p.theme.secondary??p.theme.accent,background:p.theme.background,foreground:p.theme.foreground},font:p.theme.font??'modern',...(p.theme.motion?{motion:p.theme.motion}:{}),...(p.theme.layout?{layout:p.theme.layout}:{}),...(p.theme.lighting?{lighting:p.theme.lighting}:{}),...(p.theme.design?{design:p.theme.design}:{})});
   function convert(id:string):TrialData['content'][number]{
-    const b=p.nodes[id]!;const styled=b.design?{design:b.design}:{};
+    const b=p.nodes[id]!;const styled={...(b.design?{design:b.design}:{}),...(b.hidden!==undefined?{hidden:b.hidden}:{}),...(b.locked!==undefined?{locked:b.locked}:{})};
     switch(b.type){
+      case 'section':{if(!b.layout)throw new Error('Unsupported legacy section in visual workspace');return {type:'Group',props:{id,...styled,children:b.children.map(convert),layout:b.layout}};}
       case 'header':return {type:'Header',props:{id,...styled,logo:b.logo.map(convert),navigation:b.navigation.map(convert),compact:b.compact?'yes':'no'}};
       case 'logo':return {type:'Logo',props:{id,...styled,name:b.name}};
       case 'navItem':return {type:'NavItem',props:{id,...styled,label:b.label,target:b.target as TrialProps['NavItem']['target']}};
@@ -74,7 +78,7 @@ export function fromPortable(input:unknown):WorkspaceProject{
       case 'testimonial':return {type:'Testimonial',props:{id,...styled,quote:b.quote,author:b.author}};
       case 'faq':return {type:'FAQ',props:{id,...styled,question:b.question,answer:b.answer}};
       case 'cta':return {type:'CTA',props:{id,...styled,title:b.title,description:b.description,label:b.label,target:b.target}};
-      case 'menuList':{const c=p.collections[b.source];if(c?.type!=='menu')throw new Error('Invalid menu collection');return {type:'Menu',props:{id,...styled,title:b.title??'Menu',columns:b.columns??'2',items:c.items.map(i=>({type:'Dish',props:{id:i.id,...(i.design?{design:i.design}:{}),name:i.name,description:i.description,price:i.priceMinor/100}}))}};}
+      case 'menuList':{const c=p.collections[b.source];if(c?.type!=='menu')throw new Error('Invalid menu collection');return {type:'Menu',props:{id,...styled,title:b.title??'Menu',columns:b.columns??'2',items:c.items.map(i=>({type:'Dish',props:{id:i.id,...(i.design?{design:i.design}:{}),...(i.hidden!==undefined?{hidden:i.hidden}:{}),...(i.locked!==undefined?{locked:i.locked}:{}),name:i.name,description:i.description,price:i.priceMinor/100}}))}};}
       default:throw new Error('Unsupported block: '+b.type);
     }
   }

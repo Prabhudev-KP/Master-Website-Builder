@@ -1,3 +1,4 @@
+import {walkTrial} from './trial.ts';
 import {useEffect,useRef,useState} from 'react';
 import {MediaSchema,maxMediaCount,maxMediaData,bytesOf,type MediaAsset} from '../../../packages/media/index.ts';
 import {readMedia} from './media.ts';
@@ -8,7 +9,7 @@ export function MediaPanel({project,canInsert,onChange,onInsert,onClose}:{projec
  const [query,setQuery]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[selected,setSelected]=useState(''),[name,setName]=useState(''),[alt,setAlt]=useState(''),[decorative,setDecorative]=useState(false),[confirm,setConfirm]=useState(false);
  const active=assets.find(a=>a.id===selected),dialog=useRef<HTMLDivElement>(null),live=useRef(true);
  useEffect(()=>{live.current=true;const prior=document.activeElement as HTMLElement|null;dialog.current?.querySelector('button')?.focus();return ()=>{live.current=false;prior?.focus();};},[]);
- const usages=new Map<string,number>();for(const d of [...pageList(project).map(p=>p.data),siteOf(project).layout])for(const b of d.content)if(b.type==='Image'&&b.props.assetId)usages.set(b.props.assetId,(usages.get(b.props.assetId)??0)+1);
+ const usages=new Map<string,number>();for(const d of [...pageList(project).map(p=>p.data),siteOf(project).layout])for(const b of walkTrial(d.content))if(b.type==='Image'&&b.props.assetId)usages.set(b.props.assetId,(usages.get(b.props.assetId)??0)+1);
  const budget=assets.reduce((n,a)=>n+a.data.length,0);
  const select=(a:MediaAsset)=>{setSelected(a.id);setName(a.name);setAlt('');setDecorative(false);setConfirm(false);setError('');};
  function apply(next:MediaAsset[],deleted=false){try{onChange(MediaSchema.parse(next),deleted);setError('');return true;}catch(e){setError(e instanceof Error?e.message:'Unable to update media');return false;}}
@@ -22,7 +23,7 @@ export function MediaPanel({project,canInsert,onChange,onInsert,onClose}:{projec
   <div className="media-detail">{active?<><img className="media-detail-preview" src={active.data} alt="Selected media preview"/><label>Asset name<input value={name} maxLength={100} onChange={e=>setName(e.target.value)}/></label><button className="secondary" disabled={busy||!name.trim()||name.trim()===active.name} onClick={()=>{if(apply(assets.map(a=>a.id===active.id?{...a,name:name.trim()}:a)))setNotice('Asset renamed.');}}>Save name</button><small>{active.width} × {active.height} px · {Math.ceil(active.originalBytes/1024)} KB original → {Math.ceil(bytesOf(active.data).length/1024)} KB stored</small><small>Used {usages.get(active.id)??0} times in this project.</small>
    <div className="media-insert"><label>Alternative text<input aria-label="Alternative text" maxLength={240} disabled={decorative||busy} value={alt} placeholder="Describe the image" onChange={e=>setAlt(e.target.value)}/></label><label className="design-lock"><input type="checkbox" checked={decorative} onChange={e=>setDecorative(e.target.checked)}/> Decorative image</label><button className="primary full" type="button" disabled={!canInsert||busy||(!decorative&&!alt.trim())} onClick={()=>{try{onInsert(active.id,decorative?'':alt.trim(),decorative);onClose();}catch(e){setError(e instanceof Error?e.message:'Unable to insert image');}}}>Add image to page</button>{!canInsert&&<small>Switch to a regular page to insert an image.</small>}</div>
    <button className="danger" type="button" disabled={busy||!!usages.get(active.id)} onClick={()=>setConfirm(true)}>Delete unused image</button>{!!usages.get(active.id)&&<small>Remove all image components using this asset before deleting.</small>}
-   {confirm&&<div className="delete-confirm"><p>Delete this unused image? This also clears component undo history.</p><button className="danger" onClick={()=>{if(apply(assets.filter(a=>a.id!==active.id),true)){setSelected('');setConfirm(false);setNotice('Image deleted.');}}}>Confirm image deletion</button><button className="secondary" onClick={()=>setConfirm(false)}>Cancel</button></div>}
+   {confirm&&<div className="delete-confirm"><p>Delete this unused image? You can undo this in the current editor session.</p><button className="danger" onClick={()=>{if(apply(assets.filter(a=>a.id!==active.id),true)){setSelected('');setConfirm(false);setNotice('Image deleted.');}}}>Confirm image deletion</button><button className="secondary" onClick={()=>setConfirm(false)}>Cancel</button></div>}
   </>:<p className="muted">Select an image to rename, reuse or delete it.</p>}</div></div>
  </div>;
 }

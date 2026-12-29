@@ -2,7 +2,7 @@ import {validateLinks,type SectionLink} from './reuse.ts';
 import {MediaSchema,type MediaAsset} from '../../../packages/media/index.ts';
 import {defaultBrand,validateBrand} from './branding.ts';
 import type {Brand} from './branding.ts';
-import {sample,validateTrial} from './trial.ts';
+import {sample,validateTrial,walkTrial,childSlots} from './trial.ts';
 import type {TrialData} from './trial.ts';
 import {validateSite,siteOf,pageList} from './pages.ts';
 import type {SitePages} from './pages.ts';
@@ -36,7 +36,7 @@ export function validateProject(input:unknown):WorkspaceProject{
   if(p.projectName!==undefined&&(typeof p.projectName!=='string'||!p.projectName.trim()||p.projectName.length>100))throw new Error('Invalid project name');
   if(p.archived!==undefined&&typeof p.archived!=='boolean')throw new Error('Invalid archive status');
   const data=validateTrial(p.data);const result:WorkspaceProject={id:p.id,preset:p.preset,brand:validateBrand(p.brand),data,updated:p.updated,...(p.projectName!==undefined?{projectName:p.projectName.trim()}:{}),...(p.archived!==undefined?{archived:p.archived}:{}),exportOptions:validateOptions(p.exportOptions),...(p.site!==undefined?{site:validateSite(p.site,data)}:{}),...(p.media!==undefined?{media:MediaSchema.parse(p.media)}:{})};
-  const ids=new Set((result.media??[]).map(a=>a.id));for(const d of [...pageList(result).map(p=>p.data),siteOf(result).layout])for(const b of d.content)if(b.type==='Image'&&b.props.assetId&&!ids.has(b.props.assetId))throw new Error('Image references missing media');if(p.sectionLinks!==undefined)result.sectionLinks=validateLinks(p.sectionLinks,result);return result;
+  const ids=new Set((result.media??[]).map(a=>a.id));for(const d of [...pageList(result).map(p=>p.data),siteOf(result).layout])for(const b of walkTrial(d.content))if(b.type==='Image'&&b.props.assetId&&!ids.has(b.props.assetId))throw new Error('Image references missing media');if(p.sectionLinks!==undefined)result.sectionLinks=validateLinks(p.sectionLinks,result);return result;
 }
 export function validateProjects(input:unknown):WorkspaceProject[]{
   if(!Array.isArray(input)||input.length>500)throw new Error('Invalid project list (maximum 500 projects)');
@@ -55,8 +55,7 @@ export function moveChoices(input:TrialData):{id:string;label:string}[]{
   const result:{id:string;label:string}[]=[];
   function walk(items:TrialData['content'],prefix=''){
     for(const item of items){const p=item.props;result.push({id:p.id,label:prefix+item.type+' · '+('name'in p?p.name:'label'in p?p.label:'title'in p?p.title:p.id)});
-      if(item.type==='Header'){walk(item.props.logo as TrialData['content'],'Header / ');walk(item.props.navigation as TrialData['content'],'Header / ');}
-      if(item.type==='Menu')walk(item.props.items as TrialData['content'],'Menu / ');
+      for(const slot of childSlots(item))walk(slot.items,prefix+item.type+' / ');
     }
   }walk(input.content);return result;
 }
@@ -65,8 +64,7 @@ export function moveSibling(input:TrialData,id:string,direction:-1|1):TrialData{
   function walk(items:TrialData['content']):boolean{
     const idx=items.findIndex(i=>i.props.id===id);if(idx>=0){const target=idx+direction;if(target>=0&&target<items.length)[items[idx],items[target]]=[items[target]!,items[idx]!];return true;}
     for(const i of items){
-      if(i.type==='Header'&&(walk(i.props.logo as TrialData['content'])||walk(i.props.navigation as TrialData['content'])))return true;
-      if(i.type==='Menu'&&walk(i.props.items as TrialData['content']))return true;
+      if(childSlots(i).some(slot=>walk(slot.items)))return true;
     }return false;
   }walk(copy.content);return validateTrial(copy);
 }

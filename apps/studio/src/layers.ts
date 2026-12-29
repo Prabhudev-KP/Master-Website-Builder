@@ -1,0 +1,52 @@
+import {childSlots,validateTrial,walkTrial,type TrialBlock,type TrialData} from './trial.ts';
+import {defaultGroup,type GroupLayout} from '../../../packages/design/index.ts';
+import {pageList,siteOf} from './pages.ts';
+import type {WorkspaceProject} from './projects.ts';
+export type LayerEntry={block:TrialBlock;id:string;depth:number;parent:string;index:number;count:number;ancestorLocked:boolean;ancestorHidden:boolean};
+export function layerEntries(data:TrialData):LayerEntry[]{
+ const result:LayerEntry[]=[];
+ function walk(items:TrialData['content'],parent:string,depth:number,ancestorLocked:boolean,ancestorHidden:boolean){
+  items.forEach((block,index)=>{
+   result.push({block,id:block.props.id,depth,parent,index,count:items.length,ancestorLocked,ancestorHidden});
+   for(const slot of childSlots(block))walk(slot.items,block.props.id+':'+slot.name,depth+1,ancestorLocked||!!block.props.locked,ancestorHidden||!!block.props.hidden);
+  });
+ }
+ walk(data.content,'root',0,false,false);return result;
+}
+const comparable=(x:unknown):unknown=>Array.isArray(x)?x.map(comparable):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,comparable(v)])):x;
+export function assertLocked(before:TrialData,after:TrialData){
+ const next=new Map(layerEntries(after).map(e=>[e.id,e]));
+ for(const old of layerEntries(before))if(old.block.props.locked){
+  const n=next.get(old.id);
+  if(!n||n.parent!==old.parent||n.index!==old.index||JSON.stringify(comparable(n.block))!==JSON.stringify(comparable(old.block)))throw new Error('Unlock the protected '+old.block.type+' layer before changing or moving it.');
+ }
+}
+export function assertProjectLocks(before:WorkspaceProject,after:WorkspaceProject){
+ const pages=new Map(pageList(after).map(p=>[p.id,p.data]));
+ for(const page of pageList(before))assertLocked(page.data,pages.get(page.id)??{root:{props:{}},content:[]});
+ assertLocked(siteOf(before).layout,siteOf(after).layout);
+}
+export function toggleLayer(input:TrialData,id:string,flag:'hidden'|'locked'):TrialData{
+ const data=validateTrial(input),entry=layerEntries(data).find(e=>e.id===id);
+ if(!entry||entry.ancestorLocked||flag==='hidden'&&entry.block.props.locked)throw new Error('Unlock the protected parent or layer first.');
+ const b=entry.block;if(b.props[flag])delete b.props[flag];else b.props[flag]=true;
+ return validateTrial(data);
+}
+const groupable=new Set(['Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image']);
+export function groupSelection(input:TrialData,ids:string[],layout:GroupLayout=defaultGroup):TrialData{
+ const data=validateTrial(input),selected=new Set(ids),positions=data.content.flatMap((b,i)=>selected.has(b.props.id)?[i]:[]);
+ if(positions.length<2||positions.length!==selected.size||positions.at(-1)!-positions[0]!+1!==positions.length)throw new Error('Choose at least two adjacent top-level body layers.');
+ const children=data.content.slice(positions[0],positions.at(-1)!+1);
+ if(children.some(b=>!groupable.has(b.type))||walkTrial(children).some(b=>b.props.locked))throw new Error('Only unlocked body components can be grouped.');
+ data.content.splice(positions[0]!,children.length,{type:'Group',props:{id:'group-'+crypto.randomUUID(),layout,children}});
+ return validateTrial(data);
+}
+export function ungroup(input:TrialData,id:string):TrialData{
+ const data=validateTrial(input);
+ function apply(items:TrialData['content']):boolean{
+  const index=items.findIndex(b=>b.props.id===id);if(index>=0){const b=items[index]!;if(b.type!=='Group'||b.props.locked||walkTrial(b.props.children).some(x=>x.props.locked))throw new Error('Unlock this group and its children first.');if(b.props.hidden)throw new Error('Show the group before ungrouping.');items.splice(index,1,...b.props.children);return true;}
+  return items.some(b=>childSlots(b).some(s=>apply(s.items)));
+ }
+ if(!apply(data.content))throw new Error('Group not found');return validateTrial(data);
+}
+export function canGroup(b:TrialBlock){return groupable.has(b.type);}

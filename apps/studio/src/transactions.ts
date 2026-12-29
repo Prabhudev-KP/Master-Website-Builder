@@ -1,10 +1,10 @@
 import {brandSnapshot,sectionSnapshot} from './reuse.ts';
 import {validateProject,defaultExportOptions,type WorkspaceProject} from './projects.ts';
 import {pageId,pageList,siteOf,emptyData,type PageMeta} from './pages.ts';
-import {validateTrial,type TrialData} from './trial.ts';
+import {validateTrial,walkTrial,type TrialData} from './trial.ts';
 type Item=TrialData['content'][number];
 function freshId(){return 'block-'+crypto.randomUUID();}
-function targets(b:Item):Item[]{return b.type==='Header'?b.props.navigation:b.type==='NavItem'||b.type==='CTA'?[b]:[];}
+function targets(b:Item):Item[]{return walkTrial([b]).filter(x=>x.type==='NavItem'||x.type==='CTA');}
 function targetMap(b:Item,map:Map<string,string>){
  for(const n of targets(b))if((n.type==='CTA'||n.type==='NavItem')&&n.props.target?.startsWith('page:')){
   const id=map.get(n.props.target.slice(5));if(id)n.props.target='page:'+id as `page:${string}`;
@@ -14,6 +14,7 @@ function freshBlock(block:Item):Item{
  const b=structuredClone(block);b.props.id=freshId();
  if(b.type==='Header'){b.props.logo=b.props.logo.map(freshBlock);b.props.navigation=b.props.navigation.map(freshBlock);}
  if(b.type==='Menu')b.props.items=b.props.items.map(freshBlock);
+ if(b.type==='Group')b.props.children=b.props.children.map(freshBlock);
  return b;
 }
 export function freshPage(data:TrialData,map=new Map<string,string>()):TrialData{

@@ -92,3 +92,8 @@ Open **Reusable library** in the editor. Save a section or brand kit, then choos
 
 ### Safe cloning and project recovery (v0.0.14)
 Choose **Duplicate → Clone structure only** to reuse layout without source content, identifiers, media or order/contact settings. **Confirm full copy** explicitly copies the local draft and all its content/settings. Rename changes the workspace label, not public branding. Archive hides an editable draft from active projects; use Archived projects to restore it. Permanent deletion still requires confirmation. Undo/redo within an open editor now restores complete project snapshots across page scopes, including page deletion and detached layouts. It is bounded and session-only; download backups for durable recovery.
+
+### Structural layouts and layers (v0.0.15)
+- Open **Layers & layout** to group adjacent top-level body sections, ungroup them without losing children, move layers within their own slot, hide/show and lock/unlock them. Drag **Layout container** into the editor for nested composition (maximum three levels). Choose stack, grid (2–4 columns), flex wrap or sidebar/dashboard, gap and alignment in its inspector.
+- Hidden layers remain editable in the workspace and portable project JSON; they are omitted from generated websites and unused media are not exported. Locks protect local component content and position, not project-wide brand styling. Unlock before moving or deleting a locked layer or its parent.
+- Grid, flex and sidebar arrangements stack on narrow viewports. The sidebar preset is a static layout, not a data dashboard. Older releases cannot read the new group/flag fields; keep a pre-upgrade backup before downgrading.

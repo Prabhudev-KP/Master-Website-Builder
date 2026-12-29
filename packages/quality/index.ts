@@ -1,6 +1,6 @@
 import {gzipSync,strToU8} from 'fflate';
 import {resolvePalette} from '../design/index.ts';
-import type {Project} from '../schema/index.ts';
+import {visibleProject,type Project} from '../schema/index.ts';
 export type AuditIssue={level:'error'|'warning';area:'Links & assets'|'Accessibility'|'Security'|'Performance';message:string;page?:string};
 export type BuildFiles={files:Map<string,string>;binaryFiles:Map<string,Uint8Array>};
 export const budgets={compressedJs:100*1024,compressedCss:100*1024,pageHtml:200*1024,siteMedia:5*1024*1024} as const;
@@ -9,6 +9,7 @@ const tags=(html:string)=>Array.from(html.matchAll(/<([a-z][a-z0-9-]*)(\s[^<>]*?
 const textBytes=(s:string)=>strToU8(s).length;
 export function colorContrast(a:string,b:string){const luminance=(s:string)=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i]!,0);const l=luminance(a),r=luminance(b);return (Math.max(l,r)+.05)/(Math.min(l,r)+.05);}
 export function auditBuild(p:Project,build:BuildFiles){
+ p=visibleProject(p);
  const issues:AuditIssue[]=[],add=(level:AuditIssue['level'],area:AuditIssue['area'],message:string,page?:string)=>issues.push({level,area,message,...(page?{page}:{})});
  const all=new Set([...build.files.keys(),...build.binaryFiles.keys()]);
  const pages=p.pages.map(page=>({page,path:page.path==='/'?'index.html':page.path.slice(1)+'/index.html'}));

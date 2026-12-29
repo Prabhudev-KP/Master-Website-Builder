@@ -1,3 +1,4 @@
+import {walkTrial} from './trial.ts';
 import {auditBuild} from '../../../packages/quality/index.ts';
 import {QualityPanel,type PreviewMeasurement} from './QualityPanel.tsx';
 import {useMemo,useState,useRef,useEffect} from 'react';
@@ -18,7 +19,7 @@ export function ExportPanel({project,options,onChange,onClose}:{project:Workspac
   const [viewport,setViewport]=useState<'desktop'|'tablet'|'mobile'|'narrow'>('desktop'),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
   const [measurement,setMeasurement]=useState<PreviewMeasurement>();
   const [pageId,setPageId]=useState('home');const [anchor,setAnchor]=useState('');const iframe=useRef<HTMLIFrameElement>(null);
-  const hasMenu=pageList(project).some(p=>p.data.content.some(n=>n.type==='Menu'));
+  const hasMenu=pageList(project).some(p=>walkTrial(p.data.content,true).some(n=>n.type==='Menu'));
   const result=useMemo(()=>{
     let p:Project|undefined;
     try{
@@ -51,7 +52,7 @@ export function ExportPanel({project,options,onChange,onClose}:{project:Workspac
   <label className="feature-option"><input type="checkbox" checked={options.basket} disabled={!hasMenu&&!options.basket} onChange={e=>onChange({...options,basket:e.target.checked,message:e.target.checked&&options.message})}/><span><b>Shopping basket</b><small>Local quantities and totals. Requires a menu.</small></span></label>
   <label className="feature-option"><input type="checkbox" checked={options.message} disabled={!hasMenu&&!options.message} onChange={e=>onChange({...options,message:e.target.checked,basket:e.target.checked||options.basket})}/><span><b>WhatsApp enquiry</b><small>Prepare a message from the basket; no payment or confirmed order.</small></span></label>
   {options.message&&<label className="destination">Destination number<input aria-label="WhatsApp destination" placeholder="919876543210" inputMode="numeric" maxLength={15} value={options.destination} onChange={e=>onChange({...options,destination:e.target.value.replace(/\D/g,'')})}/><small>International country code and number, digits only. Published in site source.</small></label>}
-  {!hasMenu&&<p className="muted">Add a Menu component to enable ordering.</p>}
+  {!hasMenu&&<p className="muted">No visible menu; ordering is omitted from this export.</p>}
   {result.features&&<div className="feature-tags">{result.features.map(f=><span key={f}>{f}</span>)}</div>}
   {result.error&&<p className="warning" role="alert">{result.error}</p>}
   </section>{result.audit&&<QualityPanel audit={result.audit} measurement={measurement?.key===probeKey?measurement:undefined} onDownload={()=>download(slug(project.brand.name)+'-quality.json',JSON.stringify(result.audit,null,2),'application/json')}/>}<section className="export-card"><h2>Export files</h2><ul className="file-list">{files.map(([path,content])=><li key={path}><code>{path}</code><small>{Math.ceil((typeof content==='string'?new TextEncoder().encode(content).length:content.byteLength)/102.4)/10} KB</small></li>)}</ul>

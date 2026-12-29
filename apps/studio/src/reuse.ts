@@ -1,5 +1,5 @@
 import {validateBrand,type Brand} from './branding.ts';
-import {validateTrial,type TrialData} from './trial.ts';
+import {validateTrial,walkTrial,childSlots,type TrialData} from './trial.ts';
 import {pageData,setPageData,pageList} from './pages.ts';
 import type {WorkspaceProject} from './projects.ts';
 import {defaultImage} from '../../../packages/media/index.ts';
@@ -13,7 +13,7 @@ export const emptyLibrary:ReuseLibrary={revision:0,entries:[]};
 const key=(x:unknown):x is string=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,120}$/.test(x);
 const validName=(x:unknown):x is string=>typeof x==='string'&&!!x.trim()&&x.length<=80;
 const int=(x:unknown):x is number=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0;
-const topTypes=['Header','Hero','Menu','Paragraph','Footer','Feature','Testimonial','FAQ','Image','CTA'];
+const topTypes=['Group','Header','Hero','Menu','Paragraph','Footer','Feature','Testimonial','FAQ','Image','CTA'];
 // Only known fields are carried over. IDs, destination links and image references are never copied.
 export function sectionSnapshot(block:Block,includeText=false,fresh=false):Block{
  const validated=validateTrial({root:{props:{}},content:[block]}).content[0]!;
@@ -21,9 +21,10 @@ export function sectionSnapshot(block:Block,includeText=false,fresh=false):Block
  let seq=0;
  function copy(b:Block|{type:string;props:Record<string,unknown>}):Block{
   const p=b.props as Record<string,unknown>, t=(k:string,placeholder:string)=>includeText?p[k]:placeholder;
-  const common={id:'section-'+(fresh?crypto.randomUUID():String(++seq)),...(p.design?{design:p.design}:{})};
+  const common={id:'section-'+(fresh?crypto.randomUUID():String(++seq)),...(p.design?{design:p.design}:{}),...(p.hidden!==undefined?{hidden:p.hidden}:{})};
   let fields:Record<string,unknown>;
   switch(b.type){
+   case 'Group':fields={layout:p.layout,children:(p.children as Block[]).map(copy)};break;
    case 'Header':fields={compact:p.compact,logo:(p.logo as Block[]).map(copy),navigation:(p.navigation as Block[]).map(copy)};break;
    case 'Logo':fields={name:t('name','Your brand')};break;
    case 'NavItem':fields={label:t('label','Page'),target:'none'};break;
@@ -80,7 +81,7 @@ export function validateLinks(input:unknown,p:WorkspaceProject):SectionLink[]{
  for(const l of input){
   if(!l||!key(l.scope)||!key(l.blockId)||!key(l.entryId)||!int(l.revision)||l.revision<1)throw new Error('Invalid section link');
   const scopeExists=l.scope==='layout'||pageList(p).some(x=>x.id===l.scope);
-  if(!scopeExists||!pageData(p,l.scope).content.some(b=>b.props.id===l.blockId))continue;
+  if(!scopeExists||!walkTrial(pageData(p,l.scope).content).some(b=>b.props.id===l.blockId))continue;
   const k=l.scope+':'+l.blockId;if(seen.has(k))throw new Error('Duplicate section link');seen.add(k);
   links.push({scope:l.scope,blockId:l.blockId,entryId:l.entryId,revision:l.revision});
  }
@@ -93,10 +94,11 @@ export function insertSection(p:WorkspaceProject,scope:string,e:SectionEntry):Wo
 }
 export function refreshSection(p:WorkspaceProject,link:SectionLink,e:SectionEntry):WorkspaceProject{
  if(link.entryId!==e.id||link.scope==='layout')throw new Error('Section link does not match library entry');
- const data=pageData(p,link.scope),old=data.content.find(b=>b.props.id===link.blockId);
+ const data=validateTrial(pageData(p,link.scope)),old=walkTrial(data.content).find(b=>b.props.id===link.blockId);
  if(!old||old.type!==e.block.type)throw new Error('Section is missing or incompatible.');
  const block=sectionSnapshot(e.block,e.includeText,true);block.props.id=link.blockId;
- return {...setPageData(p,link.scope,validateTrial({...data,content:data.content.map(b=>b.props.id===link.blockId?block:b)})),sectionLinks:(p.sectionLinks??[]).map(l=>l.scope===link.scope&&l.blockId===link.blockId?{...l,revision:e.revision}:l)};
+ function replace(items:TrialData['content']){for(let i=0;i<items.length;i++){const b=items[i]!;if(b.props.id===link.blockId){items[i]=block;return true;}if(childSlots(b).some(s=>replace(s.items)))return true;}return false;}replace(data.content);
+ return {...setPageData(p,link.scope,validateTrial(data)),sectionLinks:(p.sectionLinks??[]).map(l=>l.scope===link.scope&&l.blockId===link.blockId?{...l,revision:e.revision}:l)};
 }
 export function detachSection(p:WorkspaceProject,link:SectionLink):WorkspaceProject{
  return {...p,sectionLinks:(p.sectionLinks??[]).filter(l=>l.scope!==link.scope||l.blockId!==link.blockId)};

@@ -1,4 +1,4 @@
-import {visualStyle,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,nodeClass,responsiveCss,type VisualKind,type ComponentStyle} from '../../../packages/design/index.ts';
+import {visualStyle,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,nodeClass,responsiveCss,groupCss,defaultGroup,groupModes,type GroupLayout,type VisualKind,type ComponentStyle} from '../../../packages/design/index.ts';
 import {defaultImage,ratios,type MediaAsset} from '../../../packages/media/index.ts';
 import {ComponentDesign} from './DesignPicker.tsx';
 import type {Config} from '@puckeditor/core';
@@ -6,20 +6,22 @@ import type {TrialProps} from './trial.ts';
 import type {Brand} from './branding.ts';
 import {mix} from './branding.ts';
 import type {PageMeta} from './pages.ts';
-export function makeConfig(brand:Brand,pages:PageMeta[]=[],media:MediaAsset[]=[]):Config<TrialProps>{
+export function makeConfig(brand:Brand,pages:PageMeta[]=[],media:MediaAsset[]=[],layerRules=''):Config<TrialProps>{
 const palette=resolvePalette(brand.palette,brand.lighting);
 const colors={canvas:palette.background,ink:palette.foreground,accent:palette.accent,line:mix(palette.background,palette.foreground,.18)};
 const rules=(id:string,design?:ComponentStyle)=>design?.tablet||design?.mobile?<style>{responsiveCss(nodeClass(id),design)}</style>:null;
 const frame = {fontFamily:brand.font==='classic'?'Georgia, serif':'system-ui, sans-serif',color:colors.ink,background:colors.canvas};
 const style=(kind:VisualKind,design?:ComponentStyle)=>visualStyle(kind,brand.design,design);
+const groupField={type:'custom' as const,label:'Container layout',render:({value,onChange}:{value?:GroupLayout;onChange:(v:GroupLayout)=>void})=>{const g=value??defaultGroup;return <div className="group-inspector"><label>Layout mode<select aria-label="Container layout mode" value={g.mode} onChange={e=>onChange({...g,mode:e.target.value as GroupLayout['mode']})}>{groupModes.map(mode=><option key={mode} value={mode}>{mode==='sidebar'?'Sidebar / dashboard':mode==='flex'?'Flex wrap':mode==='grid'?'Grid':'Stack'}</option>)}</select></label>{g.mode==='grid'&&<label>Columns<select aria-label="Container columns" value={g.columns} onChange={e=>onChange({...g,columns:Number(e.target.value)})}>{[2,3,4].map(n=><option key={n} value={n}>{n}</option>)}</select></label>}<label>Gap (px)<input aria-label="Container gap" type="number" min={0} max={48} value={g.gap} onChange={e=>onChange({...g,gap:Math.max(0,Math.min(48,Number(e.target.value)||0))})}/></label><label>Item alignment<select aria-label="Container alignment" value={g.align} onChange={e=>onChange({...g,align:e.target.value as GroupLayout['align']})}>{['stretch','start','center'].map(v=><option key={v} value={v}>{v}</option>)}</select></label></div>;}};
 const designField={type:'custom' as const,label:'Component styling',render:({value,onChange}:{value?:ComponentStyle;onChange:(v:ComponentStyle)=>void})=><ComponentDesign value={value} onChange={onChange} base={{background:colors.canvas,foreground:colors.ink}}/>};
 return {
   categories:{
-    layout:{title:'Layout',components:['Header','Hero','Menu','Footer']},
+    layout:{title:'Layout',components:['Group','Header','Hero','Menu','Footer']},
     content:{title:'Content',components:['Logo','NavItem','Dish','Paragraph','Feature','Testimonial','FAQ','CTA','Image']},
   },
-  root:{render:({children})=><div className="mwb-site" style={{...frame,minHeight:'100vh'}}><style>{layoutCss(brand.layout)+lightingCss(brand.lighting)+motionCss(brand.motion)}</style>{children}</div>},
+  root:{render:({children})=><div className="mwb-site" style={{...frame,minHeight:'100vh'}}><style>{layoutCss(brand.layout)+lightingCss(brand.lighting)+motionCss(brand.motion)+layerRules}</style>{children}</div>},
   components:{
+    Group:{label:'Layout container',fields:{layout:groupField,design:designField,children:{type:'slot',allow:['Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image']}},defaultProps:{layout:defaultGroup,children:[]},render:({id,layout,children:Children,design})=>{const cls=nodeClass(id);return <section className={'mwb-group '+cls} style={{minWidth:0,border:'1px dashed '+colors.line,padding:12,...style('paragraph',design)}}>{rules(id,design)}<style>{groupCss(cls+'-group',layout)}</style><Children className={cls+'-group'} /></section>;}},
     Header:{
       label:'Header',
       fields:{design:designField,logo:{type:'slot',allow:['Logo']},navigation:{type:'slot',allow:['NavItem']},

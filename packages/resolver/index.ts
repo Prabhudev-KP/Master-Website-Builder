@@ -1,4 +1,4 @@
-import { FeatureSchema, parseProject } from '../schema/index.ts';
+import { FeatureSchema, visibleProject } from '../schema/index.ts';
 import type { Feature, Project } from '../schema/index.ts';
 import { catalog, blockRequirements } from '../catalog/index.ts';
 
@@ -6,7 +6,7 @@ export type Resolution = { selected: string[]; reasons: Record<string,string[]> 
 export class ResolutionError extends Error {}
 
 export function resolveFeatures(input: Project, manifests: readonly Feature[] = catalog): Resolution {
-  const p = parseProject(input);
+  const p = visibleProject(input);
   const registry = new Map<string,Feature>();
   for (const raw of manifests) {
     const f = FeatureSchema.parse(raw);
@@ -65,7 +65,7 @@ export function compareResolution(before: Resolution, after: Resolution) {
   return {added:after.selected.filter(k=>!before.selected.includes(k)),removed:before.selected.filter(k=>!after.selected.includes(k))};
 }
 export function validatePublishable(input: Project) {
-  const p = parseProject(input);
+  const p = visibleProject(input);
   const result = resolveFeatures(p);
   if (result.selected.includes('order.message') && !p.order?.destination)
     throw new ResolutionError('order.destination: required for message enquiries');

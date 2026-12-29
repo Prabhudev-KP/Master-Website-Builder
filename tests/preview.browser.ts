@@ -248,3 +248,44 @@ test('safe clone, workspace rename, archive and restore survive reload',async()=
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('layout groups, layer locks and visibility work in the standalone editor',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(12000);
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  await page.getByRole('button',{name:'Open sample project'}).click();
+  await page.getByRole('button',{name:'Layers & layout'}).click();
+  const panel=page.getByRole('dialog',{name:'Layers and layout'});
+  await panel.getByRole('checkbox',{name:/Select Hero/}).check();
+  await panel.getByRole('checkbox',{name:/Select Menu/}).check();
+  await panel.getByRole('button',{name:'Group selected'}).click();
+  await panel.getByText('Selected layers grouped.').waitFor();
+  await panel.getByRole('button',{name:/Lock Hero/}).click();
+  assert.ok(await panel.getByRole('button',{name:/Move down Hero/}).isDisabled());
+  await panel.getByRole('button',{name:/Hide Menu/}).click();
+  await panel.getByText('Layer hidden.').waitFor();
+  await panel.getByRole('button',{name:'Close',exact:true}).click();
+  await page.frameLocator('iframe').locator('.mwb-group').waitFor();
+  await page.getByRole('button',{name:'Review & export'}).click();
+  const generated=page.frameLocator('iframe[title="Generated website preview"]');
+  await generated.locator('.visual-group').waitFor();
+  assert.equal(await generated.getByText('Masala dosa',{exact:true}).count(),0);
+  await page.getByRole('button',{name:'Narrow',exact:true}).click();
+  const group=generated.locator('.visual-group > div').first();
+  let columns='';for(let i=0;i<30;i++){columns=await group.evaluate(el=>getComputedStyle(el).gridTemplateColumns);if(columns.split(' ').length===1&&columns!=='none')break;await new Promise(ok=>setTimeout(ok,100));}
+  assert.equal(columns.split(' ').length,1);assert.notEqual(columns,'none');
+  await page.getByRole('button',{name:'← Back to editor'}).click();
+  await page.getByRole('button',{name:'Layers & layout'}).click();
+  await panel.getByRole('button',{name:/Unlock Hero/}).click();
+  await panel.getByRole('button',{name:/Show Menu/}).click();
+  await panel.getByRole('button',{name:/Ungroup Group/}).click();
+  await panel.getByText('Container ungrouped; children kept.').waitFor();
+  await panel.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:'↶ Undo'}).click();
+  await page.frameLocator('iframe').locator('.mwb-group').waitFor();
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

@@ -61,7 +61,7 @@ export const styleCatalogue=[
   ...motionNames.map((name,i)=>({group:'Interaction & motion',name,status:i===3||i===4?'ready':i===0?'partial':'planned'})),
 ];
 export function recommend(preset:string){return preset==='cafe'?'organic':preset==='landing'?'corporate':'minimal';}
-export type VisualKind='header'|'logo'|'navItem'|'hero'|'menuList'|'dish'|'footer'|'paragraph'|'feature'|'testimonial'|'faq'|'cta';
+export type VisualKind='header'|'logo'|'navItem'|'hero'|'menuList'|'dish'|'footer'|'paragraph'|'feature'|'testimonial'|'faq'|'cta'|'image';
 type Styles=Record<string,string|number>;
 export function visualStyle(kind:VisualKind,selection?:DesignSelection,override?:ComponentStyle):Styles{
   const style:Styles={};

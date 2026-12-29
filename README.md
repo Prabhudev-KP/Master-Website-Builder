@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.10 · 29 December 2026** · Visual workspace development underway
+**v0.0.11 · 29 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -78,3 +78,7 @@ Create & open editor and Save brand & open editor now run directly from their bu
 ### Motion and interaction studio (v0.0.10)
 
 The brand setup adds entrance (fade, rise, gentle zoom, kinetic headline), hover/press/underline feedback and optional CSS view-timeline card entry. Replay the entrance in the brand preview. All effects honor prefers-reduced-motion and unsupported scroll timelines remain static. The same bounded CSS runs in the editor and static export, without motion JavaScript or third-party requests. Palette contrast checks and the motion CSS size are visible; these are limited checks, not full accessibility or performance certification. Advanced parallax, WebGL, gamification and full scrollytelling remain planned.
+
+### Project media library (v0.0.11)
+
+Open Media library from the editor. Upload PNG/JPEG/WebP locally (10 MB input, 40 megapixels); canvas re-encodes as WebP or PNG fallback, at most 1600 px and a 1 MB encoded asset. Each project supports up to 40 images / 6 MB encoded. Duplicate optimised images reuse an existing asset. Search, rename, reuse and delete unused media; deletion clears component undo history. Add images with per-placement alternative text or decorative flag, aspect ratio, fit, caption and component styling. Informative images require alternative text before website export. Only referenced assets are included in the ZIP; portable JSON and workspace backups preserve the full media library. No remote asset uploads, SVG, video or global cross-project media library.

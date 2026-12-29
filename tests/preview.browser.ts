@@ -92,3 +92,57 @@ test('sample, blank and every visual starter open in a preview that disallows fo
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('standalone media library optimises local uploads, reuses assets, persists and exports used files only',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.setDefaultTimeout(12000);
+  const errors:string[]=[],requests:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+  await page.goto(pathToFileURL(file).href);
+  await page.getByRole('button',{name:/New blank project/}).click();
+  await page.getByPlaceholder('e.g. Copperleaf Café').fill('Media test');
+  await page.getByRole('button',{name:/Create & open editor/}).click();
+  await page.getByRole('button',{name:'Media library'}).click();
+  const dialog=page.getByRole('dialog',{name:'Media library'});
+  const buffer=async(color:string)=>Buffer.from(await page.evaluate(c=>{const canvas=document.createElement('canvas');canvas.width=2000;canvas.height=1000;const ctx=canvas.getContext('2d')!;ctx.fillStyle=c;ctx.fillRect(0,0,2000,1000);return canvas.toDataURL('image/png').split(',')[1]!;},color),'base64');
+  const first=await buffer('#1b6548');
+  await dialog.getByLabel('Upload image').setInputFiles({name:'garden.png',mimeType:'image/png',buffer:first});
+  await dialog.getByRole('button',{name:/garden.*1600 × 800/}).waitFor();
+  await dialog.getByLabel('Upload image').setInputFiles({name:'duplicate.png',mimeType:'image/png',buffer:first});
+  await dialog.getByText('This image already exists in your library.').waitFor();
+  await dialog.getByLabel('Asset name').fill('Garden view');
+  await dialog.getByRole('button',{name:'Save name'}).click();
+  await dialog.getByLabel('Alternative text').fill('Green garden');
+  await dialog.getByRole('button',{name:'Add image to page'}).click();
+  await page.frameLocator('iframe').getByAltText('Green garden').waitFor();
+  await page.getByRole('button',{name:'Media library'}).click();
+  await dialog.getByRole('button',{name:/Garden view/}).click();
+  assert.equal(await dialog.getByRole('button',{name:'Delete unused image'}).isDisabled(),true);
+  await dialog.getByLabel('Decorative image').check();
+  await dialog.getByRole('button',{name:'Add image to page'}).click();
+  await page.frameLocator('iframe').locator('.mwb-image img').nth(1).waitFor();
+  await page.getByRole('button',{name:'Media library'}).click();
+  await dialog.getByLabel('Upload image').setInputFiles({name:'unused.png',mimeType:'image/png',buffer:await buffer('#923b2d')});
+  await dialog.getByRole('button',{name:/unused.*1600 × 800/}).waitFor();
+  await dialog.getByRole('button',{name:'Close'}).click();
+  await page.getByRole('button',{name:'Review & export'}).click();
+  const generated=page.frameLocator('iframe[title="Generated website preview"]');
+  await generated.getByAltText('Green garden').waitFor();
+  const images=generated.locator('.visual-image img');assert.equal(await images.count(),2);assert.equal(await images.nth(1).getAttribute('alt'),'');assert.match(await images.first().getAttribute('src')??'',/^data:image\/(webp|png);base64,/);
+  await images.first().scrollIntoViewIfNeeded();assert.equal(await images.first().evaluate(async(el:HTMLImageElement)=>{await el.decode();return el.naturalWidth;}),1600);
+  const dl=page.waitForEvent('download');await page.getByRole('button',{name:/Download website ZIP/}).click();const downloaded=await dl;
+  const {unzipSync}=await import('fflate');const zip=unzipSync(await readFile((await downloaded.path())!));assert.equal(Object.keys(zip).filter(k=>k.startsWith('assets/media/')).length,1);
+  await page.getByRole('button',{name:/Back to editor/}).click();
+  await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  await page.reload();
+  await page.getByRole('button',{name:/Media test.*Local draft/}).click();
+  await page.frameLocator('iframe').getByAltText('Green garden').waitFor();
+  await page.getByRole('button',{name:'Media library'}).click();await dialog.getByRole('button',{name:/unused.*1600 × 800/}).click();
+  await dialog.getByRole('button',{name:'Delete unused image'}).click();
+  await dialog.getByRole('button',{name:'Confirm image deletion'}).click();
+  await dialog.getByText('Image deleted.').waitFor();assert.equal(await dialog.getByRole('button',{name:/unused.*1600 × 800/}).count(),0);
+  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+ }finally{await browser.close();}
+});

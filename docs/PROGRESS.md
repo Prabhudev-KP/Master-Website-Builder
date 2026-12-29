@@ -1,6 +1,6 @@
 # Development progress · 29 December 2026
 
-Version 0.0.10. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
+Version 0.0.11. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -48,7 +48,7 @@ Version 0.0.10. Foundation, portable export, IndexedDB storage and multi-page ed
 
 ## Next task
 
-M2: verify v0.0.8 layout/colour and breakpoint controls in browser/standalone preview. Next: media asset management and advanced rendering/accessibility validation before M2 exit review.
+M2: verify v0.0.8 layout/colour and breakpoint controls in browser/standalone preview. Next: advanced rendering/accessibility validation before M2 exit review.
 
 ## v0.0.6 — design engine foundation
 - 62 entries across four catalogue dimensions; six implemented aesthetic presets.
@@ -84,3 +84,8 @@ M2: verify v0.0.8 layout/colour and breakpoint controls in browser/standalone pr
 - Dev confirmed the v0.0.9 creation fix works. Four CSS entrance effects, three interaction effects, scroll-linked card entry and bounded entrance duration are independent of design, layout and lighting. Replay in brand preview; shared editor and export rendering.
 - Reduced motion disables all effects; scroll features progressively enhance supported browsers; no extra JS or external assets. Effective-palette contrast review and generated motion CSS byte count provide targeted accessibility/performance checks. Not a full audit.
 - Kinetic typography and micro-interaction catalogue categories ready, basic scroll entry partial, advanced motion categories remain planned. Next media asset management and advanced accessibility/performance review before M2 exit.
+
+## v0.0.11 — project media assets
+- Project-scoped validated raster library with local optimisation, duplicate detection, search, rename and reference-safe deletion. Reusable Image block supports descriptive alternative text/decorative selection, crop/fit, caption, responsive size and existing styling. Empty/unlabelled informative images block publish but remain editable drafts.
+- Portable schema and backups preserve assets once; static exporter emits referenced images only, with relative routes and offline data-URI preview. No outside network or new script. Limits: 40 images, 6 MB encoded/project, 1600 px maximum, 10 MB single source. No global library or video/SVG yet.
+- Next advanced accessibility/performance and M2 exit review.

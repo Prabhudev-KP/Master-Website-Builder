@@ -1,4 +1,5 @@
 // The editor trial format is intentionally separate from the portable Project schema.
+import {ImageSettingsSchema,type ImageSettings} from '../../../packages/media/index.ts';
 import type { Data, Slot } from '@puckeditor/core';
 import {ComponentStyleSchema,type ComponentStyle} from '../../../packages/design/index.ts';
 type BaseProps = {
@@ -13,6 +14,7 @@ type BaseProps = {
   Feature:{title:string;description:string};
   Testimonial:{quote:string;author:string};
   FAQ:{question:string;answer:string};
+  Image:ImageSettings;
   CTA:{title:string;description:string;label:string;target:string};
 };
 export type TrialProps = {[K in keyof BaseProps]:BaseProps[K]&{design?:ComponentStyle}};
@@ -37,7 +39,7 @@ export function validateTrial(input:unknown):TrialData {
   if(!record(input)||!Array.isArray(input.content)||!record(input.root))throw new Error('Invalid editor snapshot');
   if(input.zones && (!record(input.zones)||Object.keys(input.zones).length))throw new Error('Legacy drop zones are unsupported');
   const seen=new Set<string>();
-  const types=['Header','Logo','NavItem','Hero','Menu','Dish','Paragraph','Footer','Feature','Testimonial','FAQ','CTA'];
+  const types=['Header','Logo','NavItem','Hero','Menu','Dish','Paragraph','Footer','Feature','Testimonial','FAQ','CTA','Image'];
   const slots=(value:unknown,allowed:string[],depth:number)=>{
     if(!Array.isArray(value)||value.length>100||depth>12)throw new Error('Invalid component slot');
     for(const item of value){
@@ -54,6 +56,7 @@ export function validateTrial(input:unknown):TrialData {
         case 'Hero':requireStrings(['eyebrow','title','description']);break;
         case 'Menu':requireStrings(['title']);if(!['1','2'].includes(String(p.columns)))throw new Error('Invalid columns');slots(p.items,['Dish'],depth+1);break;
         case 'Dish':requireStrings(['name','description']);if(typeof p.price!=='number'||!Number.isFinite(p.price)||p.price<0||p.price>1e6)throw new Error('Invalid price');break;
+        case 'Image':{const {assetId,alt,decorative,fit,ratio,caption}=p;ImageSettingsSchema.parse({assetId,alt,decorative,fit,ratio,caption});break;}
         case 'Feature':requireStrings(['title','description']);break;
         case 'Testimonial':requireStrings(['quote','author']);break;
         case 'FAQ':requireStrings(['question','answer']);break;

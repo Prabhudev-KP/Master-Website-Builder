@@ -71,5 +71,6 @@ export function validatePublishable(input: Project) {
     throw new ResolutionError('order.destination: required for message enquiries');
   if (result.selected.includes('basket') && !Object.values(p.nodes).some(n=>n.type==='menuList'))
     throw new ResolutionError('Basket needs a menuList block with purchasable items');
+  for(const b of Object.values(p.nodes))if(b.type==='image'){if(!b.assetId)throw new ResolutionError('Select an image asset for each Image component.');if(!b.decorative&&!b.alt.trim())throw new ResolutionError('Add alternative text to each informative image or mark it decorative.');}
   return {project:p,resolution:result};
 }

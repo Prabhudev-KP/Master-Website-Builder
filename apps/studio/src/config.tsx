@@ -1,11 +1,12 @@
 import {visualStyle,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,nodeClass,responsiveCss,type VisualKind,type ComponentStyle} from '../../../packages/design/index.ts';
+import {defaultImage,ratios,type MediaAsset} from '../../../packages/media/index.ts';
 import {ComponentDesign} from './DesignPicker.tsx';
 import type {Config} from '@puckeditor/core';
 import type {TrialProps} from './trial.ts';
 import type {Brand} from './branding.ts';
 import {mix} from './branding.ts';
 import type {PageMeta} from './pages.ts';
-export function makeConfig(brand:Brand,pages:PageMeta[]=[]):Config<TrialProps>{
+export function makeConfig(brand:Brand,pages:PageMeta[]=[],media:MediaAsset[]=[]):Config<TrialProps>{
 const palette=resolvePalette(brand.palette,brand.lighting);
 const colors={canvas:palette.background,ink:palette.foreground,accent:palette.accent,line:mix(palette.background,palette.foreground,.18)};
 const rules=(id:string,design?:ComponentStyle)=>design?.tablet||design?.mobile?<style>{responsiveCss(nodeClass(id),design)}</style>:null;
@@ -15,7 +16,7 @@ const designField={type:'custom' as const,label:'Component styling',render:({val
 return {
   categories:{
     layout:{title:'Layout',components:['Header','Hero','Menu','Footer']},
-    content:{title:'Content',components:['Logo','NavItem','Dish','Paragraph','Feature','Testimonial','FAQ','CTA']},
+    content:{title:'Content',components:['Logo','NavItem','Dish','Paragraph','Feature','Testimonial','FAQ','CTA','Image']},
   },
   root:{render:({children})=><div className="mwb-site" style={{...frame,minHeight:'100vh'}}><style>{layoutCss(brand.layout)+lightingCss(brand.lighting)+motionCss(brand.motion)}</style>{children}</div>},
   components:{
@@ -59,6 +60,7 @@ return {
     Feature:{fields:{design:designField,title:{type:'text'},description:{type:'textarea'}},defaultProps:{title:'Feature',description:'Describe your advantage.'},render:({id,title,description,design})=><article className={'mwb-extra '+nodeClass(id)} style={{margin:16,padding:24,border:'1px solid '+colors.line,borderRadius:14,...style('feature',design)}}>{rules(id,design)}<h2>{title}</h2><p>{description}</p></article>},
     Testimonial:{fields:{design:designField,quote:{type:'textarea'},author:{type:'text'}},defaultProps:{quote:'Add a real customer quote.',author:'Customer name'},render:({id,quote,author,design})=><figure className={'mwb-extra '+nodeClass(id)} style={{margin:16,padding:24,border:'1px solid '+colors.line,borderRadius:14,...style('testimonial',design)}}>{rules(id,design)}<blockquote>{quote}</blockquote><figcaption>{author}</figcaption></figure>},
     FAQ:{fields:{design:designField,question:{type:'text'},answer:{type:'textarea'}},defaultProps:{question:'Frequently asked question',answer:'Add the answer here.'},render:({id,question,answer,design})=><details className={'mwb-extra '+nodeClass(id)} style={{margin:16,padding:24,border:'1px solid '+colors.line,borderRadius:14,...style('faq',design)}}>{rules(id,design)}<summary>{question}</summary><p>{answer}</p></details>},
+    Image:{label:'Image',fields:{design:designField,assetId:{type:'select',label:'Media asset',options:[{label:'Select an image',value:''},...media.map(a=>({label:a.name,value:a.id}))]},alt:{type:'text',label:'Alternative text'},decorative:{type:'radio',label:'Decorative image',options:[{label:'Informative',value:false},{label:'Decorative',value:true}]},fit:{type:'select',options:[{label:'Contain',value:'contain'},{label:'Cover',value:'cover'}]},ratio:{type:'select',label:'Aspect ratio',options:[{label:'Original',value:'auto'},{label:'16:9',value:'16x9'},{label:'4:3',value:'4x3'},{label:'Square',value:'1x1'}]},caption:{type:'text'}},defaultProps:{...defaultImage},render:({id,assetId,alt,decorative,fit,ratio,caption,design})=>{const asset=media.find(a=>a.id===assetId);return <figure className={'mwb-image '+nodeClass(id)} style={{margin:16,overflow:'hidden',...style('image',design)}}>{rules(id,design)}{asset?<img src={asset.data} alt={decorative?'':alt} width={asset.width} height={asset.height} style={{display:'block',width:'100%',height:'auto',maxWidth:'100%',objectFit:fit,aspectRatio:ratios[ratio],borderRadius:'inherit'}}/>:<div style={{border:'1px dashed '+colors.line,padding:30,textAlign:'center'}}>Choose an image in Media asset, or open Media library to upload.</div>}{caption&&<figcaption style={{fontSize:'.875rem',marginTop:8,overflowWrap:'anywhere'}}>{caption}</figcaption>}</figure>;}},
     CTA:{fields:{design:designField,title:{type:'text'},description:{type:'textarea'},label:{type:'text'},target:{type:'select',label:'Destination',options:[{label:'Page top',value:'home'},{label:'No link',value:'none'},...pages.map(p=>({label:p.title,value:'page:'+p.id}))]}},defaultProps:{title:'Ready to learn more?',description:'Add a call to action.',label:'Back to top',target:'home'},render:({id,title,description,label,design})=><section className={'mwb-extra '+nodeClass(id)} style={{margin:16,padding:24,border:'1px solid '+colors.line,borderRadius:14,...style('cta',design)}}>{rules(id,design)}<h2>{title}</h2><p>{description}</p><a href="#top" onClick={e=>e.preventDefault()} style={{color:colors.accent}}>{label}</a></section>},
   },
 };

@@ -42,5 +42,6 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 - v0.0.8: layout and colour/lighting dimensions, responsive overrides.
 - v0.0.9: project creation hotfix for restricted embedded previews.
 - v0.0.10: CSS motion foundation, micro-interactions, reduced motion, targeted palette contrast and CSS budget.
-- v0.0.11+: media asset management, advanced rendering plugins, broader performance/accessibility validation; admin-managed design catalogue.
+- v0.0.11: project media library and reusable image blocks.
+- v0.0.12+: broader performance/accessibility validation and M2 exit review; advanced rendering plugins and admin-managed design catalogue remain planned.
 Existing M2 storage, page and export capabilities remain in scope; the add-on does not replace subsequent functional-feature phases.

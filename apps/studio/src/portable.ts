@@ -1,3 +1,4 @@
+import {assetPath} from '../../../packages/media/index.ts';
 import {parseProject} from '../../../packages/schema/index.ts';
 import type {Project,Block} from '../../../packages/schema/index.ts';
 import {renderStatic} from '../../../packages/export-static/render.ts';
@@ -32,6 +33,7 @@ export function toPortable(workspace:WorkspaceProject,options:ExportOptions=vali
       case 'Footer':node={type:'footer',text:item.props.text};break;
       case 'Paragraph':node={type:'paragraph',text:item.props.text};break;
       case 'Dish':node={type:'dish',name:item.props.name,description:item.props.description,priceMinor:Math.round(item.props.price*100)};break;
+      case 'Image':{const {assetId,alt,decorative,fit,ratio,caption}=item.props;node={type:'image',assetId,alt,decorative,fit,ratio,caption};break;}
       case 'Feature':node={type:'feature',title:item.props.title,description:item.props.description};break;
       case 'Testimonial':node={type:'testimonial',quote:item.props.quote,author:item.props.author};break;
       case 'FAQ':node={type:'faq',question:item.props.question,answer:item.props.answer};break;
@@ -49,7 +51,7 @@ export function toPortable(workspace:WorkspaceProject,options:ExportOptions=vali
   for(const item of siteOf(workspace).layout.content){const id=convert(item);if(item.type==='Header')shared.header=id;else if(item.type==='Footer')shared.footer=id;}
 
   const requested=opts.message?['order.message']:opts.basket?['basket']:[];
-  return parseProject({schemaVersion:1,projectId:stable(workspace.id),revision:Math.max(0,Math.round(workspace.updated)),preset:presets[workspace.preset],catalogVersion:'1',title:brand.name,locale:'en-IN',currency:'INR',target:{delivery:'static',navigation:'mpa',pwa:false},requested,excluded:[],providers:{},theme:{...brand.palette,font:brand.font,...(brand.motion?{motion:brand.motion}:{}),...(brand.layout?{layout:brand.layout}:{}),...(brand.lighting?{lighting:brand.lighting}:{}),...(brand.design?{design:brand.design}:{})},branding:{name:brand.name,tagline:brand.tagline,logo:brand.logo,logoSize:brand.logoSize,mode:brand.mode,...(brand.designStudio?{designStudio:brand.designStudio}:{})},pages,...(Object.keys(shared).length?{shared}:{}),nodes,collections,...(opts.message?{order:{destination:opts.destination||undefined}}:{})});
+  return parseProject({schemaVersion:1,projectId:stable(workspace.id),revision:Math.max(0,Math.round(workspace.updated)),preset:presets[workspace.preset],catalogVersion:'1',title:brand.name,locale:'en-IN',currency:'INR',target:{delivery:'static',navigation:'mpa',pwa:false},requested,excluded:[],providers:{},theme:{...brand.palette,font:brand.font,...(brand.motion?{motion:brand.motion}:{}),...(brand.layout?{layout:brand.layout}:{}),...(brand.lighting?{lighting:brand.lighting}:{}),...(brand.design?{design:brand.design}:{})},branding:{name:brand.name,tagline:brand.tagline,logo:brand.logo,logoSize:brand.logoSize,mode:brand.mode,...(brand.designStudio?{designStudio:brand.designStudio}:{})},...(workspace.media?{media:workspace.media}:{}),pages,...(Object.keys(shared).length?{shared}:{}),nodes,collections,...(opts.message?{order:{destination:opts.destination||undefined}}:{})});
 }
 export function fromPortable(input:unknown):WorkspaceProject{
   const p=parseProject(input);
@@ -66,6 +68,7 @@ export function fromPortable(input:unknown):WorkspaceProject{
       case 'footer':return {type:'Footer',props:{id,...styled,text:b.text}};
       case 'paragraph':return {type:'Paragraph',props:{id,...styled,text:b.text}};
       case 'dish':return {type:'Dish',props:{id,...styled,name:b.name,description:b.description,price:b.priceMinor/100}};
+      case 'image':{const {assetId,alt,decorative,fit,ratio,caption}=b;return {type:'Image',props:{id,...styled,assetId,alt,decorative,fit,ratio,caption}};}
       case 'feature':return {type:'Feature',props:{id,...styled,title:b.title,description:b.description}};
       case 'testimonial':return {type:'Testimonial',props:{id,...styled,quote:b.quote,author:b.author}};
       case 'faq':return {type:'FAQ',props:{id,...styled,question:b.question,answer:b.answer}};
@@ -80,7 +83,7 @@ export function fromPortable(input:unknown):WorkspaceProject{
   const data=dataFor(home);
   const meta=(page:Project['pages'][number])=>({id:page.id,path:page.path,title:page.title,description:page.description??''});
   const layout=validateTrial({root:{props:{title:'Shared layout'}},content:[p.shared?.header,p.shared?.footer].filter((id):id is string=>!!id).map(convert)});
-  const draft:WorkspaceProject={id:crypto.randomUUID(),preset,brand,data,updated:Date.now(),exportOptions:{basket:p.requested.includes('basket')||p.requested.includes('order.message'),message:p.requested.includes('order.message'),destination:p.order?.destination??''}};
+  const draft:WorkspaceProject={id:crypto.randomUUID(),preset,brand,data,...(p.media?{media:p.media}:{}),updated:Date.now(),exportOptions:{basket:p.requested.includes('basket')||p.requested.includes('order.message'),message:p.requested.includes('order.message'),destination:p.order?.destination??''}};
   if(p.pages.length>1||p.shared||home.description||home.title!==brand.name)draft.site=validateSite({home:meta(home),pages:p.pages.filter(x=>x!==home).map(x=>({...meta(x),data:dataFor(x)})),layout},data);
   return draft;
 }
@@ -100,6 +103,7 @@ export function previewHTML(p:Project,pageId='home',anchor=''){
   html=html.replace(/<link rel="stylesheet" href="([^"]+)">/g,(_,name:string)=>'<style>'+r.files.get(name.slice(base.length))+'</style>');
   html=html.replace(/<script defer src="([^"]+)"><\/script>/g,(_,name:string)=>'<script>'+r.files.get(name.slice(base.length))+'</script>');
   html=html.replaceAll('src="'+base+'assets/logo.png"','src="'+(p.branding?.logo??'')+'"');
+  for(const a of p.media??[])html=html.replaceAll('src="'+base+assetPath(a)+'"','src="'+a.data+'"');
   const csp='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'">';
   return html.replace('<head>','<head>'+csp).replace('</body>',"<script>document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;const h=a.getAttribute('href')||'';if(a.dataset.page){e.preventDefault();parent.postMessage({type:'mwb-preview-page',id:a.dataset.page,anchor:a.dataset.anchor||''},'*')}else if(!h.startsWith('#'))e.preventDefault()});"+(anchor&&/^[a-z][a-z0-9_-]{0,63}$/.test(anchor)?"document.getElementById("+JSON.stringify(anchor)+")?.scrollIntoView();":"")+"</script></body>");
 }

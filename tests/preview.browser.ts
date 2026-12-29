@@ -55,7 +55,7 @@ test('sample, blank and every visual starter open in a preview that disallows fo
   const logo=Buffer.from(await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=32;canvas.height=32;const ctx=canvas.getContext('2d')!;ctx.fillStyle='#187a5a';ctx.fillRect(0,0,32,32);return canvas.toDataURL('image/png').split(',')[1]!;}),'base64');
   const entries=[/New blank project/,/Blank canvas/,/Food & Hospitality/,/Portfolio/,/Landing page/];
   for(const [i,entry] of entries.entries()){
-   await app.getByRole('button',{name:entry}).click();
+   await (i===0?app.getByRole('button',{name:entry}):app.locator('.template-card').filter({hasText:entry})).click();
    await app.getByPlaceholder('e.g. Copperleaf Café').fill('New brand '+i);
    await app.getByPlaceholder('A short line that describes your brand').fill('My new website');
    await app.locator('input[type=file]').setInputFiles({name:'brand.png',mimeType:'image/png',buffer:logo});

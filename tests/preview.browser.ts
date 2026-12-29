@@ -455,7 +455,9 @@ test('contextual toolbox follows canvas selection, applies batch properties, res
   await radius.fill('24');await radius.press('Enter');
   const css=async(id:string,prop:string,expected:string)=>{const l=frame.locator('.'+nodeClass(id));let actual='';for(let j=0;j<40;j++){actual=await l.evaluate((e,k)=>getComputedStyle(e).getPropertyValue(k),prop);if(actual===expected)return;await new Promise(ok=>setTimeout(ok,100));}assert.equal(actual,expected);};
   await css('hero','border-radius','24px');await css('intro','border-radius','24px');
+  assert.equal(await inspector.getByLabel('Batch select intro').isChecked(),true);
   await inspector.getByRole('button',{name:'Reset Corner radius (px)'}).click();
+  assert.equal(await radius.inputValue(),'');
   await page.getByRole('button',{name:'↶ Undo',exact:true}).click();
   await css('hero','border-radius','24px');await css('intro','border-radius','24px');
   await frame.locator('.'+nodeClass('tool-photo')).click();await inspector.getByText('Image properties',{exact:true}).waitFor();assert.equal(await toolbar.getByRole('button',{name:'Quick Image fit: cover'}).count(),1);

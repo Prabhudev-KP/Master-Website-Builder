@@ -37,6 +37,7 @@ test('editor lab: nested editing, pointer reorder, local restore and mobile prev
     await page.goto(base);
     if(process.env.MWB_SCREENSHOTS)await page.screenshot({path:process.env.MWB_SCREENSHOTS+'/dashboard.png'});
     await page.getByRole('button',{name:'Open sample project'}).click();
+    await page.getByLabel('Main editing toolbox').waitFor();assert.equal(await page.locator('[data-release-new]').count(),0);
     const frame=page.frameLocator('iframe');
     await frame.getByText('Copperleaf',{exact:true}).click();
     await page.locator('input[name=name]:visible').first().fill('Copperleaf Studio');
@@ -65,6 +66,7 @@ test('editor lab: nested editing, pointer reorder, local restore and mobile prev
     assert.equal(await frame.locator('header').evaluate(e=>getComputedStyle(e).flexDirection),'row');
     const desktop=page.getByRole('button',{name:'Switch to Desktop viewport'});if(await desktop.isEnabled())await desktop.click();
     await page.getByText('Outline',{exact:true}).first().click();
+    await page.getByLabel('Workspace navigation').getByRole('button',{name:'Media library',exact:true}).waitFor();
     const layers=page.locator('[role=group][aria-roledescription=draggable]');
     await layers.filter({hasText:/^Menu$/}).getByRole('button',{name:'Expand'}).click();
     const dishes=layers.filter({hasText:/^Menu item$/});

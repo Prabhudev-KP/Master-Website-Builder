@@ -1,6 +1,6 @@
 # Delivery plan and model handoff
 
-**29 December 2026 · Current verified application release v0.0.20 · M1 and original scoped M2 verified · M2 extension in progress; M2-T Advanced Editing Toolbox approved and required before M3.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
+**29 December 2026 · Current verified application release v0.0.21 · M1 and original scoped M2 verified · M2 extension automated acceptance verified; M2-T Advanced Editing Toolbox approved and required before M3.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
 
 ## Milestones
 
@@ -28,7 +28,7 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 
 ## Model handoff prompt
 
-> Work on Prabhudev-KP/Master-Website-Builder. Read README.md and docs/PRD.md, CATALOG.md, ARCHITECTURE.md, ADDONS.md, PROGRESS.md and ROADMAP.md. Check current GitHub main/tree and Notion tracker. The latest verified application release is v0.0.20. M1 and the original scoped M2 milestone are verified. Dev requested a visual-compositing extension and two fixes before M3. Read docs/M2-ACCEPTANCE.md and M2-EXTENSION.md; finish v0.0.21 extension acceptance, then implement the approved M2-T toolbox in docs/ADVANCED-TOOLBOX.md (v0.0.22–v0.0.39) before M3. Never mark planned controls ready. Preserve recorded deferred scope; do not assume future capabilities work. Preserve existing projects, portable schema compatibility, offline operation and selected-only exports. Use synthetic fixtures and implement one scoped release at a time. Run typecheck, lint, unit tests, production build, browser regression suites, standalone preview and demo. At every release update the version, feature delta, tests/CI, source commit, release preview and checksum, decisions, limits, rollback notes and next milestone in PROGRESS.md and the Notion tracker; keep ROADMAP.md's release rows current. Build the standalone HTML preview directly from the app; provide the lightweight file link at each release, avoiding separate generated screenshot/UI recreations. If tests or user verification fail, mark the release blocked and fix before proceeding. Never silently enable paid providers, production deployment, accounts or keys. If Notion or Library is unavailable, report the unsynced item explicitly.
+> Work on Prabhudev-KP/Master-Website-Builder. Read README.md and docs/PRD.md, CATALOG.md, ARCHITECTURE.md, ADDONS.md, PROGRESS.md and ROADMAP.md. Check current GitHub main/tree and Notion tracker. The latest verified application release is v0.0.21. M1 and the original scoped M2 milestone are verified. Dev requested a visual-compositing extension and two fixes before M3. Read docs/M2-ACCEPTANCE.md and M2-EXTENSION.md; read docs/M2-EXTENSION-ACCEPTANCE.md and resume v0.0.22; implement the approved M2-T toolbox in docs/ADVANCED-TOOLBOX.md (v0.0.22–v0.0.39) before M3. Never mark planned controls ready. Preserve recorded deferred scope; do not assume future capabilities work. Preserve existing projects, portable schema compatibility, offline operation and selected-only exports. Use synthetic fixtures and implement one scoped release at a time. Run typecheck, lint, unit tests, production build, browser regression suites, standalone preview and demo. At every release update the version, feature delta, tests/CI, source commit, release preview and checksum, decisions, limits, rollback notes and next milestone in PROGRESS.md and the Notion tracker; keep ROADMAP.md's release rows current. Build the standalone HTML preview directly from the app; provide the lightweight file link at each release, avoiding separate generated screenshot/UI recreations. If tests or user verification fail, mark the release blocked and fix before proceeding. Never silently enable paid providers, production deployment, accounts or keys. If Notion or Library is unavailable, report the unsynced item explicitly.
 
 ## Operating record
 
@@ -48,9 +48,9 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 | M0 (no app version) | Complete | Product requirements, structure, category/feature catalogue, architecture, roadmap, approved additions | [Planning baseline](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/930d6498b0dcae59af4cd7d67f0b64332ed71e30) |
 | v0.0.1 · M1 | Verified | TypeScript foundation, portable schema v1, dependency resolver, selective static portfolio/café export, editor trial, manifest, tests | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/453cddf283696bea3681d2a802ca9f3e74cf29d8) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52330333376) |
 
-### M2 — visual studio (original scope verified; extension in progress)
+### M2 — visual studio (original scope verified; extension automated acceptance verified)
 
-**Working baseline: v0.0.16.** All 15 scoped M2 releases (v0.0.2–v0.0.16 inclusive) verified. M2 exit evidence passed; [acceptance report](M2-ACCEPTANCE.md) records test results, limitations and deferred requirements. Dev requested an additional visual-compositing extension before M3; see the new rows below. M3 has not started.
+**Original scoped baseline: v0.0.16.** All 15 scoped M2 releases (v0.0.2–v0.0.16 inclusive) verified. M2 exit evidence passed; [acceptance report](M2-ACCEPTANCE.md) records test results, limitations and deferred requirements. Dev requested an additional visual-compositing extension before M3; see the new rows below. M3 has not started.
 
 | Release | State | Features delivered / planned | Verification or exit gate |
 |---|---|---|---|
@@ -74,7 +74,7 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 | v0.0.18 | Verified · CI 52493845481 | Independent free-to-move canvas, X/Y placement, size, drag/nudge, bring forward/back/front/back | Bounded editable page/section stacking; preview, persistent JSON and static export parity |
 | v0.0.19 | Verified · CI 52496111174 | Wrap modes: inline, square, behind/in front, top/bottom, tight and through; keyboard/reading-order and transparent-media outline handling | Each mode verified against web behavior; clearly mark limitations or unsupported cases |
 | v0.0.20 | Verified · CI 52498157043 | Blending and group compositing, independent nested elements, responsive breakpoint placement, snapping/precision and locks | Stable IDs, group isolation, responsive fallbacks, undo/redo and export |
-| v0.0.21 | Planned | Extension exit review, regression, compatibility, backup/rollback | Verified tests and user review before M3 |
+| v0.0.21 | Verified · CI 52557431868 | Extension exit review, integrated recovery, version label fix, regression and rollback | [Acceptance report](M2-EXTENSION-ACCEPTANCE.md) · [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/e04a63f31a327d9904aaccdfbb2210f71dd38bae) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52557431868) |
 
 Original M2 acceptance remains historical evidence, not erased. Expanded M2 count is provisionally 20 sub-versions (v0.0.2–v0.0.21) with 15 verified at the start of this extension. Counts can change if new fixes are needed. M3 is held until both v0.0.21 extension and M2-T toolbox acceptance (v0.0.39) are verified.
 
@@ -82,7 +82,7 @@ A05/A11 core library scope is verified; shared layout reuse, broader asset shari
 
 ### M2-T — Advanced Editing Toolbox (approved; planned v0.0.22–v0.0.39)
 
-18 provisional core releases after v0.0.21. See [A24 detailed scope, gap audit, Word/Canva mapping and acceptance contract](ADVANCED-TOOLBOX.md). Existing M2 scope and version history remain unchanged; app is still v0.0.20. Combined original + extension + toolbox M2 family has 38 planned subversions (v0.0.2–v0.0.39), 19 verified at baseline. All toolbox releases planned, not implemented. M3 remains gated.
+18 provisional core releases after v0.0.21. See [A24 detailed scope, gap audit, Word/Canva mapping and acceptance contract](ADVANCED-TOOLBOX.md). Existing M2 scope and version history remain unchanged; app is v0.0.21. Combined original + extension + toolbox M2 family has 38 planned subversions (v0.0.2–v0.0.39), 20 verified at current baseline. All toolbox releases planned, not implemented. M3 remains gated.
 
 | Release | State / priority | Planned features | Gate |
 |---|---|---|---|

@@ -18,6 +18,9 @@ Requested by Dev after v0.0.16, before M3. The builder should preserve responsiv
 | v0.0.18 | Core free positioning and visual stacking, actual draggable/persistent composition surface and export parity. |
 | v0.0.19 | Text wrapping modes and transparent shape support; disclose browser-specific limitations. |
 | v0.0.20 | Group blending, nested coverage, responsive positioning, snapping and precision refinements. |
-| v0.0.21 | Full extension acceptance, clean checkout, regression and safe rollback; M3 only after this review. |
+| v0.0.21 | Full extension acceptance, clean checkout, regression and safe rollback; M2-T follows this review; M3 after M2-T acceptance. |
 
 Version counts provisional. Each release must have unit/browser evidence, updated GitHub and Notion records, and a lightweight standalone preview. Retain all older versions and backups; no new provider, hosting or account requirements. Keep accessibility, mobile fallback, locks, media privacy, and selected-only output in scope.
+
+
+**v0.0.21 verified:** [final automated acceptance report](M2-EXTENSION-ACCEPTANCE.md). M2-T starts at v0.0.22 after user review; M3 remains held.

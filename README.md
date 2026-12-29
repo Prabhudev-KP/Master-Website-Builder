@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.13 · 29 December 2026** · Visual workspace development underway
+**v0.0.21 · 29 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -101,7 +101,7 @@ Choose **Duplicate → Clone structure only** to reuse layout without source con
 ### M2 release candidate (v0.0.16)
 Open Layers & layout to move an unlocked layer into a compatible root/container slot using the keyboard, then reorder with arrows. Locked descendants protect ancestor position. Project cards show last saved time (revision in its tooltip). See [M2 exit review](docs/M2-ACCEPTANCE.md) for regression, backup and rollback instructions and remaining boundaries.
 
-### M2 extension (v0.0.20)
+### M2 extension (v0.0.21 automated acceptance verified)
 Choose ready entries directly in the 62-option design catalogue. In Media library, select the destination page before inserting an uploaded/reused image; assets are shared project-wide. Free positioning opens a dedicated drag canvas with X/Y, width, height, and stacking for supported desktop blocks. Mobile returns to document flow; use existing layer reparenting for cross-container moves. Back up projects before upgrading: older releases cannot validate new placement metadata. See [M2 extension roadmap](docs/M2-EXTENSION.md) for independent positioning, stacking, wrapping and blending work before M3.
 
 In Free positioning, choose Text wrapping: Inline, Square, Behind text, In front of text, Tight, Through, or Top and bottom. For floats, move the element before the text to wrap and choose left/right, width and gap. Tight/Through derive contours from an original-ratio image without a caption; Through permits open recesses, not enclosed holes. Floats/top-bottom operate at page root or a composition canvas group. Narrow views return to document flow by default. Choose custom positioning to independently enable tablet/mobile geometry, align, snap while dragging, set opacity/blend mode/isolation, and move to a compatible container. Choosing a wrap preset resets breakpoint overrides.
@@ -109,4 +109,7 @@ In Free positioning, choose Text wrapping: Inline, Square, Behind text, In front
 
 ### Approved Advanced Editing Toolbox (M2-T, planned)
 
-After v0.0.21 completes the visual-composition extension, build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app remains v0.0.20; plan changes do not bump the application version.
+The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.21; plan changes do not bump the application version.
+
+
+[M2 extension acceptance evidence](docs/M2-EXTENSION-ACCEPTANCE.md). Next v0.0.22; user preview review welcome before proceeding.

@@ -1,7 +1,7 @@
 # A24 / M2-T — Advanced Editing Toolbox (approved scope, planned implementation)
 
 29 December 2026 · Verified baseline v0.0.20 (application commit 8eabd1e335ffcee7901fbdd73f61a0d21660c597; CI 52498157043).
-Dev requested a professional web-design toolbox inspired by supplied Word Home, Insert, Layout, View and right-click screenshots and the supplied Canva feature inventory. This is a distinct **core milestone M2-T**, not a paid plugin, and is required before M3. Finish existing v0.0.21 M2 extension acceptance first; implement v0.0.22–v0.0.39 in order (18 provisional releases). Keep M3–M8 numbering and historical acceptance unchanged. Documentation-only change: app stays v0.0.20. All new controls below are planned, not available yet.
+Dev requested a professional web-design toolbox inspired by supplied Word Home, Insert, Layout, View and right-click screenshots and the supplied Canva feature inventory. This is a distinct **core milestone M2-T**, not a paid plugin, and is required before M3. Finish existing v0.0.21 M2 extension acceptance first; implement v0.0.22–v0.0.39 in order (18 provisional releases). Keep M3–M8 numbering and historical acceptance unchanged. At approval the app stayed v0.0.20. v0.0.21 automated extension acceptance is now verified; resume v0.0.22 after user preview review. See [M2 extension acceptance](M2-EXTENSION-ACCEPTANCE.md). All new controls below are planned, not available yet.
 
 ## Evidence and feature gap audit
 

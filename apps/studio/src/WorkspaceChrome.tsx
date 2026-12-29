@@ -95,7 +95,7 @@ export function EditorRibbon(){
    else if(id==='lock'){c.lock(one!.id);}
    else if(id==='undo')c.undo();else if(id==='redo')c.redo();
    else if(id==='position')c.openPosition(one!.id);
-   else if(id==='properties'){dispatch({type:'setUi',ui:{rightSideBarVisible:true,mobilePanelExpanded:true}});}
+   else if(id==='properties'){dispatch({type:'setUi',ui:{rightSideBarVisible:true,...(window.innerWidth<900?{mobilePanelExpanded:true}:{})}});}
    else if(id==='shortcuts')setHelp(true);
    else if(id==='free'){const p=one!.block.props.design?.placement??defaultPlacement;commit(updatePlacement(d,one!.id,{...p,mode:one!.block.props.design?.placement?.mode==='free'?'flow':'free',wrap:undefined}));}
    else if(one){const p=one.block.props.design?.placement;if(p?.mode==='free')commit(placementStack(d,one.id,id));else{let next=d;const dir=id==='front'||id==='forward'?1:-1;const count=id==='front'?one.count-1-one.index:id==='back'?one.index:1;for(let i=0;i<count;i++)next=moveSibling(next,one.id,dir);commit(next);}}

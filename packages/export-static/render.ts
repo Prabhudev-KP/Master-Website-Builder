@@ -1,3 +1,4 @@
+import {visualStyle,cssDeclarations,nodeClass,headingWeight,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -73,7 +74,23 @@ export function renderStatic(input: Project) {
   const pathFor=(path:string)=>path==='/'?assetBase:assetBase+path.slice(1)+'/';
   const wrap=(key:string,html:string)=>'<div id="'+esc(key)+'">'+html+'</div>';
   function findTarget(type:'menuList'|'hero'|'paragraph'){return pageNodeKeys.find(k=>p.nodes[k]?.type===type);}
-  function render(key:string): string {
+  const designRules=new Map<string,string>();
+  const styledKinds=['header','logo','navItem','hero','menuList','dish','footer','paragraph','feature','testimonial','faq','cta'];
+  function styleFor(key:string,kind:VisualKind,override?:Project['nodes'][string]['design']){
+    const cls=nodeClass(key);const css=cssDeclarations(visualStyle(kind,p.theme.design,override));
+    if(css)designRules.set(cls,'.'+cls+'.'+cls+'.'+cls+'{'+css+'}');
+    return cls;
+  }
+  function render(key:string):string{
+    const b=p.nodes[key]!;const html=renderNode(key);
+    if(!styledKinds.includes(b.type))return html;
+    const cls=styleFor(key,b.type as VisualKind,b.design);
+    if(!p.theme.design&&!b.design)return html;
+    // Wrapped visual blocks retain their anchor; apply styling to the actual element.
+    const start=html.startsWith('<div id=')?html.indexOf('>')+1:0;
+    return html.slice(0,start)+html.slice(start).replace(/^<([a-z0-9]+)([^>]*?)>/,(_,tag:string,attrs:string)=>'<'+tag+(attrs.includes('class="')?attrs.replace('class="','class="'+cls+' '):' class="'+cls+'"'+attrs)+'>');
+  }
+  function renderNode(key:string): string {
     const b=p.nodes[key]!;
     switch(b.type){
       case 'header':return `<header class="visual-header${b.compact?' stack-mobile':''}"><div class="brand-group">${b.logo.map(render).join('')}</div><nav aria-label="Primary">${b.navigation.map(render).join('')}</nav></header>`;
@@ -84,6 +101,10 @@ export function renderStatic(input: Project) {
       case 'footer':return `<footer class="visual-footer">${esc(b.text)}</footer>`;
       case 'hero':return wrap(key,`<section class="visual-hero"><div class="eyebrow">${esc(b.eyebrow)}</div><h1>${esc(b.title)}</h1><p>${esc(b.description)}</p></section>`);
       case 'dish':return `<article class="visual-dish"><h3>${esc(b.name)}</h3><p>${esc(b.description)}</p><strong>${esc(money(b.priceMinor))}</strong></article>`;
+      case 'feature':return `<article class="visual-extra"><h2>${esc(b.title)}</h2><p>${esc(b.description)}</p></article>`;
+      case 'testimonial':return `<figure class="visual-extra"><blockquote>${esc(b.quote)}</blockquote><figcaption>${esc(b.author)}</figcaption></figure>`;
+      case 'faq':return `<details class="visual-extra"><summary>${esc(b.question)}</summary><p>${esc(b.answer)}</p></details>`;
+      case 'cta':{const target=p.pages.find(q=>b.target==='page:'+q.id);const link=b.target==='none'?'':target?`<a href="${pathFor(target.path)}" data-page="${esc(target.id)}">${esc(b.label)}</a>`:`<a href="#top">${esc(b.label)}</a>`;return `<section class="visual-extra"><h2>${esc(b.title)}</h2><p>${esc(b.description)}</p>${link}</section>`;}
       case 'heading': return `<h${b.level}>${esc(b.text)}</h${b.level}>`;
       case 'paragraph':return themed?wrap(key,`<p class="visual-paragraph">${esc(b.text)}</p>`):`<p>${esc(b.text)}</p>`;
       case 'section':return `<section>${b.children.map(render).join('\n')}</section>`;
@@ -96,7 +117,7 @@ export function renderStatic(input: Project) {
       case 'menuList':{
         const c=p.collections[b.source]!;
         if(c.type!=='menu')throw new Error('Invalid menu source');
-        const list=`<ul class="cards${b.columns==='1'?' single-column':''}">${c.items.map(i=>`<li><h3>${esc(i.name)}</h3><p>${esc(i.description)}</p><p><strong>${esc(money(i.priceMinor))}</strong></p>${has('basket')?`<button type="button" data-add="${b.source}:${i.id}" data-name="${esc(i.name)}" data-price="${i.priceMinor}">Add ${esc(i.name)}</button>`:''}</li>`).join('')}</ul>`;
+        const list=`<ul class="cards${b.columns==='1'?' single-column':''}">${c.items.map(i=>`<li${p.theme.design||i.design?' class="'+styleFor(b.source+':'+i.id,'dish',i.design)+'"':''}><h3>${esc(i.name)}</h3><p>${esc(i.description)}</p><p><strong>${esc(money(i.priceMinor))}</strong></p>${has('basket')?`<button type="button" data-add="${b.source}:${i.id}" data-name="${esc(i.name)}" data-price="${i.priceMinor}">Add ${esc(i.name)}</button>`:''}</li>`).join('')}</ul>`;
         return themed?wrap(key,`<section class="visual-menu"><h2>${esc(b.title??'Menu')}</h2>${list}</section>`):list;
       }
     }
@@ -127,6 +148,9 @@ export function renderStatic(input: Project) {
 <body id="top">${p.shared?.header?render(p.shared.header):themed?'':`<header><strong>${esc(p.title)}</strong><nav aria-label="Primary">${nav}</nav></header>`}<main${themed?' class="visual-main"':''}>${page.root.map(render).join('\n')}${panel}</main>${p.shared?.footer?render(p.shared.footer):themed?'':`<footer>${esc(p.title)}</footer>`}${order?`<script defer src="${base}assets/message.js"></script>`:''}${basket?`<script defer src="${base}assets/basket.js"></script>`:''}</body></html>\n`;
     files.set(page.path==='/'?'index.html':page.path.slice(1)+'/index.html',html);
   }
+  let extraCss=Object.values(p.nodes).some(b=>['feature','testimonial','faq','cta'].includes(b.type))?'.visual-extra{margin:16px;padding:24px;border:1px solid #8885;border-radius:14px;overflow-wrap:anywhere}.visual-extra summary{cursor:pointer}':'';
+  if(p.theme.design)extraCss+='.visual-hero h1{font-weight:'+headingWeight(p.theme.design)+'}';
+  files.set('assets/site.css',files.get('assets/site.css')!+extraCss+'\n'+[...designRules.values()].join('\n'));
   const features=resolution.selected.map(id=>({id,version:catalog.find(f=>f.id===id)!.version,reasons:resolution.reasons[id]}));
   return {files,binaryFiles,features,schemaVersion:1,catalogVersion:p.catalogVersion};
 }

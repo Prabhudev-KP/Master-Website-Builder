@@ -30,3 +30,13 @@ Approved by Dev on 28 December 2026. These are part of the product scope. Their 
 The initial build proves A04, A07 and A08 in a limited static scope. It does not advertise the full list as implemented.
 
 A11 now starts during the project creation flow. Logo import, brand name and tagline, suggested palette, appearance, typography, logo size, live preview, saved brand settings and revision-independent edits are included in the M2 scope. An independent reusable brand-kit library remains planned.
+
+### A23 — Universal Design Style Engine (approved)
+
+The complete 62-entry style catalogue has four independently evolving dimensions: 29 aesthetics, 14 layouts, 10 colour/lighting themes and 9 interaction/motion systems. The approved wizard position is after Brand Identity and before Colour System. The engine must preserve content and brand palette when changing the aesthetic. The original style remains available.
+
+- v0.0.6: typed aesthetic registry, six functional designs, intensity, category recommendation, live brand sample, component overrides, reusable Feature/Testimonial/FAQ/CTA blocks, portable JSON and selected-only static CSS.
+- v0.0.7: remaining aesthetic implementations, custom and hybrid styles, style lock, presets, comparison and style rollback.
+- v0.0.8: layout and colour engines, per-breakpoint overrides, accessibility and performance guardrails.
+- v0.0.9+: optional interaction/motion, reduced-motion support, advanced 3D/WebGL, data visualization, admin-managed registry with reviewed plugin validation.
+- Existing light/dark mode is handled by Colour System. Remaining entries are explicitly marked planned until their behaviour is implemented and tested.

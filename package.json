@@ -1,6 +1,6 @@
 {
   "name": "master-website-builder",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -18,7 +18,8 @@
     "build": "pnpm --filter @mwb/studio build",
     "test:studio": "node --experimental-strip-types --test tests/editor.browser.ts",
     "test:storage": "node --experimental-strip-types --test tests/storage.browser.ts",
-    "test:pages": "node --experimental-strip-types --test tests/pages.browser.ts"
+    "test:pages": "node --experimental-strip-types --test tests/pages.browser.ts",
+    "test:design": "node --experimental-strip-types --test tests/design.browser.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

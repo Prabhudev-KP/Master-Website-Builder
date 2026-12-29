@@ -1,0 +1,43 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import type {AddressInfo} from 'node:net';
+import {readFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {chromium} from 'playwright';
+test('style selection, live canvas overrides, reload and generated preview',async()=>{
+ const root=resolve('apps/studio/dist');
+ const server=createServer(async(req,res)=>{try{const raw=(req.url??'/').split('?')[0]!;const file=resolve(root,raw==='/'?'index.html':'.'+raw);if(!file.startsWith(root+'/')){res.writeHead(403).end();return;}res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':'text/html; charset=utf-8');res.end(await readFile(file));}catch{res.writeHead(404).end();}});
+ await new Promise<void>(ok=>server.listen(0,'127.0.0.1',ok));
+ let browser: Awaited<ReturnType<typeof chromium.launch>>|undefined;
+ try{
+  browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+  const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(12000);
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('http://127.0.0.1:'+(server.address() as AddressInfo).port);
+  await page.getByRole('button',{name:'Open sample project'}).click();
+  await page.getByRole('button',{name:'Brand settings'}).click();
+  await page.getByRole('button',{name:/Brutalism \/ Neo-Brutalism/}).click();
+  await page.getByRole('button',{name:'Browse all 62 design options'}).click();
+  await page.getByText('Immersive 3D / WebGL / Spatial Design',{exact:true}).waitFor();
+  if(process.env.MWB_SCREENSHOTS)await page.screenshot({path:process.env.MWB_SCREENSHOTS+'/design-picker.png',fullPage:true});
+  await page.getByRole('button',{name:/Save brand & open editor/}).click();
+  const frame=page.frameLocator('iframe');
+  await frame.getByText('Masala dosa',{exact:true}).click();
+  await page.getByRole('spinbutton',{name:'radius',exact:true}).fill('23');
+  await page.getByRole('spinbutton',{name:'padding',exact:true}).fill('12');
+  assert.equal(await frame.locator('article').first().evaluate(el=>getComputedStyle(el).borderRadius),'23px');
+  await page.getByRole('button',{name:'Save draft'}).click();
+  await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  await page.reload();
+  await page.getByRole('button',{name:/Copperleaf Café.*Local draft/}).click();
+  await frame.getByText('Masala dosa',{exact:true}).waitFor();
+  assert.equal(await frame.locator('article').first().evaluate(el=>getComputedStyle(el).borderRadius),'23px');
+  await page.getByRole('button',{name:'Review & export'}).click();
+  const preview=page.frameLocator('iframe[title="Generated website preview"]');
+  await preview.getByText('Masala dosa',{exact:true}).waitFor();
+  assert.equal(await preview.locator('.cards li').first().evaluate(el=>getComputedStyle(el).borderRadius),'23px');
+  assert.equal(await preview.locator('.cards li').first().evaluate(el=>getComputedStyle(el).padding),'12px');
+  assert.deepEqual(errors,[]);
+ }finally{try{await browser?.close();}finally{await new Promise<void>(ok=>server.close(()=>ok()));}}
+});

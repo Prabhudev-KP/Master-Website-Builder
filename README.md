@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.5 · 28 December 2026** · Visual workspace development underway
+**v0.0.6 · 29 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -56,6 +56,10 @@ pnpm test:browser
 pnpm test:studio
 pnpm test:storage
 pnpm test:pages
+pnpm test:design
 ```
 
 Optional: set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an existing compatible Chromium executable. See progress for remaining gates. No database, paid AI account, production deployment or payment service is required.
+
+### Design styles (v0.0.6)
+Select a visual aesthetic after Brand identity and before Colour system. Six presets are usable (Minimalism, Flat, Neo-Brutalism, Organic, Corporate, Luxury); browse all 62 catalogue entries to see the roadmap. Adjust intensity, revisit Brand settings to switch styles without replacing content, and use Component styling in the editor to override padding, border, radius, alignment and colours. Feature, Testimonial, FAQ and CTA blocks are available in Content. Style settings persist in drafts/JSON/backup and are emitted as external CSS in static exports. Older builder releases cannot read new design fields. The remaining design styles and full layout/motion engines are planned.

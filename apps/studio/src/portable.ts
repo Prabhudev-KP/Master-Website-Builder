@@ -32,37 +32,45 @@ export function toPortable(workspace:WorkspaceProject,options:ExportOptions=vali
       case 'Footer':node={type:'footer',text:item.props.text};break;
       case 'Paragraph':node={type:'paragraph',text:item.props.text};break;
       case 'Dish':node={type:'dish',name:item.props.name,description:item.props.description,priceMinor:Math.round(item.props.price*100)};break;
+      case 'Feature':node={type:'feature',title:item.props.title,description:item.props.description};break;
+      case 'Testimonial':node={type:'testimonial',quote:item.props.quote,author:item.props.author};break;
+      case 'FAQ':node={type:'faq',question:item.props.question,answer:item.props.answer};break;
+      case 'CTA':node={type:'cta',title:item.props.title,description:item.props.description,label:item.props.label,target:item.props.target};break;
       case 'Menu':{
         const source=id;
-        collections[source]={type:'menu',items:(item.props.items as TrialData['content']).map(i=>{if(i.type!=='Dish')throw new Error('Menu contains unsupported block');return {id:key(i.props.id),name:i.props.name,description:i.props.description,priceMinor:Math.round(i.props.price*100)};})};
+        collections[source]={type:'menu',items:(item.props.items as TrialData['content']).map(i=>{if(i.type!=='Dish')throw new Error('Menu contains unsupported block');return {id:key(i.props.id),...(i.props.design?{design:i.props.design}:{}),name:i.props.name,description:i.props.description,priceMinor:Math.round(i.props.price*100)};})};
         node={type:'menuList',source,title:item.props.title,columns:item.props.columns};break;
       }
     }
-    nodes[id]=node;return id;
+    nodes[id]=item.props.design?{...node,design:item.props.design}:node;return id;
   }
   const pages=pageList(workspace).map(page=>{scope=page.id;return {id:page.id,path:page.path,title:page.title,...(page.description?{description:page.description}:{}),root:page.data.content.map(convert)};});
   scope='layout';const shared:NonNullable<Project['shared']>={};
   for(const item of siteOf(workspace).layout.content){const id=convert(item);if(item.type==='Header')shared.header=id;else if(item.type==='Footer')shared.footer=id;}
 
   const requested=opts.message?['order.message']:opts.basket?['basket']:[];
-  return parseProject({schemaVersion:1,projectId:stable(workspace.id),revision:Math.max(0,Math.round(workspace.updated)),preset:presets[workspace.preset],catalogVersion:'1',title:brand.name,locale:'en-IN',currency:'INR',target:{delivery:'static',navigation:'mpa',pwa:false},requested,excluded:[],providers:{},theme:{...brand.palette,font:brand.font},branding:{name:brand.name,tagline:brand.tagline,logo:brand.logo,logoSize:brand.logoSize,mode:brand.mode},pages,...(Object.keys(shared).length?{shared}:{}),nodes,collections,...(opts.message?{order:{destination:opts.destination||undefined}}:{})});
+  return parseProject({schemaVersion:1,projectId:stable(workspace.id),revision:Math.max(0,Math.round(workspace.updated)),preset:presets[workspace.preset],catalogVersion:'1',title:brand.name,locale:'en-IN',currency:'INR',target:{delivery:'static',navigation:'mpa',pwa:false},requested,excluded:[],providers:{},theme:{...brand.palette,font:brand.font,...(brand.design?{design:brand.design}:{})},branding:{name:brand.name,tagline:brand.tagline,logo:brand.logo,logoSize:brand.logoSize,mode:brand.mode},pages,...(Object.keys(shared).length?{shared}:{}),nodes,collections,...(opts.message?{order:{destination:opts.destination||undefined}}:{})});
 }
 export function fromPortable(input:unknown):WorkspaceProject{
   const p=parseProject(input);
   if(!p.branding||p.pages.length>50||p.target.delivery!=='static'||p.target.navigation!=='mpa'||p.target.pwa||p.currency!=='INR'||p.locale!=='en-IN'||p.excluded.length||Object.keys(p.providers).length||p.requested.some(f=>!['basket','order.message'].includes(f)))throw new Error('This project uses features outside the current visual workspace.');
   const preset=(Object.entries(presets).find(([,v])=>v===p.preset)?.[0]) as Preset|undefined;if(!preset)throw new Error('Unsupported visual starter');
-  const brand=validateBrand({...p.branding,palette:{accent:p.theme.accent,secondary:p.theme.secondary??p.theme.accent,background:p.theme.background,foreground:p.theme.foreground},font:p.theme.font??'modern'});
+  const brand=validateBrand({...p.branding,palette:{accent:p.theme.accent,secondary:p.theme.secondary??p.theme.accent,background:p.theme.background,foreground:p.theme.foreground},font:p.theme.font??'modern',...(p.theme.design?{design:p.theme.design}:{})});
   function convert(id:string):TrialData['content'][number]{
-    const b=p.nodes[id]!;
+    const b=p.nodes[id]!;const styled=b.design?{design:b.design}:{};
     switch(b.type){
-      case 'header':return {type:'Header',props:{id,logo:b.logo.map(convert),navigation:b.navigation.map(convert),compact:b.compact?'yes':'no'}};
-      case 'logo':return {type:'Logo',props:{id,name:b.name}};
-      case 'navItem':return {type:'NavItem',props:{id,label:b.label,target:b.target as TrialProps['NavItem']['target']}};
-      case 'hero':return {type:'Hero',props:{id,eyebrow:b.eyebrow,title:b.title,description:b.description}};
-      case 'footer':return {type:'Footer',props:{id,text:b.text}};
-      case 'paragraph':return {type:'Paragraph',props:{id,text:b.text}};
-      case 'dish':return {type:'Dish',props:{id,name:b.name,description:b.description,price:b.priceMinor/100}};
-      case 'menuList':{const c=p.collections[b.source];if(c?.type!=='menu')throw new Error('Invalid menu collection');return {type:'Menu',props:{id,title:b.title??'Menu',columns:b.columns??'2',items:c.items.map(i=>({type:'Dish',props:{id:i.id,name:i.name,description:i.description,price:i.priceMinor/100}}))}};}
+      case 'header':return {type:'Header',props:{id,...styled,logo:b.logo.map(convert),navigation:b.navigation.map(convert),compact:b.compact?'yes':'no'}};
+      case 'logo':return {type:'Logo',props:{id,...styled,name:b.name}};
+      case 'navItem':return {type:'NavItem',props:{id,...styled,label:b.label,target:b.target as TrialProps['NavItem']['target']}};
+      case 'hero':return {type:'Hero',props:{id,...styled,eyebrow:b.eyebrow,title:b.title,description:b.description}};
+      case 'footer':return {type:'Footer',props:{id,...styled,text:b.text}};
+      case 'paragraph':return {type:'Paragraph',props:{id,...styled,text:b.text}};
+      case 'dish':return {type:'Dish',props:{id,...styled,name:b.name,description:b.description,price:b.priceMinor/100}};
+      case 'feature':return {type:'Feature',props:{id,...styled,title:b.title,description:b.description}};
+      case 'testimonial':return {type:'Testimonial',props:{id,...styled,quote:b.quote,author:b.author}};
+      case 'faq':return {type:'FAQ',props:{id,...styled,question:b.question,answer:b.answer}};
+      case 'cta':return {type:'CTA',props:{id,...styled,title:b.title,description:b.description,label:b.label,target:b.target}};
+      case 'menuList':{const c=p.collections[b.source];if(c?.type!=='menu')throw new Error('Invalid menu collection');return {type:'Menu',props:{id,...styled,title:b.title??'Menu',columns:b.columns??'2',items:c.items.map(i=>({type:'Dish',props:{id:i.id,...(i.design?{design:i.design}:{}),name:i.name,description:i.description,price:i.priceMinor/100}}))}};}
       default:throw new Error('Unsupported block: '+b.type);
     }
   }

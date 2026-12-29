@@ -1,3 +1,4 @@
+import {DesignSelectionSchema,ComponentStyleSchema} from '../design/index.ts';
 import { z } from 'zod';
 
 const id = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/);
@@ -10,22 +11,27 @@ const name = z.string().min(1).max(120);
 const money = z.number().int().min(0).max(100_000_000);
 const optionalText = z.string().max(4000);
 const png = z.string().max(500000).refine(v=>{if(v==='')return true;if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v))return false;try{return atob(v.slice(22)).startsWith('\x89PNG\r\n\x1a\n');}catch{return false;}},'Invalid PNG logo');
+const design=ComponentStyleSchema.optional();
 const block = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('heading'), text, level: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),
-  z.strictObject({ type: z.literal('paragraph'), text:optionalText }),
-  z.strictObject({ type: z.literal('header'), logo: z.array(id).max(100), navigation:z.array(id).max(100), compact:z.boolean() }),
-  z.strictObject({ type: z.literal('logo'), name:optionalText }),
-  z.strictObject({ type: z.literal('navItem'), label:optionalText, target:z.union([z.enum(['home','menu','about','none']),z.string().regex(/^page:[a-z][a-z0-9_-]{0,63}$/)]) }),
-  z.strictObject({ type: z.literal('footer'), text:optionalText }),
-  z.strictObject({ type: z.literal('hero'), eyebrow:optionalText, title:optionalText, description:optionalText }),
-  z.strictObject({ type: z.literal('dish'), name:optionalText, description:optionalText, priceMinor:money }),
-  z.strictObject({ type: z.literal('section'), children: z.array(id).max(100) }),
-  z.strictObject({ type: z.literal('projects'), source: id }),
-  z.strictObject({ type: z.literal('menuList'), source: id, title:optionalText.optional(), columns:z.enum(['1','2']).optional() }),
-  z.strictObject({ type: z.literal('contact'), email: mail, label: name }),
+  z.strictObject({ design, type: z.literal('heading'), text, level: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),
+  z.strictObject({ design, type: z.literal('paragraph'), text:optionalText }),
+  z.strictObject({ design, type: z.literal('header'), logo: z.array(id).max(100), navigation:z.array(id).max(100), compact:z.boolean() }),
+  z.strictObject({ design, type: z.literal('logo'), name:optionalText }),
+  z.strictObject({ design, type: z.literal('navItem'), label:optionalText, target:z.union([z.enum(['home','menu','about','none']),z.string().regex(/^page:[a-z][a-z0-9_-]{0,63}$/)]) }),
+  z.strictObject({ design, type: z.literal('footer'), text:optionalText }),
+  z.strictObject({ design, type: z.literal('hero'), eyebrow:optionalText, title:optionalText, description:optionalText }),
+  z.strictObject({ design, type: z.literal('dish'), name:optionalText, description:optionalText, priceMinor:money }),
+  z.strictObject({ design, type: z.literal('section'), children: z.array(id).max(100) }),
+  z.strictObject({ design, type: z.literal('projects'), source: id }),
+  z.strictObject({ design, type: z.literal('menuList'), source: id, title:optionalText.optional(), columns:z.enum(['1','2']).optional() }),
+  z.strictObject({design,type:z.literal('feature'),title:optionalText,description:optionalText}),
+  z.strictObject({design,type:z.literal('testimonial'),quote:optionalText,author:optionalText}),
+  z.strictObject({design,type:z.literal('faq'),question:optionalText,answer:optionalText}),
+  z.strictObject({design,type:z.literal('cta'),title:optionalText,description:optionalText,label:optionalText,target:z.union([z.enum(['home','none']),z.string().regex(/^page:[a-z][a-z0-9_-]{0,63}$/)])}),
+  z.strictObject({ design, type: z.literal('contact'), email: mail, label: name }),
 ]);
 const collection = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('menu'), items: z.array(z.strictObject({ id, name:optionalText, description:optionalText, priceMinor: money })).max(1000) }),
+  z.strictObject({ type: z.literal('menu'), items: z.array(z.strictObject({ id, design, name:optionalText, description:optionalText, priceMinor: money })).max(1000) }),
   z.strictObject({ type: z.literal('projects'), items: z.array(z.strictObject({ id, name, description: text })).max(1000) }),
 ]);
 
@@ -42,7 +48,7 @@ export const ProjectSchema = z.strictObject({
   requested: z.array(featureId).max(100),
   excluded: z.array(featureId).max(100),
   providers: z.record(featureId, featureId),
-  theme: z.strictObject({ accent: color, background: color, foreground: color, secondary:color.optional(), font:z.enum(['modern','classic']).optional() }),
+  theme: z.strictObject({ design:DesignSelectionSchema.optional(), accent: color, background: color, foreground: color, secondary:color.optional(), font:z.enum(['modern','classic']).optional() }),
   branding:z.strictObject({name,tagline:z.string().max(180),logo:png,logoSize:z.number().int().min(24).max(96),mode:z.enum(['light','dark'])}).optional(),
   pages: z.array(z.strictObject({ id, path: route, title: name, description:z.string().max(320).optional(), root: z.array(id).max(100) })).min(1).max(100),
   shared:z.strictObject({header:id.optional(),footer:id.optional()}).optional(),
@@ -81,7 +87,7 @@ export const ProjectSchema = z.strictObject({
   }
   p.pages.forEach(page=>page.root.forEach(key=>visit(key,0)));
   for(const type of ['header','footer'] as const){const key=p.shared?.[type];if(key){if(p.nodes[key]?.type!==type)issue('Invalid shared layout type',['shared',type]);visit(key,0);}}
-  for(const [key,b] of Object.entries(p.nodes))if(b.type==='navItem'&&b.target.startsWith('page:')&&!p.pages.some(page=>page.id===b.target.slice(5)))issue('Missing navigation page',['nodes',key,'target']);
+  for(const [key,b] of Object.entries(p.nodes))if((b.type==='navItem'||b.type==='cta')&&b.target.startsWith('page:')&&!p.pages.some(page=>page.id===b.target.slice(5)))issue('Missing navigation page',['nodes',key,'target']);
   for (const key of Object.keys(p.nodes)) if (!seen.has(key)) issue('Unreachable block', ['nodes',key]);
 });
 

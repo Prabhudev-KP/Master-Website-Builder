@@ -35,3 +35,10 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 - Status moves from planned → in progress → review → verified, or blocked with a reason. Verification requires a commit and reproducible evidence. Reopen on failed regression.
 - For each release record schema and catalogue versions, changed features, migration and rollback steps, exported artifact checksums and known limitations. Never put secrets or confidential client material in logs.
 - Review gates before hosted work: operating budget, hosting region, data ownership, retention, support expectations and incident owner. Before public plugins: distribution licenses, moderation, revocation and maintenance responsibilities.
+
+### Approved M2 extension — design engine
+- v0.0.6: component library expansion and style foundation (six presets, all 62 catalogue names).
+- v0.0.7: expand aesthetic engine, custom/hybrid, presets and comparison.
+- v0.0.8: layout and colour/lighting dimensions, responsive overrides.
+- v0.0.9+: motion and advanced rendering plugins, performance and accessibility validation; admin-managed design catalogue.
+Existing M2 storage, page and export capabilities remain in scope; the add-on does not replace subsequent functional-feature phases.

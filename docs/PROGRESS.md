@@ -1,6 +1,6 @@
-# Development progress · 28 December 2026
+# Development progress · 29 December 2026
 
-Version 0.0.5. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
+Version 0.0.6. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -48,4 +48,14 @@ Version 0.0.5. Foundation, portable export, IndexedDB storage and multi-page edi
 
 ## Next task
 
-M2: expand the visual component library and per-component styling/spacing controls, reusable section compositions, and media asset management. Then review M2 exit criteria and prepare pilot categories in M3.
+M2: verify v0.0.6 browser regression checks, then implement v0.0.7 aesthetic expansion, custom/hybrid styles, presets and comparison. Media asset management remains in M2 before exit review and M3 pilot categories.
+
+## v0.0.6 — design engine foundation
+- 62 entries across four catalogue dimensions; six implemented aesthetic presets.
+- Brand setup style selection, recommendation, intensity, original-style fallback and live sample.
+- Four reusable content blocks: Feature, Testimonial, FAQ, CTA (page destination or top).
+- Per-component style overrides, validated portable fields, static CSS generation and contrast warning.
+- Native FAQ disclosure and CTA page navigation; no new runtime JS or payment/auth dependencies.
+- Advanced design dimensions, hybrid, saved styles, locks, responsive overrides, admin registry and motion are future work.
+
+- Resume verification (29 December): typecheck, lint, all 28 unit tests, production build and demo passed. Local browser launch blocked by missing Chromium binary in the restored workspace. CI must confirm browser regression suites before release is marked verified. Build retains existing large-chunk and upstream directive warnings.

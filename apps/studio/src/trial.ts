@@ -1,6 +1,7 @@
 // The editor trial format is intentionally separate from the portable Project schema.
 import type { Data, Slot } from '@puckeditor/core';
-export type TrialProps = {
+import {ComponentStyleSchema,type ComponentStyle} from '../../../packages/design/index.ts';
+type BaseProps = {
   Header:{logo:Slot;navigation:Slot;compact:'yes'|'no'};
   Logo:{name:string};
   NavItem:{label:string;target?:'home'|'menu'|'about'|'none'|`page:${string}`};
@@ -9,7 +10,12 @@ export type TrialProps = {
   Dish:{name:string;description:string;price:number};
   Paragraph:{text:string};
   Footer:{text:string};
+  Feature:{title:string;description:string};
+  Testimonial:{quote:string;author:string};
+  FAQ:{question:string;answer:string};
+  CTA:{title:string;description:string;label:string;target:string};
 };
+export type TrialProps = {[K in keyof BaseProps]:BaseProps[K]&{design?:ComponentStyle}};
 export type TrialData = Data<TrialProps>;
 export const sample:TrialData={
   root:{props:{title:'Copperleaf Café'}},
@@ -31,7 +37,7 @@ export function validateTrial(input:unknown):TrialData {
   if(!record(input)||!Array.isArray(input.content)||!record(input.root))throw new Error('Invalid editor snapshot');
   if(input.zones && (!record(input.zones)||Object.keys(input.zones).length))throw new Error('Legacy drop zones are unsupported');
   const seen=new Set<string>();
-  const types=['Header','Logo','NavItem','Hero','Menu','Dish','Paragraph','Footer'];
+  const types=['Header','Logo','NavItem','Hero','Menu','Dish','Paragraph','Footer','Feature','Testimonial','FAQ','CTA'];
   const slots=(value:unknown,allowed:string[],depth:number)=>{
     if(!Array.isArray(value)||value.length>100||depth>12)throw new Error('Invalid component slot');
     for(const item of value){
@@ -39,6 +45,7 @@ export function validateTrial(input:unknown):TrialData {
       const p=item.props;
       if(typeof p.id!=='string'||p.id.length>120||seen.has(p.id)||!p.id||seen.size>=1000)throw new Error('Duplicate or invalid component ID');
       seen.add(p.id);
+      if(p.design!==undefined)ComponentStyleSchema.parse(p.design);
       const requireStrings=(keys:string[])=>{for(const k of keys)if(!str(p[k]))throw new Error('Invalid field '+k);};
       switch(item.type){
         case 'Header':if(!['yes','no'].includes(String(p.compact)))throw new Error('Invalid header setting');slots(p.logo,['Logo'],depth+1);slots(p.navigation,['NavItem'],depth+1);break;
@@ -47,6 +54,10 @@ export function validateTrial(input:unknown):TrialData {
         case 'Hero':requireStrings(['eyebrow','title','description']);break;
         case 'Menu':requireStrings(['title']);if(!['1','2'].includes(String(p.columns)))throw new Error('Invalid columns');slots(p.items,['Dish'],depth+1);break;
         case 'Dish':requireStrings(['name','description']);if(typeof p.price!=='number'||!Number.isFinite(p.price)||p.price<0||p.price>1e6)throw new Error('Invalid price');break;
+        case 'Feature':requireStrings(['title','description']);break;
+        case 'Testimonial':requireStrings(['quote','author']);break;
+        case 'FAQ':requireStrings(['question','answer']);break;
+        case 'CTA':requireStrings(['title','description','label','target']);if(!['home','none'].includes(String(p.target))&&!/^page:[a-z][a-z0-9_-]{0,63}$/.test(String(p.target)))throw new Error('Invalid CTA destination');break;
         case 'Footer':case 'Paragraph':requireStrings(['text']);break;
       }
     }

@@ -105,3 +105,6 @@ No generated site can be guaranteed attack-proof. Use a risk-based checklist map
 ## Primary references
 
 [Puck editor](https://puckeditor.com/docs) · [Astro islands](https://docs.astro.build/en/concepts/islands/) · [WCAG 2.2](https://www.w3.org/TR/WCAG22/) · [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) · [SSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) · [File upload safety](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
+
+### Design engine v0.0.6
+`packages/design/index.ts` owns the registry, versioned strict schemas, token resolution, and safe CSS serialization. Optional `theme.design` and per-block `design` fields preserve existing project compatibility with the updated reader. Menu collection items carry independent overrides. Studio and exporter share token resolution; static output emits only declarations for nodes in the chosen project, without inline style or extra JavaScript. Older readers reject new fields, so retain pre-upgrade backups. Six aesthetics are functional; the other catalogue options are not yet implemented (except existing light/dark mode in Colour System). The initial controls cover padding, radius, border width, text alignment and foreground/background.

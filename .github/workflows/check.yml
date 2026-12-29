@@ -33,5 +33,11 @@ jobs:
           pnpm --dir "$RUNNER_TEMP/mwb-v15" install --frozen-lockfile
           pnpm --dir "$RUNNER_TEMP/mwb-v15" preview:html
           echo "MWB_ROLLBACK_PREVIEW=$RUNNER_TEMP/mwb-v15/apps/studio/preview-dist/Master-Website-Builder-v0.0.15-preview.html" >> "$GITHUB_ENV"
+      - name: Build pinned v0.0.20 extension rollback reference
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/mwb-v20" 8eabd1e335ffcee7901fbdd73f61a0d21660c597
+          pnpm --dir "$RUNNER_TEMP/mwb-v20" install --frozen-lockfile
+          pnpm --dir "$RUNNER_TEMP/mwb-v20" preview:html
+          echo "MWB_EXTENSION_PREVIEW=$RUNNER_TEMP/mwb-v20/apps/studio/preview-dist/Master-Website-Builder-v0.0.20-preview.html" >> "$GITHUB_ENV"
       - run: pnpm test:m2
       - run: pnpm demo

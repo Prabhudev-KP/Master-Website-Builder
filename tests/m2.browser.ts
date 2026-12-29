@@ -6,10 +6,10 @@ import {pathToFileURL} from 'node:url';
 import {chromium,type Page} from 'playwright';
 import {newProject,type Preset,type WorkspaceProject} from '../apps/studio/src/projects.ts';
 import {defaultBrand} from '../apps/studio/src/branding.ts';
-import {layoutIds,lightingIds,presetIds,groupModes,defaultGroup} from '../packages/design/index.ts';
+import {layoutIds,lightingIds,presetIds,groupModes,defaultGroup,defaultPlacement,geometryOf,defaultWrap,withWrap} from '../packages/design/index.ts';
 import {defaultImage,assetPath,type MediaAsset} from '../packages/media/index.ts';
 import {toPortable,previewHTML,buildWebsite} from '../apps/studio/src/portable.ts';
-import {groupSelection,layerEntries} from '../apps/studio/src/layers.ts';
+import {groupSelection,layerEntries,updatePlacement} from '../apps/studio/src/layers.ts';
 import {makeBackup,parseBackup} from '../apps/studio/src/storage.ts';
 import {brandSnapshot,sectionSnapshot,insertSection,libraryBackup,parseLibraryBackup,type SectionEntry,type ReuseLibrary} from '../apps/studio/src/reuse.ts';
 import {duplicatePage} from '../apps/studio/src/transactions.ts';
@@ -128,5 +128,55 @@ test('M2 clean-profile recovery, cross-slot keyboard move, actual previous-relea
   assert.deepEqual(contentOf(parseBackup(JSON.parse(final.toString()))[0]!),contentOf(parseBackup(JSON.parse(initial.toString()))[0]!));
   const build=await buildWebsite(toPortable(parseBackup(JSON.parse(final.toString()))[0]!));assert.ok(build.manifest.files.length>0);
   await c.close();
+ }finally{await browser.close();}
+});
+
+// Acceptance fixture combines the extension geometry, wrap, hidden assets,
+// nested composition, shared layouts and multi-page data in one real backup.
+test('M2 extension integrated recovery across v0.0.20 and current release preserves compositing and exported pages',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8')),file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const previous=process.env.MWB_EXTENSION_PREVIEW;assert.ok(previous,'Provide pinned v0.0.20 standalone build');
+ const {p:original,library}=recoveryFixture();
+ const group=original.data.content.find(b=>b.type==='Group');assert.ok(group&&group.type==='Group');
+ group.props.layout={...defaultGroup,mode:'canvas'};
+ group.props.children.push({type:'Paragraph',props:{id:'overlay-text',text:'Readable overlay text'}});
+ original.data=updatePlacement(original.data,'public-photo',{...defaultPlacement,x:10,y:32,width:50,height:160,z:1,opacity:75,blend:'screen'});
+ original.data=updatePlacement(original.data,'overlay-text',{...defaultPlacement,x:10,y:32,width:50,height:100,z:2,blend:'multiply',tablet:{...geometryOf(defaultPlacement),x:12,y:48,width:60,height:100},mobile:{...geometryOf(defaultPlacement),x:5,y:80,width:90,height:80}});
+ // Root-level normal-flow text with a separate wrapping block.
+ original.data.content.push({type:'Image',props:{...defaultImage,id:'wrap-photo',assetId:asset.id,alt:'Wrapped photograph'}},{type:'Paragraph',props:{id:'wrap-caption',text:'Text beside a wrapped image. '.repeat(12)}});
+ original.data=updatePlacement(original.data,'wrap-photo',withWrap({...defaultPlacement,width:30},{...defaultWrap,mode:'square'}));
+ // A second copy of the complete composition uses fresh layer IDs and shared media.
+ const p=duplicatePage(original,'home','/composition','Composition').project;
+ const initial=Buffer.from(JSON.stringify(makeBackup([p]))),lib=Buffer.from(JSON.stringify(libraryBackup(library)));
+ const canonical=contentOf(parseBackup(JSON.parse(initial.toString()))[0]!);
+ const browser=await launch();
+ try{
+  let saved=initial,savedLibrary=lib;
+  for(const release of [file,previous,file]){
+   const ctx=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});
+   const page=await ctx.newPage();page.setDefaultTimeout(20000);
+   const errors:string[]=[],requests:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+   savedLibrary=Buffer.from(await restore(page,release,saved,savedLibrary));
+   await page.getByRole('button',{name:'Review & export'}).click();
+   const frame=page.frameLocator('iframe[title="Generated website preview"]');
+   const overlay=frame.locator('#overlay-text'),image=frame.locator('#public-photo'),wrap=frame.locator('#wrap-photo');
+   await overlay.waitFor();await image.waitFor();
+   assert.equal(await overlay.evaluate(e=>getComputedStyle(e).mixBlendMode),'multiply');
+   assert.equal(await image.evaluate(e=>getComputedStyle(e).opacity),'0.75');
+   assert.equal(await wrap.evaluate(e=>getComputedStyle(e).cssFloat),'left');
+   const a=await overlay.boundingBox(),b=await image.boundingBox();assert.ok(a&&b);assert.ok(Math.abs(a.x-b.x)<2&&Math.abs(a.y-b.y)<2);
+   await page.getByRole('button',{name:'Mobile',exact:true}).click();
+   for(let n=0;n<40;n++){if(await overlay.evaluate(e=>getComputedStyle(e).top)==='80px')break;await new Promise(ok=>setTimeout(ok,100));}
+   assert.equal(await overlay.evaluate(e=>getComputedStyle(e).top),'80px');assert.equal(await image.evaluate(e=>getComputedStyle(e).position),'static');assert.equal(await wrap.evaluate(e=>getComputedStyle(e).cssFloat),'none');
+   await page.getByRole('button',{name:'← Back to editor'}).click();
+   saved=Buffer.from(await inspect(page));
+   const restored=parseBackup(JSON.parse(saved.toString()))[0]!;
+   assert.deepEqual(contentOf(restored),canonical);
+   assert.deepEqual(parseLibraryBackup(JSON.parse(savedLibrary.toString())).entries,library.entries);
+   const generated=await buildWebsite(toPortable(restored));
+   const zip=unzipSync(generated.zip);assert.ok(zip['composition/index.html']);assert.ok(zip['story/index.html']);assert.ok(zip[assetPath(asset)]);assert.ok(!zip[assetPath(privateAsset)]);
+   assert.match(strFromU8(zip['composition/index.html']!),/Readable overlay text/);
+   assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);await ctx.close();
+  }
  }finally{await browser.close();}
 });

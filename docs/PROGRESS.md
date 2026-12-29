@@ -1,6 +1,6 @@
 # Development progress · 29 December 2026
 
-Version 0.0.13. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
+Version 0.0.14 (verification pending). Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -10,7 +10,7 @@ Version 0.0.13. Foundation, portable export, IndexedDB storage and multi-page ed
 | M1.3 | Verified static proof | Three independent static outputs. Browser verifies basket totals, no unexpected requests, 320/390/768/1440 layouts, and removal of unused code. |
 | M1.4 | Verified trial | Controlled snapshot history, explicit keyboard-accessible sibling movement, nested editing, pointer reorder, mobile header override and local restore passed. |
 | M1.5 | Verified | Passing CI recorded in Notion and ROADMAP.md. Puck retained provisionally for M2 with the command adapter. |
-| M2 | In progress · v0.0.13 | See release verification and the remaining three proposed M2 releases. See ROADMAP.md for complete sub-version history and the exit gates. |
+| M2 | In progress · v0.0.14 | See release verification and the remaining two proposed M2 releases. See ROADMAP.md for complete sub-version history and the exit gates. |
 
 ## v0.0.2 scope and limits (historical)
 
@@ -48,7 +48,7 @@ Version 0.0.13. Foundation, portable export, IndexedDB storage and multi-page ed
 
 ## Next task
 
-M2 next: v0.0.14 safe cloning/authoring transactions, v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion assessment. Future numbering is provisional; do not mark milestones complete until acceptance gates pass.
+M2 next after v0.0.14 verification: v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion assessment. Future numbering is provisional; do not mark milestones complete until acceptance gates pass.
 
 ## v0.0.6 — design engine foundation
 - 62 entries across four catalogue dimensions; six implemented aesthetic presets.
@@ -111,3 +111,9 @@ M2 next: v0.0.14 safe cloning/authoring transactions, v0.0.15 structural layout 
 - Dev requested a lightweight HTML preview only, not expensive standalone visual recreations. Build app bundle and link it, with no extra screenshot generation. Next v0.0.14 safe cloning and authoring transactions once verified.
 
 - Verified application [commit 59fa406](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/59fa4061db288d308aae90c249f40cce9cce6da8) and [CI run 52463435780](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52463435780): frozen installation, typecheck, lint, 41 unit tests, all six browser suites including 4 standalone preview journeys, production build, standalone build and demo passed. [Interactive v0.0.13 preview](https://chatgpt.com/library?file_id=libfile_814bb8c12b2881919cb46a17a6932310&account_id=personal), SHA-256 `ebd7631b4b68085e2e109f3f7a1a48b181c706e8cc2c86904fe6a2ccfe1b5848`. Prior previews retained. Portable schema/catalog versions unchanged; project backup contains optional section links, library backup is separate. Backup both before rollback; older editor does not preserve linked metadata. No production hosting. Next v0.0.14.
+
+## v0.0.14 — safe cloning and authoring transactions
+- Dashboard Duplicate now offers privacy-safe structure-only clone as the primary action, and explicit full copy for approved local content/recovery. Structure clone preserves supported component shapes/styles/internal page topology, strips original brand, content, logo, media, prices, page names/URLs/descriptions, library links, source IDs and ordering/contact options; placeholders and fresh IDs. Full copy intentionally retains content and options. Project display name is independent of website branding.
+- Archive/restore is a revision-checked IndexedDB metadata update; archived projects are hidden from active list, remain in project backups, count toward the 500-project cap, and can be restored. Permanent deletion retains explicit confirmation. No change to DB version or portable/catalog schema.
+- Duplicated pages have fresh component IDs. Shared layout detach materializes independent local header/footer copies on each page, preserving existing page content and links. Compound operations validate the complete project before committing. Undo/redo across page scopes covers page creation/deletion/rename, shared detach, linked sections, brand kits, media and export preferences, within the open editor session. Up to 50 snapshots per stack / 24M serialized characters per stack; older history evicted, oversized states clear affected history. Library-wide template edits and dashboard operations are not editor history; archive is independently reversible. History does not persist across reopening/refresh.
+- Local tests cover privacy preservation, internal route remapping, clone export, metadata/backup and layout detach. Browser regression covers undo page deletion, redo, detach/undo, rename, archival recovery after reload and safe clone. Next v0.0.15 structural layout and inspector after verification.

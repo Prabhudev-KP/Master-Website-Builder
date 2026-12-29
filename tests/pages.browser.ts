@@ -80,6 +80,16 @@ test('page management, shared layout editing, preview navigation and real export
   await page.getByRole('button',{name:'Delete page',exact:true}).click();
   await page.getByRole('button',{name:'Confirm page deletion'}).click();
   assert.equal(await page.getByLabel('Active page').locator('option').count(),3);
+  await page.getByRole('button',{name:'↶ Undo',exact:true}).click();
+  assert.equal(await page.getByLabel('Active page').locator('option').count(),4);
+  await page.getByRole('button',{name:'↷ Redo',exact:true}).click();
+  assert.equal(await page.getByLabel('Active page').locator('option').count(),3);
+  await page.getByRole('button',{name:'Pages & layout'}).click();
+  await page.getByRole('button',{name:'Detach shared layout',exact:true}).click();
+  await page.getByRole('button',{name:'Confirm detach layout'}).click();
+  assert.equal(await page.getByLabel('Active page').locator('option').count(),2);
+  await page.getByRole('button',{name:'↶ Undo',exact:true}).click();
+  assert.equal(await page.getByLabel('Active page').locator('option').count(),3);
   await page.getByRole('button',{name:'← Projects'}).click();
   await page.getByLabel('Import project JSON').setInputFiles({name:'website.json',mimeType:'application/json',buffer:jsonBytes});
   await page.getByRole('button',{name:'Review & export'}).click();

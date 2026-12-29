@@ -89,3 +89,6 @@ Review & export now checks generated local routes, anchors and assets, duplicate
 
 ### Reusable library (v0.0.13)
 Open **Reusable library** in the editor. Save a section or brand kit, then choose it from another project. Structure-only is the default; opt in only for approved text/prices or brand logo. Page links and image references are removed. Linked sections can be explicitly refreshed or detached. Refreshing replaces local section edits; applying a kit replaces styling without renaming the target. Download a separate library backup in addition to your project backup. The library is local and does not enter exported websites.
+
+### Safe cloning and project recovery (v0.0.14)
+Choose **Duplicate → Clone structure only** to reuse layout without source content, identifiers, media or order/contact settings. **Confirm full copy** explicitly copies the local draft and all its content/settings. Rename changes the workspace label, not public branding. Archive hides an editable draft from active projects; use Archived projects to restore it. Permanent deletion still requires confirmation. Undo/redo within an open editor now restores complete project snapshots across page scopes, including page deletion and detached layouts. It is bounded and session-only; download backups for durable recovery.

@@ -215,3 +215,36 @@ test('reusable sections and brand kits persist across projects and allow explici
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('safe clone, workspace rename, archive and restore survive reload',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(12000);
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  await page.getByRole('button',{name:'Open sample project'}).click();
+  await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'← Projects'}).click();
+  await page.getByRole('button',{name:'Duplicate Copperleaf Café'}).click();
+  await page.getByRole('button',{name:'Clone structure only'}).click();
+  await page.getByRole('button',{name:/Untitled clone.*Local draft.*Draft saved locally/}).waitFor();
+  await page.getByRole('button',{name:/Untitled clone.*Local draft/}).click();
+  await page.frameLocator('iframe').getByRole('heading',{name:'Section headline'}).waitFor();
+  assert.equal(await page.frameLocator('iframe').getByText('Masala dosa',{exact:true}).count(),0);
+  await page.getByRole('button',{name:'← Projects'}).click();
+  await page.getByRole('button',{name:'Rename Untitled clone'}).click();await page.getByLabel('Project name',{exact:true}).fill('Client template');
+  await page.getByRole('button',{name:'Save project name'}).click();
+  await page.getByRole('button',{name:/Client template.*Local draft/}).waitFor();
+  await page.getByRole('button',{name:'Archive Client template'}).click();
+  await page.getByText('Project archived. You can restore it from Archived projects.').waitFor();
+  await page.reload();assert.equal(await page.getByRole('button',{name:/Client template.*Local draft/}).count(),0);
+  await page.getByRole('button',{name:'Archived projects',exact:true}).click();
+  await page.getByRole('button',{name:'Restore Client template'}).click();
+  await page.getByText('Project restored to active projects.').waitFor();
+  await page.getByRole('button',{name:'Active projects',exact:true}).click();
+  await page.getByRole('button',{name:/Client template.*Local draft/}).click();
+  await page.frameLocator('iframe').getByRole('heading',{name:'Section headline'}).waitFor();
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

@@ -1,3 +1,4 @@
+import {detachSharedLayout,duplicatePage} from './transactions.ts';
 import {useEffect,useRef,useState} from 'react';
 import type {WorkspaceProject} from './projects.ts';
 import {validateProject} from './projects.ts';
@@ -8,7 +9,7 @@ export function PagePanel({project,onApply,onClose}:{project:WorkspaceProject;on
  const dialog=useRef<HTMLDivElement>(null);useEffect(()=>{const prior=document.activeElement as HTMLElement|null;dialog.current?.querySelector('button')?.focus();return ()=>prior?.focus();},[]);
  const pages=pageList(project),site=siteOf(project);
  const [editing,setEditing]=useState<string>('new');
- const [title,setTitle]=useState(''),[path,setPath]=useState(''),[description,setDescription]=useState(''),[error,setError]=useState(''),[confirm,setConfirm]=useState(false);
+ const [title,setTitle]=useState(''),[path,setPath]=useState(''),[description,setDescription]=useState(''),[error,setError]=useState(''),[confirm,setConfirm]=useState(false),[detachConfirm,setDetachConfirm]=useState(false);
  const layoutEnabled=site.layout.content.length>0;
  function select(id:string){setEditing(id);setConfirm(false);setError('');const p=pages.find(x=>x.id===id);setTitle(p?.title??'');setPath(p?.path??'');setDescription(p?.description??'');}
  function apply(next:WorkspaceProject,scope:string){try{onApply(validateProject(next),scope);onClose();}catch(e){setError(e instanceof Error?e.message:'Unable to save pages');}}
@@ -17,7 +18,9 @@ export function PagePanel({project,onApply,onClose}:{project:WorkspaceProject;on
    else if(editing==='home')apply({...project,site:{...site,home:{...site.home,title:title.trim(),description}}},'home');
    else apply({...project,site:{...site,pages:site.pages.map(p=>p.id===editing?{...p,title:title.trim(),path:path.trim(),description}:p)}},editing);
  }
- function duplicate(){const p=pages.find(x=>x.id===editing);if(!p)return;let i=1;let url='/'+slug(p.title)+'-copy';while(pages.some(x=>x.path===url))url='/'+slug(p.title)+'-copy-'+(++i);const id=pageId();apply({...project,site:{...site,pages:[...site.pages,{...structuredClone(p),id,path:url,title:(p.title.slice(0,110)+' copy') }]}},id);}
+ function duplicate(){const p=pages.find(x=>x.id===editing);if(!p)return;let i=1;let url='/'+slug(p.title)+'-copy';while(pages.some(x=>x.path===url))url='/'+slug(p.title)+'-copy-'+(++i);try{const next=duplicatePage(project,p.id,url,p.title.slice(0,110)+' copy');apply(next.project,next.id);}catch(e){setError(e instanceof Error?e.message:'Page duplication failed');}}
+ function detach(){try{apply(detachSharedLayout(project),'home');}catch(e){setError(e instanceof Error?e.message:'Could not detach shared layout');}}
+
  function enableLayout(){
    const next=useSharedLayout(project);const layout=next.site!.layout;
    if(!layout.content.some(n=>n.type==='Header'))layout.content.unshift({type:'Header',props:{id:'shared-header',logo:[{type:'Logo',props:{id:'shared-logo',name:project.brand.name}}],navigation:[],compact:'yes'}});
@@ -33,7 +36,7 @@ export function PagePanel({project,onApply,onClose}:{project:WorkspaceProject;on
  return <div ref={dialog} className="pages-panel" role="dialog" aria-modal="true" aria-label="Pages and shared layout" onKeyDown={e=>{if(e.key==='Escape')onClose();}}>
    <div className="pages-panel-head"><div><h2>Pages & layout</h2><p className="muted">Manage routes and shared website components.</p></div><button className="secondary" onClick={onClose}>Close</button></div>
    <div className="pages-panel-grid"><div className="page-tree"><button className={editing==='new'?'selected':''} onClick={()=>select('new')}>+ New page</button>{pages.map(p=><button key={p.id} className={editing===p.id?'selected':''} onClick={()=>select(p.id)}><b>{p.title}</b><small>{p.path}</small></button>)}
-    <div className="shared-controls"><h3>Shared layout</h3><p className="muted">Edit the shared header and footer once; they appear on every exported page.</p>{!layoutEnabled?<button className="secondary" onClick={enableLayout}>Enable shared header & footer</button>:<><button className="secondary" onClick={()=>{onApply(project,'layout');onClose();}}>Edit shared layout</button><button className="secondary" onClick={syncLinks}>Add missing page links</button></>}</div>
+    <div className="shared-controls"><h3>Shared layout</h3><p className="muted">Edit the shared header and footer once; they appear on every exported page.</p>{!layoutEnabled?<button className="secondary" onClick={enableLayout}>Enable shared header & footer</button>:<><button className="secondary" onClick={()=>{onApply(project,'layout');onClose();}}>Edit shared layout</button><button className="secondary" onClick={syncLinks}>Add missing page links</button><button className="secondary" onClick={()=>setDetachConfirm(true)}>Detach shared layout</button>{detachConfirm&&<div className="delete-confirm"><p>Make independent header and footer copies on every page? This can be undone in the editor.</p><button className="primary" onClick={detach}>Confirm detach layout</button><button className="secondary" onClick={()=>setDetachConfirm(false)}>Cancel</button></div>}</>}</div>
    </div>
    <form className="page-form" onSubmit={e=>{e.preventDefault();submit();}}><h3>{editing==='new'?'Create a page':'Page settings'}</h3><label>Page title<input required maxLength={120} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();submit();}}} value={title} onChange={e=>{setTitle(e.target.value);if(editing==='new')setPath('/'+slug(e.target.value));}} placeholder="About us"/></label>
    <label>Page URL<input required maxLength={180} disabled={editing==='home'} value={path} onChange={e=>setPath(e.target.value)} placeholder="/about"/></label><small>Use lowercase letters, numbers, hyphens and optional nested paths.</small>

@@ -1,0 +1,42 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {defaultBrand} from '../apps/studio/src/branding.ts';
+import {newProject,validateProject,moveChoices} from '../apps/studio/src/projects.ts';
+import {cloneStructure,duplicatePage,detachSharedLayout,renameProject,projectLabel,historyEntry,pushHistory,type HistoryEntry} from '../apps/studio/src/transactions.ts';
+import {pageList,siteOf,useSharedLayout} from '../apps/studio/src/pages.ts';
+import {makeBackup,parseBackup} from '../apps/studio/src/storage.ts';
+import {toPortable,buildWebsite} from '../apps/studio/src/portable.ts';
+test('safe structural clone removes identifying content, contact preferences, paths and media while mapping internal navigation',async()=>{
+ const p=newProject('cafe',{...defaultBrand,name:'Confidential brand',tagline:'Confidential tagline'});
+ const a=duplicatePage(p,'home','/confidential-path','Confidential page').project;
+ a.exportOptions={basket:true,message:true,destination:'919876543210'};
+ const page=pageList(a)[1]!;
+ const header=a.data.content.find(b=>b.type==='Header')!;
+ if(header.type!=='Header')throw Error();
+ header.props.navigation=[{type:'NavItem',props:{id:'secret-nav',label:'Confidential route',target:'page:'+page.id as `page:${string}`}}];
+ a.projectName='Confidential workspace';
+ const cloned=cloneStructure(a);assert.notEqual(cloned.id,a.id);
+ assert.equal(cloned.projectName,'Untitled clone');assert.equal(cloned.brand.logo,'');assert.deepEqual(cloned.exportOptions,{basket:false,message:false,destination:''});
+ assert.ok(!JSON.stringify(cloned).includes('Confidential'));assert.ok(!JSON.stringify(cloned).includes('confidential-path'));assert.ok(!JSON.stringify(cloned).includes('919876543210'));
+ const targetPage=pageList(cloned)[1]!;assert.notEqual(targetPage.id,page.id);assert.equal(targetPage.path,'/page-1');
+ const h=cloned.data.content.find(b=>b.type==='Header')!;if(h.type!=='Header')throw Error();
+ assert.equal(h.props.navigation[0]!.type,'NavItem');const nav=h.props.navigation[0]!;if(nav.type!=='NavItem')throw Error();assert.equal(nav.props.target,'page:'+targetPage.id);
+ const oldIds=new Set(moveChoices(a.data).map(x=>x.id));assert.ok(moveChoices(cloned.data).every(x=>!oldIds.has(x.id)));
+ await buildWebsite(toPortable(cloned));assert.equal(a.brand.name,'Confidential brand');
+});
+test('detach shared layout into independent components on all pages, with fresh IDs and no mutation',async()=>{
+ const p=newProject('cafe',defaultBrand);const withPage=duplicatePage(p,'home','/about','About').project;
+ const original=useSharedLayout(withPage),detached=detachSharedLayout(original);
+ assert.equal(siteOf(detached).layout.content.length,0);assert.equal(siteOf(original).layout.content.length,2);
+ const headerIds=pageList(detached).map(page=>page.data.content[0]!.props.id);
+ assert.equal(new Set(headerIds).size,2);assert.ok(pageList(detached).every(page=>page.data.content[0]?.type==='Header'&&page.data.content.at(-1)?.type==='Footer'));
+ await buildWebsite(toPortable(detached));
+});
+test('project labels, archive status and backups do not affect portable identity; history budget is bounded',()=>{
+ const p=newProject('blank',defaultBrand),named=renameProject(p,'Internal workspace label'),archived=validateProject({...named,archived:true});
+ assert.equal(projectLabel(archived),'Internal workspace label');assert.equal(toPortable(archived).title,p.brand.name);
+ assert.deepEqual(parseBackup(JSON.parse(JSON.stringify(makeBackup([archived])))),[archived]);
+ assert.throws(()=>validateProject({...archived,archived:'yes'}));assert.throws(()=>renameProject(p,' '));
+ const stack:HistoryEntry[]=[];for(let i=0;i<60;i++)pushHistory(stack,historyEntry(p,'home'));assert.equal(stack.length,50);
+ pushHistory(stack,{project:p,scope:'home',size:25_000_000});assert.equal(stack.length,0);
+});

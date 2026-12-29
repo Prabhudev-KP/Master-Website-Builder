@@ -1,6 +1,6 @@
 # Delivery plan and model handoff
 
-**29 December 2026 · Current application release v0.0.13 · M0 complete, M1 verified, M2 in progress.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
+**29 December 2026 · Current application release v0.0.14 (verification pending) · M0 complete, M1 verified, M2 in progress.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
 
 ## Milestones
 
@@ -27,7 +27,7 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 
 ## Model handoff prompt
 
-> Work on Prabhudev-KP/Master-Website-Builder. Read README.md and docs/PRD.md, CATALOG.md, ARCHITECTURE.md, ADDONS.md, PROGRESS.md and ROADMAP.md. Check current GitHub main/tree and Notion tracker. The latest verified application release is v0.0.13. M1 is completed and M2 is in progress. Begin v0.0.14 (safe cloning and authoring transactions). Do not skip unfinished M2 acceptance items or assume future capabilities work. Preserve existing projects, portable schema compatibility, offline operation and selected-only exports. Use synthetic fixtures and implement one scoped release at a time. Run typecheck, lint, unit tests, production build, browser regression suites, standalone preview and demo. At every release update the version, feature delta, tests/CI, source commit, release preview and checksum, decisions, limits, rollback notes and next milestone in PROGRESS.md and the Notion tracker; keep ROADMAP.md's release rows current. Build the standalone HTML preview directly from the app; provide the lightweight file link at each release, avoiding separate generated screenshot/UI recreations. If tests or user verification fail, mark the release blocked and fix before proceeding. Never silently enable paid providers, production deployment, accounts or keys. If Notion or Library is unavailable, report the unsynced item explicitly.
+> Work on Prabhudev-KP/Master-Website-Builder. Read README.md and docs/PRD.md, CATALOG.md, ARCHITECTURE.md, ADDONS.md, PROGRESS.md and ROADMAP.md. Check current GitHub main/tree and Notion tracker. The latest verified application release is v0.0.13; v0.0.14 is implemented and awaiting verification. M1 is completed and M2 is in progress. After verification, begin v0.0.15 (structural layout and inspector). Do not skip unfinished M2 acceptance items or assume future capabilities work. Preserve existing projects, portable schema compatibility, offline operation and selected-only exports. Use synthetic fixtures and implement one scoped release at a time. Run typecheck, lint, unit tests, production build, browser regression suites, standalone preview and demo. At every release update the version, feature delta, tests/CI, source commit, release preview and checksum, decisions, limits, rollback notes and next milestone in PROGRESS.md and the Notion tracker; keep ROADMAP.md's release rows current. Build the standalone HTML preview directly from the app; provide the lightweight file link at each release, avoiding separate generated screenshot/UI recreations. If tests or user verification fail, mark the release blocked and fix before proceeding. Never silently enable paid providers, production deployment, accounts or keys. If Notion or Library is unavailable, report the unsynced item explicitly.
 
 ## Operating record
 
@@ -49,7 +49,7 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 
 ### M2 — visual studio (current)
 
-**Working baseline: v0.0.13.** Twelve releases delivered in M2 (v0.0.2–v0.0.13 inclusive). Three more are provisionally scheduled (v0.0.14–v0.0.16), for 15 M2 releases total if no additional fixes/splits are required. M2 is not complete merely because a version number is reached.
+**Working baseline: v0.0.13.** Twelve releases delivered in M2 (v0.0.2–v0.0.13 inclusive). v0.0.14 is implemented pending verification; two more are provisionally scheduled (v0.0.15–v0.0.16), for 15 M2 releases total if no additional fixes/splits are required. M2 is not complete merely because a version number is reached.
 
 | Release | State | Features delivered / planned | Verification or exit gate |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 | v0.0.11 | Verified | Project media library, optimisation, asset reuse, image block, alt/caption/fit, reference-safe delete, selected assets export | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/10fca7b72cf811ce1315ad50eb3ee489e4bc86ba) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52448278670) |
 | v0.0.12 | Verified | Static quality report and export gate, compressed budgets, route/asset checks, contrast, keyboard skip link, measured viewport overflow | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/0cb57bf421a0bb31f7515174b5eda38fd822a943) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52461110956) |
 | v0.0.13 | Verified · current | Reusable sections and brand style kits, save, insert, detach, explicit refresh, update templates, IndexedDB persistence and library backup | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/59fa4061db288d308aae90c249f40cce9cce6da8) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52463435780) |
-| v0.0.14 | Planned · next | Safe structural cloning, project rename/archive/recovery, shared layout detach and stronger reversible transactions | A12/A02/P01, no secret/customer data carry-over by default, restore and undo tests |
+| v0.0.14 | Implemented · verification pending | Safe structural cloning, project rename/archive/recovery, shared layout detach and stronger reversible transactions | A12/A02/P01, no secret/customer data carry-over by default, restore and undo tests |
 | v0.0.15 | Planned | Finish structural layout and inspector/layer gaps: sidebar/dashboard layout, bounded grid/flex grouping, visibility/lock and keyboard moves in supported scopes | P04/P05; responsive fallback, stable IDs, invalid nesting rejected |
 | v0.0.16 | Planned | M2 completion review and release candidate: verify previous gaps, clean checkout, rollback/restore and regression checklist | M2 exit evidence, user review, recorded unresolved/deferred items; no production launch |
 

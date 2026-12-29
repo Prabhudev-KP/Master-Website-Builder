@@ -54,6 +54,7 @@ test('IndexedDB migration, autosave, full backup, clean-profile restore, conflic
    assert.match(JSON.stringify(conflict),/Second writer/);
    await other.getByRole('button',{name:'← Projects'}).click();
    await other.getByRole('button',{name:'Duplicate Migration Café'}).click();
+   await other.getByRole('button',{name:'Confirm full copy'}).click();
    await other.getByText('Project duplicated as an independent draft.').waitFor();
    await other.getByRole('button',{name:/Migration Café.*Local draft.*Draft saved locally/}).waitFor();
    await other.close();

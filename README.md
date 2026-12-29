@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.9 · 29 December 2026** · Visual workspace development underway
+**v0.0.10 · 29 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -74,3 +74,7 @@ Create a standalone release preview with `pnpm preview:html` and verify it with 
 ### Project creation hotfix (v0.0.9)
 
 Create & open editor and Save brand & open editor now run directly from their buttons rather than relying on native form submission, which restricted embedded previews may block. Brand name and tagline also support Enter. Motion remains the next development milestone.
+
+### Motion and interaction studio (v0.0.10)
+
+The brand setup adds entrance (fade, rise, gentle zoom, kinetic headline), hover/press/underline feedback and optional CSS view-timeline card entry. Replay the entrance in the brand preview. All effects honor prefers-reduced-motion and unsupported scroll timelines remain static. The same bounded CSS runs in the editor and static export, without motion JavaScript or third-party requests. Palette contrast checks and the motion CSS size are visible; these are limited checks, not full accessibility or performance certification. Advanced parallax, WebGL, gamification and full scrollytelling remain planned.

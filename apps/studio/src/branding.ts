@@ -1,6 +1,6 @@
-import {DesignSelectionSchema,designStudioSchema,LayoutSchema,LightingSchema,type LayoutId,type LightingId,type DesignSelection,type DesignStudio} from '../../../packages/design/index.ts';
+import {DesignSelectionSchema,designStudioSchema,LayoutSchema,LightingSchema,MotionSchema,type Motion,type LayoutId,type LightingId,type DesignSelection,type DesignStudio} from '../../../packages/design/index.ts';
 export type Palette={accent:string;secondary:string;background:string;foreground:string};
-export type Brand={name:string;tagline:string;logo:string;logoSize:number;palette:Palette;font:'modern'|'classic';mode:'light'|'dark';design?:DesignSelection;designStudio?:DesignStudio;layout?:LayoutId;lighting?:LightingId};
+export type Brand={name:string;tagline:string;logo:string;logoSize:number;palette:Palette;font:'modern'|'classic';mode:'light'|'dark';design?:DesignSelection;designStudio?:DesignStudio;layout?:LayoutId;lighting?:LightingId;motion?:Motion};
 const hex=(n:number)=>Math.round(n).toString(16).padStart(2,'0');
 const rgb=(v:string)=>[parseInt(v.slice(1,3),16),parseInt(v.slice(3,5),16),parseInt(v.slice(5,7),16)];
 export function mix(a:string,b:string,t:number){return '#'+rgb(a).map((x,i)=>hex(x*(1-t)+rgb(b)[i]!*t)).join('');}
@@ -44,5 +44,6 @@ export function validateBrand(b:Brand):Brand{
   if(b.designStudio!==undefined)designStudioSchema.parse(b.designStudio);
   if(b.layout!==undefined)LayoutSchema.parse(b.layout);
   if(b.lighting!==undefined)LightingSchema.parse(b.lighting);
+  if(b.motion!==undefined)MotionSchema.parse(b.motion);
   return structuredClone(b);
 }

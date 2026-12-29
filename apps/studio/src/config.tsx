@@ -1,4 +1,4 @@
-import {visualStyle,headingStyle,resolvePalette,layoutCss,lightingCss,nodeClass,responsiveCss,type VisualKind,type ComponentStyle} from '../../../packages/design/index.ts';
+import {visualStyle,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,nodeClass,responsiveCss,type VisualKind,type ComponentStyle} from '../../../packages/design/index.ts';
 import {ComponentDesign} from './DesignPicker.tsx';
 import type {Config} from '@puckeditor/core';
 import type {TrialProps} from './trial.ts';
@@ -17,7 +17,7 @@ return {
     layout:{title:'Layout',components:['Header','Hero','Menu','Footer']},
     content:{title:'Content',components:['Logo','NavItem','Dish','Paragraph','Feature','Testimonial','FAQ','CTA']},
   },
-  root:{render:({children})=><div className="mwb-site" style={{...frame,minHeight:'100vh'}}><style>{layoutCss(brand.layout)+lightingCss(brand.lighting)}</style>{children}</div>},
+  root:{render:({children})=><div className="mwb-site" style={{...frame,minHeight:'100vh'}}><style>{layoutCss(brand.layout)+lightingCss(brand.lighting)+motionCss(brand.motion)}</style>{children}</div>},
   components:{
     Header:{
       label:'Header',

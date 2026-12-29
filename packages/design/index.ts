@@ -1,5 +1,6 @@
 import {z} from 'zod';
 export * from './dimensions.ts';
+export * from './motion.ts';
 export const aestheticNames=['Minimalism','Expressive Minimalism','Maximalism','Flat Design','Material Design','Skeuomorphism / Light Skeuomorphism','Neumorphism (Soft UI)','Glassmorphism / Liquid Glass / Frosted Glass','Claymorphism','Brutalism / Neo-Brutalism / Tactile Brutalism','Cute-alism (Brutalism + Playful/Kawaii)','Swiss / International Typographic Style','Editorial / Magazine Style','Bauhaus','Art Deco','Retro / Vintage','Y2K / Early-2000s / Dial-Up Aesthetic','Vaporwave / Synthwave','Cyberpunk / Futuristic / Sci-Fi','Abstract / Conceptual / Surreal','Organic / Biophilic / Nature-Inspired','Hand-Drawn / Doodle / Human Scribble','Collage / Scrapbook / Zine','Pop Art / Comic / Halftone','Memphis Design','Corporate / Clean / Professional','Luxury / High-Fashion / Elegant','Cozy / Warm / Snug Simple','Industrial / Technical / Wireframe'] as const;
 export const layoutNames=['Bento Grid','Asymmetrical Grid','Split-Screen Layout','Card-Based Layout','Masonry Grid','Single-Column / One-Page Layout','F-Pattern Layout','Z-Pattern Layout','Full-Screen Hero / Full-Bleed Layout','Typography-First / Text-Only Hero Layout','Sidebar / Dashboard Layout','Modular / Block Layout','Horizontal Scrolling Layout','Mobile-First / Thumb-Zone Layout'] as const;
 export const colorNames=['Light Mode','Dark Mode / Dark-First','Monochrome / Black & White','Duotone','High-Contrast / Chromatic Extreme','Pastel / Muted','Neon / Dark-Neon','Gradient / Mesh Gradient / Kinetic Gradient','Earth Tones / Warm Neutral','Textured / Film Grain / CSS Noise'] as const;
@@ -57,7 +58,7 @@ export const styleCatalogue=[
   ...aestheticNames.map(name=>({group:'Aesthetic',name,preset:presetIds.find(id=>presets[id].name===name),status:presetIds.some(id=>presets[id].name===name)?'ready':'planned'})),
   ...layoutNames.map((name,i)=>({group:'Layout',name,status:i===10?'planned':'ready'})),
   ...colorNames.map(name=>({group:'Colour & lighting',name,status:'ready'})),
-  ...motionNames.map(name=>({group:'Interaction & motion',name,status:'planned'})),
+  ...motionNames.map((name,i)=>({group:'Interaction & motion',name,status:i===3||i===4?'ready':i===0?'partial':'planned'})),
 ];
 export function recommend(preset:string){return preset==='cafe'?'organic':preset==='landing'?'corporate':'minimal';}
 export type VisualKind='header'|'logo'|'navItem'|'hero'|'menuList'|'dish'|'footer'|'paragraph'|'feature'|'testimonial'|'faq'|'cta';

@@ -1,12 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {styleCatalogue,presetIds,visualStyle,DesignSelectionSchema,ComponentStyleSchema,designTokens,changeDesign,restoreDesign,emptyStudio,designStudioSchema,headingStyle,layoutIds,layoutCss,lightingIds,resolvePalette,lightingCss,responsiveCss,LayoutSchema,type DesignSelection} from '../packages/design/index.ts';
+import {styleCatalogue,presetIds,visualStyle,DesignSelectionSchema,ComponentStyleSchema,designTokens,changeDesign,restoreDesign,emptyStudio,designStudioSchema,headingStyle,layoutIds,layoutCss,lightingIds,resolvePalette,lightingCss,responsiveCss,LayoutSchema,MotionSchema,motionCss,defaultMotion,entranceIds,hoverIds,type DesignSelection} from '../packages/design/index.ts';
 import {defaultBrand} from '../apps/studio/src/branding.ts';
 import {newProject} from '../apps/studio/src/projects.ts';
 import {toPortable,fromPortable} from '../apps/studio/src/portable.ts';
 import {renderStatic} from '../packages/export-static/render.ts';
-test('62 catalogue entries, 52 executable catalogue entries, bounded safe styling',()=>{
- assert.equal(styleCatalogue.length,62);assert.equal(styleCatalogue.filter(x=>x.status==='ready').length,52);
+test('62 catalogue entries, 54 executable catalogue entries, bounded safe styling',()=>{
+ assert.equal(styleCatalogue.length,62);assert.equal(styleCatalogue.filter(x=>x.status==='ready').length,54);
  for(const aesthetic of presetIds){const s={version:1 as const,aesthetic,intensity:100};assert.ok(visualStyle('dish',s).borderRadius);assert.equal(visualStyle('dish',s,{radius:7}).borderRadius,'7px');}
  assert.throws(()=>DesignSelectionSchema.parse({version:1,aesthetic:'unknown',intensity:100}));
  assert.throws(()=>ComponentStyleSchema.parse({background:'red;display:none'}));
@@ -78,4 +78,20 @@ test('responsive styles validate, persist and generate ordered media queries',()
  assert.match(css,/@media\(max-width:1023px\).*padding:20px!important/);assert.match(css,/@media\(max-width:767px\).*padding:8px!important/);
  assert.ok(responsiveCss('test',hero.props.design).indexOf('1023')<responsiveCss('test',hero.props.design).indexOf('767'));
  assert.throws(()=>ComponentStyleSchema.parse({mobile:{padding:1000}}));
+});
+
+test('motion choices are independent, validated, reduced-motion safe and selectively exported',()=>{
+ assert.equal(motionCss(), '');assert.equal(motionCss(defaultMotion),'');
+ assert.equal(new Set(entranceIds.map(entrance=>motionCss({...defaultMotion,entrance}))).size,entranceIds.length);
+ assert.equal(new Set(hoverIds.map(hover=>motionCss({...defaultMotion,hover}))).size,hoverIds.length);
+ assert.throws(()=>MotionSchema.parse({...defaultMotion,duration:1001}));
+ assert.throws(()=>MotionSchema.parse({...defaultMotion,entrance:'url(https://bad.example)'}));
+ assert.throws(()=>MotionSchema.parse({...defaultMotion,script:'alert(1)'}));
+ const motion={...defaultMotion,entrance:'kinetic' as const,hover:'lift' as const,scroll:true,duration:600};
+ const css=motionCss(motion);assert.match(css,/@media\(prefers-reduced-motion:no-preference\)/);assert.match(css,/@supports\(animation-timeline:view\(\)\)/);assert.match(css,/mwb-enter-kinetic 600ms/);assert.ok(new TextEncoder().encode(css).length<4096);
+ const p=newProject('cafe',{...defaultBrand,motion});const portable=toPortable(p);
+ assert.deepEqual(fromPortable(portable).brand.motion,motion);
+ const files=renderStatic(portable).files;assert.match(files.get('index.html')!,/class="mwb-site"/);assert.ok(files.get('assets/site.css')!.includes(css));assert.ok(![...files.keys()].some(k=>k.endsWith('.js')));
+ const original=renderStatic(toPortable(newProject('cafe',defaultBrand))).files;
+ assert.doesNotMatch(original.get('assets/site.css')!,/mwb-enter-|mwb-scroll-entry/);
 });

@@ -17,11 +17,18 @@ test('standalone release preview opens offline and new style studio is interacti
   await page.getByPlaceholder('A short line that describes your brand').fill('Good food, slow mornings.');
   await page.getByLabel('Layout preset').selectOption('bento');
   await page.getByLabel('Colour & lighting preset').selectOption('neon');
+  await page.getByLabel('Entrance animation').selectOption('kinetic');
+  await page.getByLabel('Micro-interaction').selectOption('lift');
+  await page.getByLabel('Scroll-linked card entry').check();
+  await page.getByRole('button',{name:'Replay entrance'}).click();
+  assert.equal(await page.locator('.mock-hero h2').evaluate(el=>getComputedStyle(el).animationName),'mwb-enter-kinetic');
+  await page.getByRole('heading',{name:'Accessibility check'}).waitFor();
   await page.getByRole('button',{name:'Show all 29 aesthetics'}).click();
   await page.getByRole('button',{name:'Art Deco',exact:true}).click();
   await page.getByRole('button',{name:'Compare styles'}).click();
   await page.getByText('Current style',{exact:true}).waitFor();
   await page.getByRole('button',{name:/Create & open editor/}).click();
+  assert.equal(await page.frameLocator('iframe').locator('.mwb-hero h1').evaluate(el=>getComputedStyle(el).animationName),'mwb-enter-kinetic');
   await page.frameLocator('iframe').getByText('Masala dosa',{exact:true}).click();
   await page.getByRole('combobox',{name:'Responsive breakpoint',exact:true}).selectOption('mobile');
   await page.getByRole('spinbutton',{name:'padding',exact:true}).fill('9');
@@ -33,6 +40,13 @@ test('standalone release preview opens offline and new style studio is interacti
   await generated.getByText('Masala dosa',{exact:true}).waitFor();
   const dish=generated.locator('.cards li').filter({hasText:'Masala dosa'});
   let padding='';for(let i=0;i<20;i++){padding=await dish.evaluate(el=>getComputedStyle(el).padding);if(padding==='9px')break;await new Promise(ok=>setTimeout(ok,100));}assert.equal(padding,'9px');
+  assert.equal(await generated.locator('.visual-hero h1').evaluate(el=>getComputedStyle(el).animationName),'mwb-enter-kinetic');
+  const scroll=await dish.evaluate(el=>({supported:CSS.supports('animation-timeline:view()'),animation:getComputedStyle(el).animationName}));
+  if(scroll.supported)assert.equal(scroll.animation,'mwb-scroll-entry');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await generated.locator('.visual-hero h1').evaluate(el=>getComputedStyle(el).animationName),'none');
+  assert.equal(await dish.evaluate(el=>getComputedStyle(el).animationName),'none');
+  assert.equal(await dish.evaluate(el=>getComputedStyle(el).opacity),'1');
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
  }finally{await browser.close();}
 });
@@ -62,6 +76,8 @@ test('sample, blank and every visual starter open in a preview that disallows fo
    await app.getByAltText('Uploaded logo').waitFor();
    await app.getByRole('button',{name:/^Minimalism/}).click();
    await app.getByLabel('Layout preset').selectOption('bento');
+   await app.getByLabel('Entrance animation').selectOption('rise');
+   await app.getByLabel('Micro-interaction').selectOption('press');
    await app.getByLabel('Colour & lighting preset').selectOption('neon');
    if(i===1)await app.getByPlaceholder('A short line that describes your brand').press('Enter');
    else await app.getByRole('button',{name:/Create & open editor/}).click();

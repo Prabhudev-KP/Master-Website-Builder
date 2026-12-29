@@ -1,6 +1,6 @@
 # Development progress · 29 December 2026
 
-Version 0.0.9. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
+Version 0.0.10. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -48,7 +48,7 @@ Version 0.0.9. Foundation, portable export, IndexedDB storage and multi-page edi
 
 ## Next task
 
-M2: verify v0.0.8 layout/colour and breakpoint controls in browser/standalone preview. Next v0.0.10 motion presets, accessibility/performance checks, then media asset management before M2 exit review.
+M2: verify v0.0.8 layout/colour and breakpoint controls in browser/standalone preview. Next: media asset management and advanced rendering/accessibility validation before M2 exit review.
 
 ## v0.0.6 — design engine foundation
 - 62 entries across four catalogue dimensions; six implemented aesthetic presets.
@@ -79,3 +79,8 @@ M2: verify v0.0.8 layout/colour and breakpoint controls in browser/standalone pr
 ## v0.0.9 — project creation hotfix
 - Brand setup uses an explicit validated action, independent of native form submission. Keyboard Enter in identity fields invokes the same action. Existing presets and local drafts are preserved.
 - Regression tests cover blank and all visual starters with logo upload, style and layout controls, brand re-editing, and embedded preview with native form submissions disallowed.
+
+## v0.0.10 — motion and interaction foundation
+- Dev confirmed the v0.0.9 creation fix works. Four CSS entrance effects, three interaction effects, scroll-linked card entry and bounded entrance duration are independent of design, layout and lighting. Replay in brand preview; shared editor and export rendering.
+- Reduced motion disables all effects; scroll features progressively enhance supported browsers; no extra JS or external assets. Effective-palette contrast review and generated motion CSS byte count provide targeted accessibility/performance checks. Not a full audit.
+- Kinetic typography and micro-interaction catalogue categories ready, basic scroll entry partial, advanced motion categories remain planned. Next media asset management and advanced accessibility/performance review before M2 exit.

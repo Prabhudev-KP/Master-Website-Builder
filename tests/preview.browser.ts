@@ -554,8 +554,8 @@ test('v0.0.25 text ribbon, selected ranges, semantic lists and exported styles w
   await ribbon.getByLabel('Ribbon Font size (px)').fill('28');await ribbon.getByLabel('Ribbon Font size (px)').press('Tab');
   assert.equal(await intro.evaluate(e=>getComputedStyle(e).fontSize),'28px');
   await ribbon.getByRole('button',{name:'Text range & properties'}).click();
-  await page.getByText('Selected text formatting',{exact:true}).click();
-  const input=page.getByLabel('Range text editor');await input.focus();await input.press('Home');await input.press('Shift+ArrowRight');await input.press('Shift+ArrowRight');await page.getByRole('button',{name:'Range Bold',exact:true}).click();
+  const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.locator('summary:visible').filter({hasText:'Selected text formatting'}).click();
+  const input=inspector.getByLabel('Range text editor');await input.focus();await input.press('Control+Home');await input.press('Shift+ArrowRight');await input.press('Shift+ArrowRight');await inspector.getByRole('button',{name:'Range Bold',exact:true}).click();
   const span=intro.locator('.mwb-text-content > span');await span.waitFor();assert.equal(await span.evaluate(e=>getComputedStyle(e).fontWeight),'700');assert.equal(await span.textContent(),'Ad');
   await ribbon.getByLabel('Ribbon Text object / list').selectOption('number');await frame.locator('ol.'+nodeClass('intro')).waitFor();
   await page.getByRole('button',{name:'Review & export'}).click();const generated=page.frameLocator('iframe[title="Generated website preview"]');const out=generated.locator('#intro ol');await out.waitFor();assert.equal(await out.evaluate(e=>getComputedStyle(e).fontSize),'28px');assert.equal(await out.locator('.mwb-text-content > span').evaluate(e=>getComputedStyle(e).fontWeight),'700');assert.equal(await generated.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);

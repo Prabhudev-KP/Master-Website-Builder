@@ -1,12 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {styleCatalogue,presetIds,visualStyle,DesignSelectionSchema,ComponentStyleSchema,designTokens,changeDesign,restoreDesign,emptyStudio,designStudioSchema,headingStyle,type DesignSelection} from '../packages/design/index.ts';
+import {styleCatalogue,presetIds,visualStyle,DesignSelectionSchema,ComponentStyleSchema,designTokens,changeDesign,restoreDesign,emptyStudio,designStudioSchema,headingStyle,layoutIds,layoutCss,lightingIds,resolvePalette,lightingCss,responsiveCss,LayoutSchema,type DesignSelection} from '../packages/design/index.ts';
 import {defaultBrand} from '../apps/studio/src/branding.ts';
 import {newProject} from '../apps/studio/src/projects.ts';
 import {toPortable,fromPortable} from '../apps/studio/src/portable.ts';
 import {renderStatic} from '../packages/export-static/render.ts';
-test('62 catalogue entries, 29 executable presets, bounded safe styling',()=>{
- assert.equal(styleCatalogue.length,62);assert.equal(styleCatalogue.filter(x=>x.status==='ready').length,29);
+test('62 catalogue entries, 52 executable catalogue entries, bounded safe styling',()=>{
+ assert.equal(styleCatalogue.length,62);assert.equal(styleCatalogue.filter(x=>x.status==='ready').length,52);
  for(const aesthetic of presetIds){const s={version:1 as const,aesthetic,intensity:100};assert.ok(visualStyle('dish',s).borderRadius);assert.equal(visualStyle('dish',s,{radius:7}).borderRadius,'7px');}
  assert.throws(()=>DesignSelectionSchema.parse({version:1,aesthetic:'unknown',intensity:100}));
  assert.throws(()=>ComponentStyleSchema.parse({background:'red;display:none'}));
@@ -54,4 +54,28 @@ test('style history, lock, preset persistence and portable export do not leak au
  assert.match(files.get('assets/site.css')!,/border-radius:22px/);
  assert.ok([...files.values()].every(v=>typeof v!=='string'||!v.includes('Signature')));
  assert.throws(()=>designStudioSchema.parse({...studio,saved:Array.from({length:13},()=>studio.saved[0])}));
+});
+
+test('layout and lighting dimensions remain independent and restore base brand colours',()=>{
+ const original=defaultBrand.palette;
+ assert.deepEqual(resolvePalette(original),original);
+ const active=layoutIds.filter(id=>id!=='sidebar');
+ assert.equal(new Set(active.map(id=>layoutCss(id))).size,13);
+ assert.throws(()=>LayoutSchema.parse('sidebar'));
+ assert.equal(new Set(lightingIds.map(id=>JSON.stringify(resolvePalette(original,id)))).size,10);
+ assert.ok(lightingCss('gradient').includes('linear-gradient'));
+ const p=newProject('cafe',{...defaultBrand,layout:'bento',lighting:'neon'});
+ const portable=toPortable(p);const restore=fromPortable(portable);
+ assert.equal(restore.brand.layout,'bento');assert.equal(restore.brand.lighting,'neon');assert.deepEqual(restore.brand.palette,original);
+ const f=renderStatic(portable).files;assert.match(f.get('assets/site.css')!,/--background:#0d1020/);assert.match(f.get('assets/site.css')!,/grid-column:span 2/);assert.match(f.get('index.html')!,/class="mwb-site"/);
+});
+test('responsive styles validate, persist and generate ordered media queries',()=>{
+ const p=newProject('cafe',defaultBrand);
+ const hero=p.data.content.find(n=>n.type==='Hero')!;hero.props.design={padding:40,tablet:{padding:20,radius:10},mobile:{padding:8,align:'center'}};
+ const portable=toPortable(p);const restored=fromPortable(portable);
+ assert.deepEqual(restored.data.content.find(n=>n.type==='Hero')?.props.design,hero.props.design);
+ const css=renderStatic(portable).files.get('assets/site.css')!;
+ assert.match(css,/@media\(max-width:1023px\).*padding:20px!important/);assert.match(css,/@media\(max-width:767px\).*padding:8px!important/);
+ assert.ok(responsiveCss('test',hero.props.design).indexOf('1023')<responsiveCss('test',hero.props.design).indexOf('767'));
+ assert.throws(()=>ComponentStyleSchema.parse({mobile:{padding:1000}}));
 });

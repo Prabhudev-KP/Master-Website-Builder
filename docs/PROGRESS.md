@@ -1,6 +1,6 @@
 # Development progress · 29 December 2026
 
-Version 0.0.7. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
+Version 0.0.8. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -48,7 +48,7 @@ Version 0.0.7. Foundation, portable export, IndexedDB storage and multi-page edi
 
 ## Next task
 
-M2: verify v0.0.7 browser and standalone release preview checks, then implement v0.0.8 layout/colour engines and responsive overrides. Media asset management remains in M2 before exit review and M3 pilot categories.
+M2: verify v0.0.8 layout/colour and breakpoint controls in browser/standalone preview. Next v0.0.9 motion presets, accessibility/performance checks, then media asset management before M2 exit review.
 
 ## v0.0.6 — design engine foundation
 - 62 entries across four catalogue dimensions; six implemented aesthetic presets.
@@ -68,3 +68,10 @@ M2: verify v0.0.7 browser and standalone release preview checks, then implement 
 - Project-scoped saved styles (12), aesthetic lock and rollback history (10). Draft and editable portable JSON preserve authoring metadata; static site assets do not include it. Lock protects aesthetic changes, not component overrides.
 - Reproducible self-contained HTML preview via pnpm preview:html, and browser test of the standalone file via pnpm test:preview, integrated into CI.
 - Local typecheck, lint, 30 unit tests, production build, single-file preview build and demo pass. Local Chromium binary unavailable; CI must verify browser suites. No production hosting, global style library, full layout/colour or motion engine yet.
+
+- v0.0.7 CI run 52438794848 passed all six browser suites and standalone preview; verified.
+
+## v0.0.8 — layout, colour and breakpoint dimensions
+- 13 executable layout patterns on existing content, 10 colour schemes, CSS gradient/texture/neon effects. Sidebar/dashboard is explicitly disabled pending structural authoring. Original palette remains unchanged; selected colour scheme is resolved for display/export.
+- Per-component base/tablet/mobile styling with cascading media rules and validated portable JSON. Fresh project creation uses explicit brand validation rather than browser form constraints from nested styling controls. Standalone preview CI tests new project creation, chosen layout/palette and mobile override.
+- Local checks and browser CI required; no arbitrary styles, advanced motion, new content types, general page layout canvas or production hosting.

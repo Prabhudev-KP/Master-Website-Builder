@@ -1,4 +1,4 @@
-import {visualStyle,cssDeclarations,nodeClass,headingStyle,type VisualKind} from '../design/index.ts';
+import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,responsiveCss,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -60,6 +60,7 @@ const headers = `/*
 `;
 export function renderStatic(input: Project) {
   const {project:p,resolution} = validatePublishable(input);
+  const palette=resolvePalette({...p.theme,secondary:p.theme.secondary??p.theme.accent},p.theme.lighting);
   const enabled = new Set(resolution.selected);
   const files = new Map<string,string>();
   const binaryFiles=new Map<string,Uint8Array>();
@@ -78,7 +79,7 @@ export function renderStatic(input: Project) {
   const styledKinds=['header','logo','navItem','hero','menuList','dish','footer','paragraph','feature','testimonial','faq','cta'];
   function styleFor(key:string,kind:VisualKind,override?:Project['nodes'][string]['design']){
     const cls=nodeClass(key);const css=cssDeclarations(visualStyle(kind,p.theme.design,override));
-    if(css)designRules.set(cls,'.'+cls+'.'+cls+'.'+cls+'{'+css+'}');
+    const responsive=responsiveCss(cls,override);if(css||responsive)designRules.set(cls,(css?'.'+cls+'.'+cls+'.'+cls+'{'+css+'}':'')+responsive);
     return cls;
   }
   function render(key:string):string{
@@ -125,11 +126,11 @@ export function renderStatic(input: Project) {
   function pageHasMenu(keys:string[]):boolean {
     return keys.some(k=>{const b=p.nodes[k]!;return b.type==='menuList'||(b.type==='section'&&pageHasMenu(b.children));});
   }
-  files.set('assets/site.css',`:root{--accent:${p.theme.accent};--background:${p.theme.background};--foreground:${p.theme.foreground}}\n`+siteCss+'\n');
+  files.set('assets/site.css',`:root{--accent:${palette.accent};--background:${palette.background};--foreground:${palette.foreground}}\n`+siteCss+'\n');
   files.set('_headers',headers);
   if(themed){
     const font=p.theme.font==='classic'?'Georgia,serif':'system-ui,sans-serif';
-    const style=`:root{--secondary:${p.theme.secondary??p.theme.accent};--logo-size:${p.branding!.logoSize}px;--site-font:${font}}body{font-family:var(--site-font)}main.visual-main{max-width:none;margin:0;padding:0}.visual-header{padding:18px clamp(16px,4vw,48px);display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}.visual-logo{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:800;color:var(--accent);overflow-wrap:anywhere}.visual-logo img{width:var(--logo-size);height:var(--logo-size);object-fit:contain}.brand-group{display:flex;gap:12px;flex-wrap:wrap}.visual-header nav a,.visual-header nav span{font-size:14px;font-weight:600;padding:8px 4px;color:var(--foreground)}.visual-hero{background:color-mix(in srgb,var(--background) 88%,var(--secondary));padding:clamp(28px,7vw,86px) clamp(18px,5vw,64px)}.visual-hero h1{font-size:clamp(38px,6.5vw,74px);font-weight:500;line-height:1.04;letter-spacing:-.06em;margin:20px 0;max-width:12ch}.eyebrow{font-size:10px;font-weight:700;color:var(--accent);letter-spacing:.12em}.visual-hero p{margin:0;max-width:34rem}.visual-menu{padding:30px clamp(18px,5vw,64px)}.visual-menu h2{margin:0 0 20px;font-size:25px;letter-spacing:-.04em}.visual-menu .cards{margin:0;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}.visual-menu .single-column{grid-template-columns:1fr}.visual-menu .cards li,.visual-dish{padding:18px;border:1px solid color-mix(in srgb,var(--background) 82%,var(--foreground));border-radius:14px;min-width:0}.visual-menu h3,.visual-dish h3{margin:0 0 6px;font-size:18px}.visual-menu p,.visual-dish p{font-size:13px;margin:0 0 14px}.visual-menu strong,.visual-dish strong{color:var(--accent)}.visual-paragraph{margin:20px}.visual-footer{padding:24px clamp(18px,5vw,64px);overflow-wrap:anywhere}.basket{margin:24px clamp(18px,5vw,64px)}@media(max-width:480px){.stack-mobile{flex-direction:column;align-items:flex-start}}`;
+    const style=`:root{--secondary:${palette.secondary};--logo-size:${p.branding!.logoSize}px;--site-font:${font}}body{font-family:var(--site-font)}main.visual-main{max-width:none;margin:0;padding:0}.visual-header{padding:18px clamp(16px,4vw,48px);display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}.visual-logo{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:800;color:var(--accent);overflow-wrap:anywhere}.visual-logo img{width:var(--logo-size);height:var(--logo-size);object-fit:contain}.brand-group{display:flex;gap:12px;flex-wrap:wrap}.visual-header nav a,.visual-header nav span{font-size:14px;font-weight:600;padding:8px 4px;color:var(--foreground)}.visual-hero{background:color-mix(in srgb,var(--background) 88%,var(--secondary));padding:clamp(28px,7vw,86px) clamp(18px,5vw,64px)}.visual-hero h1{font-size:clamp(38px,6.5vw,74px);font-weight:500;line-height:1.04;letter-spacing:-.06em;margin:20px 0;max-width:12ch}.eyebrow{font-size:10px;font-weight:700;color:var(--accent);letter-spacing:.12em}.visual-hero p{margin:0;max-width:34rem}.visual-menu{padding:30px clamp(18px,5vw,64px)}.visual-menu h2{margin:0 0 20px;font-size:25px;letter-spacing:-.04em}.visual-menu .cards{margin:0;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}.visual-menu .single-column{grid-template-columns:1fr}.visual-menu .cards li,.visual-dish{padding:18px;border:1px solid color-mix(in srgb,var(--background) 82%,var(--foreground));border-radius:14px;min-width:0}.visual-menu h3,.visual-dish h3{margin:0 0 6px;font-size:18px}.visual-menu p,.visual-dish p{font-size:13px;margin:0 0 14px}.visual-menu strong,.visual-dish strong{color:var(--accent)}.visual-paragraph{margin:20px}.visual-footer{padding:24px clamp(18px,5vw,64px);overflow-wrap:anywhere}.basket{margin:24px clamp(18px,5vw,64px)}@media(max-width:480px){.stack-mobile{flex-direction:column;align-items:flex-start}}`;
     files.set('assets/site.css',files.get('assets/site.css')!+style+'\n');
   }
   if(has('basket')){files.set('assets/basket.css',basketCss);files.set('assets/basket.js',basketJs);}
@@ -145,12 +146,12 @@ export function renderStatic(input: Project) {
     const panel=basket?`<section class="basket" data-basket data-locale="${p.locale}" data-currency="${p.currency}"><h2>Your basket</h2><ul aria-live="polite"></ul><p>Total <strong data-total>${esc(money(0))}</strong></p>${order?`<p>Enquiry only. Final availability and price need confirmation.</p><a data-enquiry="${p.order!.destination}" aria-disabled="true" rel="noopener noreferrer">Prepare WhatsApp enquiry</a>`:''}</section>`:'';
     const html=`<!doctype html>
 <html lang="${p.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(page.title)} | ${esc(p.title)}</title>${page.description?`<meta name="description" content="${esc(page.description)}">`:''}<link rel="stylesheet" href="${base}assets/site.css">${basket?`<link rel="stylesheet" href="${base}assets/basket.css">`:''}</head>
-<body id="top">${p.shared?.header?render(p.shared.header):themed?'':`<header><strong>${esc(p.title)}</strong><nav aria-label="Primary">${nav}</nav></header>`}<main${themed?' class="visual-main"':''}>${page.root.map(render).join('\n')}${panel}</main>${p.shared?.footer?render(p.shared.footer):themed?'':`<footer>${esc(p.title)}</footer>`}${order?`<script defer src="${base}assets/message.js"></script>`:''}${basket?`<script defer src="${base}assets/basket.js"></script>`:''}</body></html>\n`;
+<body id="top"${p.theme.layout||p.theme.lighting?' class="mwb-site"':''}>${p.shared?.header?render(p.shared.header):themed?'':`<header><strong>${esc(p.title)}</strong><nav aria-label="Primary">${nav}</nav></header>`}<main${themed?' class="visual-main"':''}>${page.root.map(render).join('\n')}${panel}</main>${p.shared?.footer?render(p.shared.footer):themed?'':`<footer>${esc(p.title)}</footer>`}${order?`<script defer src="${base}assets/message.js"></script>`:''}${basket?`<script defer src="${base}assets/basket.js"></script>`:''}</body></html>\n`;
     files.set(page.path==='/'?'index.html':page.path.slice(1)+'/index.html',html);
   }
   let extraCss=Object.values(p.nodes).some(b=>['feature','testimonial','faq','cta'].includes(b.type))?'.visual-extra{margin:16px;padding:24px;border:1px solid #8885;border-radius:14px;overflow-wrap:anywhere}.visual-extra summary{cursor:pointer}':'';
   if(p.theme.design)extraCss+='.visual-hero h1{'+cssDeclarations(headingStyle(p.theme.design))+'}';
-  files.set('assets/site.css',files.get('assets/site.css')!+extraCss+'\n'+[...designRules.values()].join('\n'));
+  files.set('assets/site.css',files.get('assets/site.css')!+extraCss+'\n'+layoutCss(p.theme.layout)+lightingCss(p.theme.lighting)+'\n'+[...designRules.values()].join('\n'));
   const features=resolution.selected.map(id=>({id,version:catalog.find(f=>f.id===id)!.version,reasons:resolution.reasons[id]}));
   return {files,binaryFiles,features,schemaVersion:1,catalogVersion:p.catalogVersion};
 }

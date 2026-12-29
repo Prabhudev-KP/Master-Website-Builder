@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.7 · 29 December 2026** · Visual workspace development underway
+**v0.0.8 · 29 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -67,3 +67,6 @@ Select an aesthetic after Brand identity and before Colour system. All 29 aesthe
 Blend two aesthetics, adjust intensity, customise tokens, compare side-by-side samples and use the live brand preview. Save up to 12 named presets per project, lock the chosen aesthetic and restore up to 10 previous style changes. The lock protects aesthetic edits, not individual component override fields. Authoring metadata is stored in IndexedDB drafts, workspace backups and editable project JSON, never in generated site assets. Older releases cannot import the new optional design fields. Existing v0.0.6 designs and previous projects remain readable.
 
 Create a standalone release preview with `pnpm preview:html` and verify it with `pnpm test:preview` (Chromium required). The HTML is written to `apps/studio/preview-dist/`; it includes the real application and requires no external bundle URL.
+
+### Layout, colour and responsive dimensions (v0.0.8)
+13 layout pattern presets for the existing component catalogue and 10 colour/lighting presets operate independently of the aesthetic. Layouts reinterpret existing hero/menu/content structures; sidebar/dashboard remains planned until the structural editor supports it. Colour presets override the effective palette, while original brand colours stay in the editable document. Gradient, texture and neon add safe CSS effects. The component inspector offers Desktop/base, Tablet (≤1023px), Mobile (≤767px) overrides with cascading inheritance. These controls support padding, radius, border, text alignment and foreground/background. Editor and static export share token and breakpoint rules.

@@ -1,4 +1,4 @@
-import {DesignSelectionSchema,ComponentStyleSchema,designStudioSchema} from '../design/index.ts';
+import {DesignSelectionSchema,ComponentStyleSchema,designStudioSchema,LayoutSchema,LightingSchema} from '../design/index.ts';
 import { z } from 'zod';
 
 const id = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/);
@@ -48,7 +48,7 @@ export const ProjectSchema = z.strictObject({
   requested: z.array(featureId).max(100),
   excluded: z.array(featureId).max(100),
   providers: z.record(featureId, featureId),
-  theme: z.strictObject({ design:DesignSelectionSchema.optional(), accent: color, background: color, foreground: color, secondary:color.optional(), font:z.enum(['modern','classic']).optional() }),
+  theme: z.strictObject({ layout:LayoutSchema.optional(),lighting:LightingSchema.optional(),design:DesignSelectionSchema.optional(), accent: color, background: color, foreground: color, secondary:color.optional(), font:z.enum(['modern','classic']).optional() }),
   branding:z.strictObject({name,tagline:z.string().max(180),logo:png,logoSize:z.number().int().min(24).max(96),mode:z.enum(['light','dark']),designStudio:designStudioSchema.optional()}).optional(),
   pages: z.array(z.strictObject({ id, path: route, title: name, description:z.string().max(320).optional(), root: z.array(id).max(100) })).min(1).max(100),
   shared:z.strictObject({header:id.optional(),footer:id.optional()}).optional(),

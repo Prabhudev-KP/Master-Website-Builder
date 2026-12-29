@@ -487,7 +487,7 @@ test('size and transform controls resize composition elements and persist to gen
   const h=panel.getByLabel('Transform Height',{exact:true});await h.fill('120px');await h.press('Enter');
   await style(target,'width','320px');await panel.getByRole('button',{name:'Resize e',exact:true}).waitFor();assert.equal(await panel.getByRole('button',{name:/^Resize /}).count(),8);
   const handle=panel.getByRole('button',{name:'Resize e',exact:true});await handle.scrollIntoViewIfNeeded();const r=await handle.boundingBox();assert.ok(r);
-  await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.mouse.move(r.x+r.width/2+40,r.y+r.height/2);await page.mouse.up();
+  assert.equal(await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.getAttribute('aria-label'),{x:r.x+r.width/2,y:r.y+r.height/2}),'Resize e');await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.mouse.move(r.x+r.width/2+40,r.y+r.height/2);await page.mouse.up();
   await style(target,'width','360px');
   await panel.getByLabel('Transform rotation').fill('15');assert.notEqual(await target.evaluate(e=>getComputedStyle(e).transform),'none');
   await panel.getByLabel('Positioning viewport').selectOption('mobile');await width.fill('200px');await width.press('Enter');await style(target,'width','200px');

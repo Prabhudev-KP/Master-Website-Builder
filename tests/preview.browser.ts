@@ -163,3 +163,55 @@ test('standalone media library optimises local uploads, reuses assets, persists 
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
  }finally{await browser.close();}
 });
+
+test('reusable sections and brand kits persist across projects and allow explicit refresh and detach',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.setDefaultTimeout(12000);
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(file).href);
+  await page.getByRole('button',{name:'Open sample project'}).click();
+  await page.getByRole('button',{name:'Reusable library'}).click();
+  const panel=page.getByRole('dialog',{name:'Reusable library'});
+  await panel.getByLabel('Library item name').fill('Reusable hero');
+  await panel.getByLabel('Section to save').selectOption('hero');
+  await panel.getByRole('button',{name:'Save section',exact:true}).click();
+  await panel.getByText('Saved to your reusable library.').waitFor();
+  await panel.getByRole('button',{name:'Brand kits',exact:true}).click();
+  await panel.getByLabel('Library item name').fill('Copperleaf styling');
+  await panel.getByRole('button',{name:'Save brand kit',exact:true}).click();
+  await panel.getByRole('option',{name:'Copperleaf styling · v1'}).waitFor({state:'attached'});
+  await panel.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:'← Projects'}).click();
+  await page.getByRole('button',{name:/New blank project/}).click();
+  await page.getByPlaceholder('e.g. Copperleaf Café').fill('Reuse target');
+  await page.getByRole('button',{name:/Create & open editor/}).click();
+  await page.getByRole('button',{name:'Reusable library'}).click();
+  await panel.getByLabel('Choose library item').selectOption({label:'Reusable hero · v1'});
+  await panel.getByRole('button',{name:'Insert section',exact:true}).click();
+  await panel.getByText('Section inserted with fresh component IDs.').waitFor();
+  await panel.getByRole('button',{name:'Refresh from library'}).click();
+  await panel.getByRole('button',{name:'Confirm refresh'}).click();
+  await panel.getByText('Section refreshed.').waitFor();
+  await panel.getByRole('button',{name:'Detach section'}).click();
+  await panel.getByText('No linked sections yet.').waitFor();
+  await panel.getByRole('button',{name:'Brand kits',exact:true}).click();
+  await panel.getByLabel('Choose library item').selectOption({label:'Copperleaf styling · v1'});
+  await panel.getByRole('button',{name:'Apply brand kit',exact:true}).click();
+  await panel.getByRole('button',{name:'Confirm apply kit'}).click();
+  await panel.getByText('Brand kit applied.').waitFor();
+  const dl=page.waitForEvent('download');await panel.getByRole('button',{name:'Download library backup'}).click();const downloaded=await dl;
+  const data=JSON.parse(await readFile((await downloaded.path())!,'utf8'));assert.equal(data.library.entries.length,2);
+  await panel.getByRole('button',{name:'Close',exact:true}).click();
+  await page.frameLocator('iframe').getByRole('heading',{name:'Section headline'}).waitFor();
+  await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  await page.reload();
+  await page.getByRole('button',{name:/Reuse target.*Local draft/}).click();
+  await page.frameLocator('iframe').getByRole('heading',{name:'Section headline'}).waitFor();
+  await page.getByRole('button',{name:'Reusable library'}).click();
+  await panel.getByRole('option',{name:'Reusable hero · v1'}).waitFor({state:'attached'});
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

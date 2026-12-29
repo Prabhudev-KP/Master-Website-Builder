@@ -1,6 +1,6 @@
 # Development progress · 29 December 2026
 
-Version 0.0.12. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
+Version 0.0.13 (verification pending). Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -10,7 +10,7 @@ Version 0.0.12. Foundation, portable export, IndexedDB storage and multi-page ed
 | M1.3 | Verified static proof | Three independent static outputs. Browser verifies basket totals, no unexpected requests, 320/390/768/1440 layouts, and removal of unused code. |
 | M1.4 | Verified trial | Controlled snapshot history, explicit keyboard-accessible sibling movement, nested editing, pointer reorder, mobile header override and local restore passed. |
 | M1.5 | Verified | Passing CI recorded in Notion and ROADMAP.md. Puck retained provisionally for M2 with the command adapter. |
-| M2 | In progress · v0.0.12 | See release verification and the remaining four proposed M2 releases. See ROADMAP.md for complete sub-version history and the exit gates. |
+| M2 | In progress · v0.0.13 | See release verification and the remaining three proposed M2 releases. See ROADMAP.md for complete sub-version history and the exit gates. |
 
 ## v0.0.2 scope and limits (historical)
 
@@ -48,7 +48,7 @@ Version 0.0.12. Foundation, portable export, IndexedDB storage and multi-page ed
 
 ## Next task
 
-M2 next: v0.0.13 reusable sections/brand kits, v0.0.14 safe cloning/authoring transactions, v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion assessment. Future numbering is provisional; do not mark milestones complete until acceptance gates pass.
+M2 next after v0.0.13 verification: v0.0.14 safe cloning/authoring transactions, v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion assessment. Future numbering is provisional; do not mark milestones complete until acceptance gates pass.
 
 ## v0.0.6 — design engine foundation
 - 62 entries across four catalogue dimensions; six implemented aesthetic presets.
@@ -104,3 +104,8 @@ M2 next: v0.0.13 reusable sections/brand kits, v0.0.14 safe cloning/authoring tr
 
 - Verified application [commit 0cb57bf](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/0cb57bf421a0bb31f7515174b5eda38fd822a943) and [CI run 52461110956](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52461110956): frozen install, typecheck, lint, 38 unit tests, all six browser suites, production and standalone HTML builds, and demo passed. 100-block benchmark locally 12.3 ms (single synthetic Node run, not browser latency).
 - [Interactive v0.0.12 preview](https://chatgpt.com/library?file_id=libfile_52d2820550d481918d7ce672bfbedb15&account_id=personal), Library version 1, SHA-256 `5c8596f0e648c6713f59ae5cea01b165e09f027785d6dc2f24217f5f85b7d21e`. Previous releases retained. No schema or catalog version change; back up drafts before rollback to v0.0.11. Old projects with /assets routes must rename those paths before exporting. No production hosting configured; static checks do not prove deployed security or full WCAG compliance. Next v0.0.13.
+
+## v0.0.13 — reusable sections and brand kits
+- Local cross-project library stored in IndexedDB metadata with revision checks, 60-item/6 MB encoded cap. Save supported top-level sections including nested header/menu structure. Use placeholders by default; explicit approval can preserve text/prices, but assets and route destinations are stripped. Insert fresh IDs, update the saved template without changing instances, explicitly refresh (replace local section edits), detach without changing content. Library deletion leaves instances intact. Shared layout insert/refresh is not supported; general structural grouping and transaction history remain planned.
+- Brand kits capture palette, typography, layout, motion and aesthetic selection; optionally approved logo. Source name/tagline and design history are omitted. Applying a kit preserves target name/tagline and content; replaces style settings. Separate validated library backup/restore preserves non-conflicting IDs; colliding templates are imported with fresh IDs. Project backup retains link metadata; portable/deployment output excludes it. Library actions reset page undo history; save a draft backup before applying or refreshing. No cloud sync or arbitrary asset sharing.
+- Dev requested a lightweight HTML preview only, not expensive standalone visual recreations. Build app bundle and link it, with no extra screenshot generation. Next v0.0.14 safe cloning and authoring transactions once verified.

@@ -1,3 +1,4 @@
+import {emptyLibrary,validateLibrary,type ReuseLibrary} from './reuse.ts';
 import {loadProjects,validateProject,validateProjects} from './projects.ts';
 import type {WorkspaceProject} from './projects.ts';
 
@@ -51,6 +52,17 @@ export class WorkspaceStore{
     const tx=this.db.transaction('projects','readonly');const done=completion(tx);
     const [rows]=await Promise.all([request(tx.objectStore('projects').getAll()),done]);
     return validateProjects(rows).sort((a,b)=>b.updated-a.updated);
+  }
+  async readLibrary():Promise<ReuseLibrary>{
+    const tx=this.db.transaction('meta','readonly'),done=completion(tx);
+    const [value]=await Promise.all([request(tx.objectStore('meta').get('reuse-library-v1')),done]);
+    return validateLibrary(value??emptyLibrary);
+  }
+  async saveLibrary(next:ReuseLibrary,expected:number){
+    const value=validateLibrary(next),tx=this.db.transaction('meta','readwrite'),done=completion(tx),store=tx.objectStore('meta');
+    try{const current=validateLibrary((await request(store.get('reuse-library-v1')))??emptyLibrary);if(current.revision!==expected||value.revision!==expected+1)throw new Error('Library changed in another tab. Reopen the library and retry.');await request(store.put(value,'reuse-library-v1'));await done;}
+    catch(e){try{tx.abort();}catch{/* completed */}await done.catch(()=>{});throw e;}
+    return value;
   }
   // One transaction checks the last committed version and then writes a single draft.
   // No global list is overwritten, so unrelated tabs can safely edit different projects.

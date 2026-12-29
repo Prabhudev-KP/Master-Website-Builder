@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.12 · 29 December 2026** · Visual workspace development underway
+**v0.0.13 · 29 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -86,3 +86,6 @@ Open Media library from the editor. Upload PNG/JPEG/WebP locally (10 MB input, 4
 ### Quality validation (v0.0.12)
 
 Review & export now checks generated local routes, anchors and assets, duplicate IDs, generated header policies, unexpected inline markup, basic accessibility and gzip size budgets. Blocking file/security findings prevent ZIP export; heading, description, estimated contrast and size findings are advisory. Download the quality JSON or build report. The preview measures actual viewport width and horizontal overflow in its isolated frame; Narrow, Mobile, Tablet and Desktop choices fit available space. Generated pages include a keyboard skip link. Page creation works even in previews that disallow native form submission. No external scanning or telemetry. This is not a full WCAG, security, Core Web Vitals or hosting audit.
+
+### Reusable library (v0.0.13)
+Open **Reusable library** in the editor. Save a section or brand kit, then choose it from another project. Structure-only is the default; opt in only for approved text/prices or brand logo. Page links and image references are removed. Linked sections can be explicitly refreshed or detached. Refreshing replaces local section edits; applying a kit replaces styling without renaming the target. Download a separate library backup in addition to your project backup. The library is local and does not enter exported websites.

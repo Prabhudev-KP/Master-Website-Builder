@@ -27,7 +27,7 @@ export function PlacementPanel({project,data,scope,onApply,onClose}:{project:Wor
  const resize=useRef<{handle:ResizeHandle|'rotate';x:number;y:number;width:number;height:number;parentWidth:number;angle:number;cx:number;cy:number;target:HTMLElement}|null>(null);
  useLayoutEffect(()=>{
   const root=canvas.current,target=root?.querySelector<HTMLElement>('.'+nodeClass(id));if(!root||!target||!target.getClientRects().length){setBounds(undefined);return;}
-  const measure=()=>{const c=root.getBoundingClientRect(),r=target.getBoundingClientRect();setBounds({left:r.left-c.left,top:r.top-c.top,width:r.width,height:r.height});};
+  const measure=()=>{const c=root.getBoundingClientRect(),r=target.getBoundingClientRect();const next={left:r.left-c.left,top:r.top-c.top,width:r.width,height:r.height};setBounds(old=>old&&Object.entries(next).every(([k,v])=>Math.abs(old[k as keyof typeof old]-v)<.1)?old:next);};
   measure();const observer=new ResizeObserver(measure);observer.observe(root);observer.observe(target);return ()=>observer.disconnect();
  },[id,data,viewport]);
  const drag=useRef<{element:HTMLElement;pointer:number;x:number;y:number;left:number;top:number;width:number;initial:Geometry;next:Geometry;parent:HTMLElement}|null>(null);

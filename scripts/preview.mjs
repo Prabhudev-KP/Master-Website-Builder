@@ -1,0 +1,12 @@
+import {readFile,writeFile,readdir} from 'node:fs/promises';
+import {resolve} from 'node:path';
+const root=resolve('apps/studio/preview-dist');
+const version=JSON.parse(await readFile('package.json','utf8')).version;
+const assets=await readdir(resolve(root,'assets'));
+const js=assets.filter(x=>x.endsWith('.js')),css=assets.filter(x=>x.endsWith('.css'));
+if(js.length!==1||css.length!==1)throw new Error('Expected one bundled JS and CSS file');
+const script=await readFile(resolve(root,'assets',js[0]),'utf8');
+const style=await readFile(resolve(root,'assets',css[0]),'utf8');
+const html=(await readFile(resolve(root,'index.html'),'utf8')).replace(/<script type="module" crossorigin src="[^"]+"><\/script>/,()=>'<script type="module">'+script.replace(/<\/script/gi,'<\\/script')+'</script>').replace(/<link rel="stylesheet" crossorigin href="[^"]+">/,()=>'<style>'+style.replace(/<\/style/gi,'<\\/style')+'</style>');
+if(!html.includes('<script type="module">')||!html.includes('<style>')||html.includes('src="/assets/'))throw new Error('Standalone inlining failed');
+const file=resolve(root,'Master-Website-Builder-v'+version+'-preview.html');await writeFile(file,html);console.log(file);

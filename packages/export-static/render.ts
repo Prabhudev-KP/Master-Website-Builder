@@ -1,4 +1,4 @@
-import {visualStyle,cssDeclarations,nodeClass,headingWeight,type VisualKind} from '../design/index.ts';
+import {visualStyle,cssDeclarations,nodeClass,headingStyle,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -149,7 +149,7 @@ export function renderStatic(input: Project) {
     files.set(page.path==='/'?'index.html':page.path.slice(1)+'/index.html',html);
   }
   let extraCss=Object.values(p.nodes).some(b=>['feature','testimonial','faq','cta'].includes(b.type))?'.visual-extra{margin:16px;padding:24px;border:1px solid #8885;border-radius:14px;overflow-wrap:anywhere}.visual-extra summary{cursor:pointer}':'';
-  if(p.theme.design)extraCss+='.visual-hero h1{font-weight:'+headingWeight(p.theme.design)+'}';
+  if(p.theme.design)extraCss+='.visual-hero h1{'+cssDeclarations(headingStyle(p.theme.design))+'}';
   files.set('assets/site.css',files.get('assets/site.css')!+extraCss+'\n'+[...designRules.values()].join('\n'));
   const features=resolution.selected.map(id=>({id,version:catalog.find(f=>f.id===id)!.version,reasons:resolution.reasons[id]}));
   return {files,binaryFiles,features,schemaVersion:1,catalogVersion:p.catalogVersion};

@@ -1,6 +1,6 @@
 # Development progress · 29 December 2026
 
-Version 0.0.6. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
+Version 0.0.7. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -48,7 +48,7 @@ Version 0.0.6. Foundation, portable export, IndexedDB storage and multi-page edi
 
 ## Next task
 
-M2: verify v0.0.6 browser regression checks, then implement v0.0.7 aesthetic expansion, custom/hybrid styles, presets and comparison. Media asset management remains in M2 before exit review and M3 pilot categories.
+M2: verify v0.0.7 browser and standalone release preview checks, then implement v0.0.8 layout/colour engines and responsive overrides. Media asset management remains in M2 before exit review and M3 pilot categories.
 
 ## v0.0.6 — design engine foundation
 - 62 entries across four catalogue dimensions; six implemented aesthetic presets.
@@ -60,3 +60,11 @@ M2: verify v0.0.6 browser regression checks, then implement v0.0.7 aesthetic exp
 
 - Resume verification (29 December): typecheck, lint, all 28 unit tests, production build and demo passed. Local browser launch blocked by missing Chromium binary in the restored workspace. CI must confirm browser regression suites before release is marked verified. Build retains existing large-chunk and upstream directive warnings.
 - Initial CI run passed prior four browser suites but the new design test read an empty computed style during the canvas update. The test now polls the specific dish and requires both radius and padding live, after reload and in the generated preview. CI rerun required.
+
+- Follow-up CI run 52437583396 passed all five browser suites, frozen install, unit checks, production build and demo. v0.0.6 verified.
+
+## v0.0.7 — aesthetic studio
+- 29 distinct token-based aesthetics, searchable featured/full picker, primary and secondary blending, intensity, bounded custom tokens and comparison samples. Richer heading styles and decorative patterns use shared editor/export token computation.
+- Project-scoped saved styles (12), aesthetic lock and rollback history (10). Draft and editable portable JSON preserve authoring metadata; static site assets do not include it. Lock protects aesthetic changes, not component overrides.
+- Reproducible self-contained HTML preview via pnpm preview:html, and browser test of the standalone file via pnpm test:preview, integrated into CI.
+- Local typecheck, lint, 30 unit tests, production build, single-file preview build and demo pass. Local Chromium binary unavailable; CI must verify browser suites. No production hosting, global style library, full layout/colour or motion engine yet.

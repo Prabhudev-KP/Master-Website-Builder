@@ -1,6 +1,6 @@
-import {DesignSelectionSchema,type DesignSelection} from '../../../packages/design/index.ts';
+import {DesignSelectionSchema,designStudioSchema,type DesignSelection,type DesignStudio} from '../../../packages/design/index.ts';
 export type Palette={accent:string;secondary:string;background:string;foreground:string};
-export type Brand={name:string;tagline:string;logo:string;logoSize:number;palette:Palette;font:'modern'|'classic';mode:'light'|'dark';design?:DesignSelection};
+export type Brand={name:string;tagline:string;logo:string;logoSize:number;palette:Palette;font:'modern'|'classic';mode:'light'|'dark';design?:DesignSelection;designStudio?:DesignStudio};
 const hex=(n:number)=>Math.round(n).toString(16).padStart(2,'0');
 const rgb=(v:string)=>[parseInt(v.slice(1,3),16),parseInt(v.slice(3,5),16),parseInt(v.slice(5,7),16)];
 export function mix(a:string,b:string,t:number){return '#'+rgb(a).map((x,i)=>hex(x*(1-t)+rgb(b)[i]!*t)).join('');}
@@ -41,5 +41,6 @@ export const defaultBrand:Brand={name:'Copperleaf Café',tagline:'Good food, slo
 export function validateBrand(b:Brand):Brand{
   if(!b||typeof b.name!=='string'||!b.name.trim()||b.name.length>100||typeof b.tagline!=='string'||b.tagline.length>180||typeof b.logo!=='string'||b.logo.length>500000|| (b.logo&&!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(b.logo))||!Number.isFinite(b.logoSize)||b.logoSize<24||b.logoSize>96||!['modern','classic'].includes(b.font)||!['light','dark'].includes(b.mode)||!b.palette||!['accent','secondary','background','foreground'].every(k=>/^#[a-f0-9]{6}$/i.test(b.palette[k as keyof Palette])))throw new Error('Invalid brand kit');
   if(b.design!==undefined)DesignSelectionSchema.parse(b.design);
+  if(b.designStudio!==undefined)designStudioSchema.parse(b.designStudio);
   return structuredClone(b);
 }

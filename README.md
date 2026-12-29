@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.6 · 29 December 2026** · Visual workspace development underway
+**v0.0.7 · 29 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -61,5 +61,9 @@ pnpm test:design
 
 Optional: set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an existing compatible Chromium executable. See progress for remaining gates. No database, paid AI account, production deployment or payment service is required.
 
-### Design styles (v0.0.6)
-Select a visual aesthetic after Brand identity and before Colour system. Six presets are usable (Minimalism, Flat, Neo-Brutalism, Organic, Corporate, Luxury); browse all 62 catalogue entries to see the roadmap. Adjust intensity, revisit Brand settings to switch styles without replacing content, and use Component styling in the editor to override padding, border, radius, alignment and colours. Feature, Testimonial, FAQ and CTA blocks are available in Content. Style settings persist in drafts/JSON/backup and are emitted as external CSS in static exports. Older builder releases cannot read new design fields. The remaining design styles and full layout/motion engines are planned.
+### Design studio (v0.0.7)
+Select an aesthetic after Brand identity and before Colour system. All 29 aesthetic names have functional visual token presets (spacing, radius, border, shadow, typography and optional decorative patterns). Layout, colour/lighting and motion categories keep their separate implementation roadmap. These presets are interpretations of the visual styles, not complete custom illustration, 3D or layout engines. The original style remains available.
+
+Blend two aesthetics, adjust intensity, customise tokens, compare side-by-side samples and use the live brand preview. Save up to 12 named presets per project, lock the chosen aesthetic and restore up to 10 previous style changes. The lock protects aesthetic edits, not individual component override fields. Authoring metadata is stored in IndexedDB drafts, workspace backups and editable project JSON, never in generated site assets. Older releases cannot import the new optional design fields. Existing v0.0.6 designs and previous projects remain readable.
+
+Create a standalone release preview with `pnpm preview:html` and verify it with `pnpm test:preview` (Chromium required). The HTML is written to `apps/studio/preview-dist/`; it includes the real application and requires no external bundle URL.

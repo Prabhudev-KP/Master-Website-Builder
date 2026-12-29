@@ -1,4 +1,4 @@
-import {visualStyle,headingWeight,type VisualKind,type ComponentStyle} from '../../../packages/design/index.ts';
+import {visualStyle,headingStyle,type VisualKind,type ComponentStyle} from '../../../packages/design/index.ts';
 import {ComponentDesign} from './DesignPicker.tsx';
 import type {Config} from '@puckeditor/core';
 import type {TrialProps} from './trial.ts';
@@ -33,7 +33,7 @@ return {
       defaultProps:{eyebrow:'WELCOME',title:'Your headline',description:'Add a short description.'},
       render:({eyebrow,title,description,design})=><section style={{background:mix(colors.canvas,brand.palette.secondary,.12),padding:'clamp(28px,7vw,86px) clamp(18px,5vw,64px)',...style('hero',design)}}>
         <div style={{letterSpacing:'.12em',fontSize:10,fontWeight:700,color:colors.accent}}>{eyebrow}</div>
-        <h1 style={{fontFamily:brand.font==='classic'?'Georgia, serif':'system-ui, sans-serif',fontWeight:headingWeight(brand.design),letterSpacing:'-.06em',fontSize:'clamp(38px,6.5vw,74px)',lineHeight:1.04,margin:'20px 0',overflowWrap:'anywhere',maxWidth:'12ch'}}>{title}</h1>
+        <h1 style={{fontFamily:brand.font==='classic'?'Georgia, serif':'system-ui, sans-serif',fontWeight:500,letterSpacing:'-.06em',...headingStyle(brand.design),fontSize:'clamp(38px,6.5vw,74px)',lineHeight:1.04,margin:'20px 0',overflowWrap:'anywhere',maxWidth:'12ch'}}>{title}</h1>
         <p style={{fontSize:16,maxWidth:'34rem',lineHeight:1.6,margin:0}}>{description}</p>
       </section>,
     },

@@ -1,12 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {styleCatalogue,presetIds,visualStyle,DesignSelectionSchema,ComponentStyleSchema} from '../packages/design/index.ts';
+import {styleCatalogue,presetIds,visualStyle,DesignSelectionSchema,ComponentStyleSchema,designTokens,changeDesign,restoreDesign,emptyStudio,designStudioSchema,headingStyle,type DesignSelection} from '../packages/design/index.ts';
 import {defaultBrand} from '../apps/studio/src/branding.ts';
 import {newProject} from '../apps/studio/src/projects.ts';
 import {toPortable,fromPortable} from '../apps/studio/src/portable.ts';
 import {renderStatic} from '../packages/export-static/render.ts';
-test('62 catalogue entries, six executable presets, bounded safe styling',()=>{
- assert.equal(styleCatalogue.length,62);assert.equal(styleCatalogue.filter(x=>x.status==='ready').length,6);
+test('62 catalogue entries, 29 executable presets, bounded safe styling',()=>{
+ assert.equal(styleCatalogue.length,62);assert.equal(styleCatalogue.filter(x=>x.status==='ready').length,29);
  for(const aesthetic of presetIds){const s={version:1 as const,aesthetic,intensity:100};assert.ok(visualStyle('dish',s).borderRadius);assert.equal(visualStyle('dish',s,{radius:7}).borderRadius,'7px');}
  assert.throws(()=>DesignSelectionSchema.parse({version:1,aesthetic:'unknown',intensity:100}));
  assert.throws(()=>ComponentStyleSchema.parse({background:'red;display:none'}));
@@ -22,4 +22,36 @@ test('style selection, nested overrides and all four new blocks round trip and e
  assert.deepEqual(round.theme,portable.theme);assert.deepEqual(round.nodes,portable.nodes);assert.deepEqual(round.collections,portable.collections);
  const result=renderStatic(portable);const css=result.files.get('assets/site.css')!;const html=result.files.get('index.html')!;
  assert.match(css,/border-radius:7px/);assert.match(css,/padding:12px/);assert.match(css,/5px 5px 0 currentColor/);assert.match(html,/<details/);assert.match(html,/<blockquote>/);assert.match(html,/href="#top">Top/);assert.ok(!result.files.has('assets/basket.js'));assert.doesNotMatch(html,/style="/);
+});
+
+test('all 29 aesthetics have distinct tokens; hybrid endpoints, custom bounds and style precedence',()=>{
+ const selections=presetIds.map(aesthetic=>({version:1 as const,aesthetic,intensity:100}));
+ assert.equal(new Set(selections.map(s=>JSON.stringify(visualStyle('hero',s))+JSON.stringify(visualStyle('dish',s))+JSON.stringify(headingStyle(s)))).size,29);
+ const a:DesignSelection={version:1,aesthetic:'brutal',intensity:100};
+ const b:DesignSelection={version:1,aesthetic:'organic',intensity:100};
+ const blend:DesignSelection={...a,hybrid:{secondary:'organic',mix:50}};
+ assert.equal(designTokens(blend).radius,16);
+ assert.equal(designTokens({...blend,hybrid:{secondary:'organic',mix:0}}).radius,designTokens(a).radius);
+ assert.equal(designTokens({...blend,hybrid:{secondary:'organic',mix:100}}).radius,designTokens(b).radius);
+ const c={...blend,custom:{radius:42,padding:20,shadow:'glow' as const}};
+ assert.equal(visualStyle('dish',c).borderRadius,'42px');
+ assert.equal(visualStyle('dish',c,{radius:7}).borderRadius,'7px');
+ assert.throws(()=>DesignSelectionSchema.parse({...a,custom:{shadow:'url(https://bad.example)'}}));
+ assert.throws(()=>DesignSelectionSchema.parse({...a,hybrid:{secondary:'organic',mix:101}}));
+});
+test('style history, lock, preset persistence and portable export do not leak authoring metadata',()=>{
+ const a:DesignSelection={version:1,aesthetic:'brutal',intensity:100};
+ const b:DesignSelection={version:1,aesthetic:'organic',intensity:100,hybrid:{secondary:'minimal',mix:25},custom:{radius:22,padding:15}};
+ let s=changeDesign(undefined,a,emptyStudio());s=changeDesign(s.design,b,s.studio);
+ const studio={...s.studio,saved:[{name:'Signature',selection:b}],locked:true};
+ assert.deepEqual(changeDesign(b,a,studio).design,b);
+ assert.deepEqual(restoreDesign(b,studio).design,b);
+ assert.deepEqual(restoreDesign(b,{...studio,locked:false}).design,a);
+ const p=newProject('cafe',{...defaultBrand,design:b,designStudio:studio});
+ const portable=toPortable(p), restored=fromPortable(portable);
+ assert.deepEqual(restored.brand.design,b);assert.deepEqual(restored.brand.designStudio,studio);
+ const files=renderStatic(portable).files;
+ assert.match(files.get('assets/site.css')!,/border-radius:22px/);
+ assert.ok([...files.values()].every(v=>typeof v!=='string'||!v.includes('Signature')));
+ assert.throws(()=>designStudioSchema.parse({...studio,saved:Array.from({length:13},()=>studio.saved[0])}));
 });

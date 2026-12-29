@@ -49,7 +49,7 @@ export function toPortable(workspace:WorkspaceProject,options:ExportOptions=vali
   for(const item of siteOf(workspace).layout.content){const id=convert(item);if(item.type==='Header')shared.header=id;else if(item.type==='Footer')shared.footer=id;}
 
   const requested=opts.message?['order.message']:opts.basket?['basket']:[];
-  return parseProject({schemaVersion:1,projectId:stable(workspace.id),revision:Math.max(0,Math.round(workspace.updated)),preset:presets[workspace.preset],catalogVersion:'1',title:brand.name,locale:'en-IN',currency:'INR',target:{delivery:'static',navigation:'mpa',pwa:false},requested,excluded:[],providers:{},theme:{...brand.palette,font:brand.font,...(brand.design?{design:brand.design}:{})},branding:{name:brand.name,tagline:brand.tagline,logo:brand.logo,logoSize:brand.logoSize,mode:brand.mode},pages,...(Object.keys(shared).length?{shared}:{}),nodes,collections,...(opts.message?{order:{destination:opts.destination||undefined}}:{})});
+  return parseProject({schemaVersion:1,projectId:stable(workspace.id),revision:Math.max(0,Math.round(workspace.updated)),preset:presets[workspace.preset],catalogVersion:'1',title:brand.name,locale:'en-IN',currency:'INR',target:{delivery:'static',navigation:'mpa',pwa:false},requested,excluded:[],providers:{},theme:{...brand.palette,font:brand.font,...(brand.design?{design:brand.design}:{})},branding:{name:brand.name,tagline:brand.tagline,logo:brand.logo,logoSize:brand.logoSize,mode:brand.mode,...(brand.designStudio?{designStudio:brand.designStudio}:{})},pages,...(Object.keys(shared).length?{shared}:{}),nodes,collections,...(opts.message?{order:{destination:opts.destination||undefined}}:{})});
 }
 export function fromPortable(input:unknown):WorkspaceProject{
   const p=parseProject(input);

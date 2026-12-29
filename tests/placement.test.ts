@@ -1,0 +1,22 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {defaultPlacement,PlacementSchema,placementCss,nodeClass} from '../packages/design/index.ts';
+import {newProject} from '../apps/studio/src/projects.ts';
+import {defaultBrand} from '../apps/studio/src/branding.ts';
+import {updatePlacement,placementStack,layerEntries,toggleLayer,editorPlacementCss} from '../apps/studio/src/layers.ts';
+import {toPortable,fromPortable,buildWebsite} from '../apps/studio/src/portable.ts';
+import {renderStatic} from '../packages/export-static/render.ts';
+test('free placement is validated, reversible and retains logical block order and IDs',async()=>{
+ const p=newProject('portfolio',defaultBrand);
+ const initial=p.data;const placed=updatePlacement(initial,'intro',{...defaultPlacement,x:20,y:90,width:40,height:180,z:3});
+ assert.deepEqual(layerEntries(placed).map(e=>e.id),layerEntries(initial).map(e=>e.id));
+ assert.equal(placed.content.find(b=>b.props.id==='intro')?.props.design?.placement?.x,20);
+ const top=placementStack(placed,'hero','front');assert.equal(top.content.find(b=>b.props.id==='hero')?.props.design?.placement?.z,4);
+ assert.deepEqual(updatePlacement(placed,'intro'),initial);
+ assert.throws(()=>PlacementSchema.parse({...defaultPlacement,width:101}));
+ const locked=toggleLayer(placed,'intro','locked');assert.throws(()=>updatePlacement(locked,'intro',defaultPlacement),/Unlock/);
+ p.data=placed;const portable=toPortable(p),restored=fromPortable(portable);
+ assert.deepEqual(restored.data.content.find(b=>b.props.id==='intro')?.props.design?.placement,placed.content.find(b=>b.props.id==='intro')?.props.design?.placement);
+ const output=renderStatic(portable);const cls=nodeClass('intro')+'-placement';assert.match(output.files.get('index.html')!,new RegExp(cls));assert.ok(output.files.get('assets/site.css')!.includes(placementCss(cls,placed.content.find(b=>b.props.id==='intro')!.props.design!.placement!)));
+ assert.match(editorPlacementCss(placed),/min-height:270px/);await buildWebsite(portable);
+});

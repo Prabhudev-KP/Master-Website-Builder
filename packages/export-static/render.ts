@@ -1,5 +1,5 @@
 import {assetPath,bytesOf} from '../media/index.ts';
-import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,groupCss,type VisualKind} from '../design/index.ts';
+import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,groupCss,placementCss,placementRegion,type Placement,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -84,19 +84,26 @@ export function renderStatic(input: Project) {
     const responsive=responsiveCss(cls,override);if(css||responsive)designRules.set(cls,(css?'.'+cls+'.'+cls+'.'+cls+'{'+css+'}':'')+responsive);
     return cls;
   }
+  const addClass=(html:string,cls:string,start=0)=>html.slice(0,start)+html.slice(start).replace(/^<([a-z0-9]+)([^>]*?)>/,(_,tag:string,attrs:string)=>'<'+tag+(attrs.includes('class="')?attrs.replace('class="','class="'+cls+' '):' class="'+cls+'"'+attrs)+'>');
+  function placeClass(key:string,p?:Placement){
+    if(!p)return '';const cls=nodeClass(key)+'-placement';designRules.set(cls,placementCss(cls,p));return cls;
+  }
+  function region(selector:string,keys:string[]){
+    const css=placementRegion(selector,keys.map(k=>p.nodes[k]?.design?.placement));if(css)designRules.set(selector,css);
+  }
   function render(key:string):string{
-    const b=p.nodes[key]!;const html=renderNode(key);
-    if(!styledKinds.includes(b.type))return html;
-    const cls=styleFor(key,b.type as VisualKind,b.design);
-    if(!p.theme.design&&!b.design)return html;
-    // Wrapped visual blocks retain their anchor; apply styling to the actual element.
-    const start=html.startsWith('<div id=')?html.indexOf('>')+1:0;
-    return html.slice(0,start)+html.slice(start).replace(/^<([a-z0-9]+)([^>]*?)>/,(_,tag:string,attrs:string)=>'<'+tag+(attrs.includes('class="')?attrs.replace('class="','class="'+cls+' '):' class="'+cls+'"'+attrs)+'>');
+    const b=p.nodes[key]!;let html=renderNode(key);
+    if(styledKinds.includes(b.type)){
+      const cls=styleFor(key,b.type as VisualKind,b.design);
+      if(p.theme.design||b.design){const start=html.startsWith('<div id=')?html.indexOf('>')+1:0;html=addClass(html,cls,start);}
+    }
+    const place=placeClass(key,b.design?.placement);if(place)html=addClass(html,place);
+    return html;
   }
   function renderNode(key:string): string {
     const b=p.nodes[key]!;
     switch(b.type){
-      case 'header':return `<header class="visual-header${b.compact?' stack-mobile':''}"><div class="brand-group">${b.logo.map(render).join('')}</div><nav aria-label="Primary">${b.navigation.map(render).join('')}</nav></header>`;
+      case 'header':{const cls=nodeClass(key)+'-region';region('.'+cls+' > .brand-group',b.logo);region('.'+cls+' > nav',b.navigation);return `<header class="${cls} visual-header${b.compact?' stack-mobile':''}"><div class="brand-group">${b.logo.map(render).join('')}</div><nav aria-label="Primary">${b.navigation.map(render).join('')}</nav></header>`;}
       case 'logo':return `<div class="visual-logo">${logoUsed?`<img src="${assetBase}assets/logo.png" width="${p.branding!.logoSize}" height="${p.branding!.logoSize}" alt="${esc(b.name)} logo">`:''}${esc(b.name)}</div>`;
       case 'navItem':{if(b.target.startsWith('page:')){const q=p.pages.find(x=>x.id===b.target.slice(5));return q?`<a href="${pathFor(q.path)}" data-page="${esc(q.id)}"${q.id===currentPageId?' aria-current="page"':''}>${esc(b.label)}</a>`:`<span>${esc(b.label)}</span>`;}const target=b.target==='home'?'top':b.target==='menu'?findTarget('menuList'):b.target==='about'?findTarget('paragraph')??findTarget('hero'):undefined;if(target)return `<a href="#${esc(target)}">${esc(b.label)}</a>`;
         if(b.target==='menu'||b.target==='about'){for(const q of p.pages){const k=flatten(q.root).find(id=>p.nodes[id]?.type===(b.target==='menu'?'menuList':'paragraph'))??(b.target==='about'?flatten(q.root).find(id=>p.nodes[id]?.type==='hero'):undefined);if(k)return `<a href="${pathFor(q.path)}#${esc(k)}" data-page="${esc(q.id)}" data-anchor="${esc(k)}">${esc(b.label)}</a>`;}}
@@ -111,7 +118,7 @@ export function renderStatic(input: Project) {
       case 'cta':{const target=p.pages.find(q=>b.target==='page:'+q.id);const link=b.target==='none'?'':target?`<a href="${pathFor(target.path)}" data-page="${esc(target.id)}">${esc(b.label)}</a>`:`<a href="#top">${esc(b.label)}</a>`;return `<section class="visual-extra"><h2>${esc(b.title)}</h2><p>${esc(b.description)}</p>${link}</section>`;}
       case 'heading': return `<h${b.level}>${esc(b.text)}</h${b.level}>`;
       case 'paragraph':return themed?wrap(key,`<p class="visual-paragraph">${esc(b.text)}</p>`):`<p>${esc(b.text)}</p>`;
-      case 'section':{if(!b.layout)return `<section>${b.children.map(render).join('\n')}</section>`;const cls=nodeClass(key),container=cls+'-group';const style=cssDeclarations(visualStyle('paragraph',undefined,b.design));designRules.set(cls,(style?'.'+cls+'{'+style+'}':'')+responsiveCss(cls,b.design)+groupCss(container,b.layout));return `<section class="${cls} visual-group"><div class="${container}">${b.children.map(render).join('\n')}</div></section>`;}
+      case 'section':{if(!b.layout)return `<section>${b.children.map(render).join('\n')}</section>`;const cls=nodeClass(key),container=cls+'-group';region('.'+container,b.children);const style=cssDeclarations(visualStyle('paragraph',undefined,b.design));designRules.set(cls,(style?'.'+cls+'{'+style+'}':'')+responsiveCss(cls,b.design)+groupCss(container,b.layout));return `<section class="${cls} visual-group"><div class="${container}">${b.children.map(render).join('\n')}</div></section>`;}
       case 'contact':return `<p><a href="mailto:${esc(b.email)}">${esc(b.label)}</a></p>`;
       case 'projects': {
         const c=p.collections[b.source]!;
@@ -121,7 +128,8 @@ export function renderStatic(input: Project) {
       case 'menuList':{
         const c=p.collections[b.source]!;
         if(c.type!=='menu')throw new Error('Invalid menu source');
-        const list=`<ul class="cards${b.columns==='1'?' single-column':''}">${c.items.map(i=>`<li${p.theme.design||i.design?' class="'+styleFor(b.source+':'+i.id,'dish',i.design)+'"':''}><h3>${esc(i.name)}</h3><p>${esc(i.description)}</p><p><strong>${esc(money(i.priceMinor))}</strong></p>${has('basket')?`<button type="button" data-add="${b.source}:${i.id}" data-name="${esc(i.name)}" data-price="${i.priceMinor}">Add ${esc(i.name)}</button>`:''}</li>`).join('')}</ul>`;
+        const surface=nodeClass(key)+'-items';const css=placementRegion('.'+surface,c.items.map(i=>i.design?.placement));if(css)designRules.set(surface,css);
+        const list=`<ul class="${surface} cards${b.columns==='1'?' single-column':''}">${c.items.map(i=>`<li${p.theme.design||i.design?' class="'+styleFor(b.source+':'+i.id,'dish',i.design)+' '+placeClass(i.id,i.design?.placement)+'"':''}><h3>${esc(i.name)}</h3><p>${esc(i.description)}</p><p><strong>${esc(money(i.priceMinor))}</strong></p>${has('basket')?`<button type="button" data-add="${b.source}:${i.id}" data-name="${esc(i.name)}" data-price="${i.priceMinor}">Add ${esc(i.name)}</button>`:''}</li>`).join('')}</ul>`;
         const content=c.items.length?list:'<p class="menu-empty">Menu items are currently unavailable.</p>';
         return themed?wrap(key,`<section class="visual-menu"><h2>${esc(b.title??'Menu')}</h2>${content}</section>`):content;
       }
@@ -142,7 +150,7 @@ export function renderStatic(input: Project) {
   for(const page of p.pages){
     const depth=page.path==='/'?0:page.path.slice(1).split('/').length;
     const base=depth?'../'.repeat(depth):'./';
-    assetBase=base;pageNodeKeys=flatten(page.root);currentPageId=page.id;
+    assetBase=base;pageNodeKeys=flatten(page.root);currentPageId=page.id;const surface='mwb-page-'+page.id;region('.'+surface,page.root);
     const url=(path:string)=>path==='/'?base:base+path.slice(1)+'/';
     const basket=has('basket')&&pageHasMenu(page.root);
     const order=basket&&has('order.message');
@@ -150,7 +158,7 @@ export function renderStatic(input: Project) {
     const panel=basket?`<section class="basket" data-basket data-locale="${p.locale}" data-currency="${p.currency}"><h2>Your basket</h2><ul aria-live="polite"></ul><p>Total <strong data-total>${esc(money(0))}</strong></p>${order?`<p>Enquiry only. Final availability and price need confirmation.</p><a data-enquiry="${p.order!.destination}" aria-disabled="true" rel="noopener noreferrer">Prepare WhatsApp enquiry</a>`:''}</section>`:'';
     const html=`<!doctype html>
 <html lang="${p.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(page.title)} | ${esc(p.title)}</title>${page.description?`<meta name="description" content="${esc(page.description)}">`:''}<link rel="stylesheet" href="${base}assets/site.css">${basket?`<link rel="stylesheet" href="${base}assets/basket.css">`:''}</head>
-<body id="top"${p.theme.layout||p.theme.lighting||p.theme.motion?' class="mwb-site"':''}><a class="mwb-skip" href="#__mwb-main">Skip to content</a>${p.shared?.header?render(p.shared.header):themed?'':`<header><strong>${esc(p.title)}</strong><nav aria-label="Primary">${nav}</nav></header>`}<main id="__mwb-main" tabindex="-1"${themed?' class="visual-main"':''}>${page.root.map(render).join('\n')}${panel}</main>${p.shared?.footer?render(p.shared.footer):themed?'':`<footer>${esc(p.title)}</footer>`}${order?`<script defer src="${base}assets/message.js"></script>`:''}${basket?`<script defer src="${base}assets/basket.js"></script>`:''}</body></html>\n`;
+<body id="top"${p.theme.layout||p.theme.lighting||p.theme.motion?' class="mwb-site"':''}><a class="mwb-skip" href="#__mwb-main">Skip to content</a>${p.shared?.header?render(p.shared.header):themed?'':`<header><strong>${esc(p.title)}</strong><nav aria-label="Primary">${nav}</nav></header>`}<main id="__mwb-main" tabindex="-1"${themed?' class="visual-main '+surface+'"':''}>${page.root.map(render).join('\n')}${panel}</main>${p.shared?.footer?render(p.shared.footer):themed?'':`<footer>${esc(p.title)}</footer>`}${order?`<script defer src="${base}assets/message.js"></script>`:''}${basket?`<script defer src="${base}assets/basket.js"></script>`:''}</body></html>\n`;
     files.set(page.path==='/'?'index.html':page.path.slice(1)+'/index.html',html);
   }
   let extraCss=Object.values(p.nodes).some(b=>['feature','testimonial','faq','cta'].includes(b.type))?'.visual-extra{margin:16px;padding:24px;border:1px solid #8885;border-radius:14px;overflow-wrap:anywhere}.visual-extra summary{cursor:pointer}':'';

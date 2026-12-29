@@ -1,6 +1,6 @@
 # Development progress · 29 December 2026
 
-Version 0.0.16. Foundation, portable export, IndexedDB storage, multi-page editing and scoped M2 visual studio verified. M3 pilot not started.
+Version 0.0.17 verified; v0.0.18 in testing. Foundation, portable export, IndexedDB storage, multi-page editing and scoped M2 visual studio verified. M3 pilot not started.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -10,7 +10,7 @@ Version 0.0.16. Foundation, portable export, IndexedDB storage, multi-page editi
 | M1.3 | Verified static proof | Three independent static outputs. Browser verifies basket totals, no unexpected requests, 320/390/768/1440 layouts, and removal of unused code. |
 | M1.4 | Verified trial | Controlled snapshot history, explicit keyboard-accessible sibling movement, nested editing, pointer reorder, mobile header override and local restore passed. |
 | M1.5 | Verified | Passing CI recorded in Notion and ROADMAP.md. Puck retained provisionally for M2 with the command adapter. |
-| M2 | Verified · v0.0.16 | All 15 planned releases passed; [acceptance report](M2-ACCEPTANCE.md) records 48 unit tests, 13 browser journeys/7 suites, 248 responsive checks, and backup/rollback. M3 ready to start. |
+| M2 | Verified · v0.0.16 | All 15 planned releases passed; [acceptance report](M2-ACCEPTANCE.md) records 48 unit tests, 13 browser journeys/7 suites, 248 responsive checks, and backup/rollback. M3 held for the extension. |
 
 ## v0.0.2 scope and limits (historical)
 
@@ -137,4 +137,6 @@ M2 next: v0.0.15 structural layout and inspector gaps, v0.0.16 M2 completion ass
 
 ## M2 extension · User request after v0.0.16
 - Original M2 scoped exit passed and remains historical. Dev requested overlapping elements, free-to-move positioning, front/back layering, group blending and seven text-wrap options, plus two reported issues before M3. Added [extension specification](M2-EXTENSION.md) and v0.0.17–v0.0.21 to roadmap. New work not marked complete. M3 held.
-- v0.0.17: the ready catalogue was a read-only inventory; style controls existed separately. Ready rows now choose the actual aesthetic, layout, lighting or supported motion and reflect current selection; planned rows remain unavailable; partial scroll entry explicitly limited. Media insertion targets a chosen regular page directly from validated project data, uses one project-wide asset store, commits atomically and opens the target page. Errors remain actionable rather than closing the panel on rejection. New browser regression covers upload on a new page, cross-page destination/reuse, reload and route ZIP. CI pending.
+- v0.0.17: the ready catalogue was a read-only inventory; style controls existed separately. Ready rows now choose the actual aesthetic, layout, lighting or supported motion and reflect current selection; planned rows remain unavailable; partial scroll entry explicitly limited. Media insertion targets a chosen regular page directly from validated project data, uses one project-wide asset store, commits atomically and opens the target page. Errors remain actionable rather than closing the panel on rejection. New browser regression covers upload on a new page, cross-page destination/reuse, reload and route ZIP. CI 52492704376 passed: 48 unit tests, 14 browser journeys across 7 suites, 248 responsive checks and v0.0.15 rollback. Initial test caught an invisible destination selector before upload, corrected before passing.
+
+- v0.0.18: independent free positioning canvas with drag, bounded X/Y, box size, stacking and nudging, persistent metadata and export CSS. Mobile falls back to document flow. Shared layout roots stay in flow; nested blocks use their own surface, and cross-parent movement uses existing reparent controls. Full wrap, blend and responsive overrides remain future extension steps. Unit/build verified; browser acceptance pending.

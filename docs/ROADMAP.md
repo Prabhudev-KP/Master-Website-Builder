@@ -1,6 +1,6 @@
 # Delivery plan and model handoff
 
-**29 December 2026 · Current verified application release v0.0.16 · M1 and original scoped M2 verified · M2 extension requested before M3.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
+**29 December 2026 · Current verified application release v0.0.17 · M1 and original scoped M2 verified · M2 extension requested before M3.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
 
 ## Milestones
 
@@ -69,8 +69,8 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 | v0.0.15 | Verified | Sidebar/dashboard preset, nested grid/flex/stack/sidebar containers, gap/align inspector, layer tree, show/hide, lock/unlock, keyboard sibling moves, group/ungroup | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/64bf550f6a89f536da5eddc4fe4d0ce8ee502532) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52482706112) |
 | v0.0.16 | Verified · baseline | M2 exit review, compatible cross-slot keyboard moves, ancestor lock protection, saved revision/time, empty menu, responsive matrix and actual previous-version recovery | [Commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/6cfe0e2db2ce1a85340d1bdfc5c9220759348bae) · [CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52484854090) · [Acceptance report](M2-ACCEPTANCE.md) |
 
-| v0.0.17 | Implemented · awaiting CI | User-reported media multi-page upload/insertion and actionable 62-option design catalogue; record free positioning requirements | Cross-page upload/reuse/export and ready catalogue action regression |
-| v0.0.18 | Planned | Independent free-to-move canvas, X/Y placement, size, drag/nudge, bring forward/back/front/back | Bounded editable page/section stacking; preview, persistent JSON and static export parity |
+| v0.0.17 | Verified · CI 52492704376 | User-reported media multi-page upload/insertion and actionable 62-option design catalogue; record free positioning requirements | Cross-page upload/reuse/export and ready catalogue action regression |
+| v0.0.18 | Implemented · testing | Independent free-to-move canvas, X/Y placement, size, drag/nudge, bring forward/back/front/back | Bounded editable page/section stacking; preview, persistent JSON and static export parity |
 | v0.0.19 | Planned | Wrap modes: inline, square, behind/in front, top/bottom, tight and through; keyboard/reading-order and transparent-media outline handling | Each mode verified against web behavior; clearly mark limitations or unsupported cases |
 | v0.0.20 | Planned | Blending and group compositing, independent nested elements, responsive breakpoint placement, snapping/precision and locks | Stable IDs, group isolation, responsive fallbacks, undo/redo and export |
 | v0.0.21 | Planned | Extension exit review, regression, compatibility, backup/rollback | Verified tests and user review before M3 |

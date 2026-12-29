@@ -60,5 +60,5 @@ export function ComponentDesign({value,onChange,base}:{value?:ComponentStyle;onC
  <label>Alignment<select value={v.align??''} onChange={e=>{const n={...v};if(!e.target.value)delete n.align;else n.align=e.target.value as ComponentStyle['align'];change(n);}}><option value="">Inherit</option><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
  {(['background','foreground'] as const).map(key=><label key={key}>{key}<input aria-label={key+' override'} type="color" value={v[key]??base[key]} onChange={e=>change({...v,[key]:e.target.value})}/><button type="button" onClick={()=>{const n={...v};delete n[key];change(n);}}>Inherit</button></label>)}
  {contrast(v.foreground??base.foreground,v.background??base.background)<4.5&&<p role="alert">Text contrast below 4.5:1.</p>}
- <button type="button" onClick={()=>change(breakpoint==='desktop'?{tablet:full.tablet,mobile:full.mobile}:{})}>Reset overrides</button></div>;
+ <button type="button" onClick={()=>change(breakpoint==='desktop'?{tablet:full.tablet,mobile:full.mobile,placement:full.placement}:{})}>Reset overrides</button></div>;
 }

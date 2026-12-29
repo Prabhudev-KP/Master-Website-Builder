@@ -337,3 +337,32 @@ test('catalogue ready actions select actual dimensions, and media can be uploade
   assert.equal(Object.keys(zip).filter(k=>k.startsWith('assets/media/')).length,2);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('free positioning canvas drags text independently, persists stack order and exports overlap with mobile fallback',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:/Portfolio/}).first().click();await page.getByPlaceholder('e.g. Copperleaf Café').fill('Position test');await page.getByRole('button',{name:/Create & open editor/}).click();
+  await page.getByRole('button',{name:'Free positioning',exact:true}).click();const panel=page.getByRole('dialog',{name:'Free positioning'});
+  await panel.getByLabel('Position layer').selectOption('intro');await panel.getByLabel('Free to move').check();
+  await panel.getByLabel('X (% of surface)').fill('20');await panel.getByLabel('Y (px)').fill('100');
+  const preview=panel.locator('.placement-canvas');const item=preview.getByText('Add your featured projects and experience here.',{exact:true});await item.waitFor();
+  assert.equal(await item.evaluate(e=>getComputedStyle(e).position),'absolute');
+  const rect=await item.boundingBox();assert.ok(rect);
+  await page.mouse.move(rect.x+15,rect.y+15);await page.mouse.down();await page.mouse.move(rect.x+70,rect.y+45,{steps:5});await page.mouse.up();
+  const x=Number(await panel.getByLabel('X (% of surface)').inputValue()),y=Number(await panel.getByLabel('Y (px)').inputValue());assert.ok(x>20);assert.ok(y>100);
+  await panel.getByRole('button',{name:'Bring to front',exact:true}).click();const z=Number(await panel.getByLabel('Layer level').inputValue());assert.ok(z>1);
+  await panel.getByRole('button',{name:'Close',exact:true}).click();await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  await page.reload();await page.getByRole('button',{name:/Position test.*Local draft/}).click();
+  await page.getByRole('button',{name:'Free positioning',exact:true}).click();await panel.getByLabel('Position layer').selectOption('intro');assert.equal(Number(await panel.getByLabel('Y (px)').inputValue()),y);assert.equal(Number(await panel.getByLabel('Layer level').inputValue()),z);
+  await panel.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('button',{name:'Review & export'}).click();
+  const frame=page.frameLocator('iframe[title="Generated website preview"]');const placed=frame.locator('#intro');await placed.waitFor();
+  // The actual renderer keeps the original semantic paragraph and its stable anchor.
+  assert.equal(await placed.evaluate(e=>getComputedStyle(e).position),'absolute');
+  assert.equal(await placed.evaluate(e=>getComputedStyle(e).zIndex),String(z));
+  await page.getByRole('button',{name:'Narrow',exact:true}).click();
+  for(let i=0;i<30;i++){if(await placed.evaluate(e=>getComputedStyle(e).position)==='static')break;await new Promise(ok=>setTimeout(ok,100));}
+  assert.equal(await placed.evaluate(e=>getComputedStyle(e).position),'static');assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

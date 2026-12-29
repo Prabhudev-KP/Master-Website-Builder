@@ -1,5 +1,5 @@
 import {childSlots,validateTrial,walkTrial,type TrialBlock,type TrialData} from './trial.ts';
-import {defaultGroup,type GroupLayout} from '../../../packages/design/index.ts';
+import {defaultGroup,nodeClass,placementCss,placementRegion,PlacementSchema,defaultPlacement,type Placement,type GroupLayout} from '../../../packages/design/index.ts';
 import {pageList,siteOf} from './pages.ts';
 import type {WorkspaceProject} from './projects.ts';
 export type LayerEntry={block:TrialBlock;id:string;depth:number;parent:string;index:number;count:number;position:string;ancestorLocked:boolean;ancestorHidden:boolean};
@@ -81,4 +81,28 @@ export function reparentLayer(input:TrialData,id:string,destination:string):Tria
  if(!remove(data.content))throw new Error('Layer not found');
  target.items.push(entry.block);
  const next=validateTrial(data);assertLocked(input,next);return next;
+}
+
+export function updatePlacement(input:TrialData,id:string,placement?:Placement){
+ const data=validateTrial(input),entry=layerEntries(data).find(r=>r.id===id);
+ if(!entry||entry.ancestorLocked||walkTrial([entry.block]).some(b=>b.props.locked))throw new Error('Unlock this layer, protected parent or descendants first.');
+ const design={...entry.block.props.design};if(placement)design.placement=PlacementSchema.parse(placement);else delete design.placement;
+ if(Object.keys(design).length)entry.block.props.design=design;else delete entry.block.props.design;
+ const next=validateTrial(data);assertLocked(input,next);return next;
+}
+export function placementStack(input:TrialData,id:string,command:'front'|'back'|'forward'|'backward'){
+ const rows=layerEntries(input),entry=rows.find(r=>r.id===id);if(!entry)throw new Error('Layer not found');
+ const p=entry.block.props.design?.placement??{...defaultPlacement,mode:'flow' as const,z:0};
+ const peers=rows.filter(r=>r.parent===entry.parent).map(r=>r.block.props.design?.placement?.z??0);
+ const z=command==='front'?Math.max(...peers)+1:command==='back'?Math.min(...peers)-1:command==='forward'?p.z+1:p.z-1;
+ return updatePlacement(input,id,{...p,z:Math.max(-1000,Math.min(1000,z))});
+}
+export function editorPlacementCss(data:TrialData){
+ const rules:string[]=[];const rows=layerEntries(data);
+ for(const r of rows){const p=r.block.props.design?.placement;if(p)rules.push(placementCss(nodeClass(r.id),p));}
+ function region(items:TrialData['content'],selector:string){
+  rules.push(placementRegion(selector,items.map(b=>b.props.design?.placement)));
+  for(const b of items)for(const slot of childSlots(b))region(slot.items,'.'+nodeClass(b.props.id)+'-'+(b.type==='Group'?'group':slot.name+'-slot'));
+ }
+ region(data.content,'.mwb-site');return rules.join('');
 }

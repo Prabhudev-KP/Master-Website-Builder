@@ -2,6 +2,8 @@ import {z} from 'zod';
 export * from './dimensions.ts';
 export * from './groups.ts';
 export * from './motion.ts';
+export * from './placement.ts';
+import {PlacementSchema} from './placement.ts';
 export const aestheticNames=['Minimalism','Expressive Minimalism','Maximalism','Flat Design','Material Design','Skeuomorphism / Light Skeuomorphism','Neumorphism (Soft UI)','Glassmorphism / Liquid Glass / Frosted Glass','Claymorphism','Brutalism / Neo-Brutalism / Tactile Brutalism','Cute-alism (Brutalism + Playful/Kawaii)','Swiss / International Typographic Style','Editorial / Magazine Style','Bauhaus','Art Deco','Retro / Vintage','Y2K / Early-2000s / Dial-Up Aesthetic','Vaporwave / Synthwave','Cyberpunk / Futuristic / Sci-Fi','Abstract / Conceptual / Surreal','Organic / Biophilic / Nature-Inspired','Hand-Drawn / Doodle / Human Scribble','Collage / Scrapbook / Zine','Pop Art / Comic / Halftone','Memphis Design','Corporate / Clean / Professional','Luxury / High-Fashion / Elegant','Cozy / Warm / Snug Simple','Industrial / Technical / Wireframe'] as const;
 export const layoutNames=['Bento Grid','Asymmetrical Grid','Split-Screen Layout','Card-Based Layout','Masonry Grid','Single-Column / One-Page Layout','F-Pattern Layout','Z-Pattern Layout','Full-Screen Hero / Full-Bleed Layout','Typography-First / Text-Only Hero Layout','Sidebar / Dashboard Layout','Modular / Block Layout','Horizontal Scrolling Layout','Mobile-First / Thumb-Zone Layout'] as const;
 export const colorNames=['Light Mode','Dark Mode / Dark-First','Monochrome / Black & White','Duotone','High-Contrast / Chromatic Extreme','Pastel / Muted','Neon / Dark-Neon','Gradient / Mesh Gradient / Kinetic Gradient','Earth Tones / Warm Neutral','Textured / Film Grain / CSS Noise'] as const;
@@ -18,7 +20,7 @@ export const DesignSelectionSchema=z.strictObject({version:z.literal(1),aestheti
 export type DesignSelection=z.infer<typeof DesignSelectionSchema>;
 const componentFields={padding:z.number().int().min(0).max(96).optional(),radius:z.number().int().min(0).max(64).optional(),borderWidth:z.number().int().min(0).max(8).optional(),align:z.enum(['left','center','right']).optional(),background:z.string().regex(/^#[a-f0-9]{6}$/i).optional(),foreground:z.string().regex(/^#[a-f0-9]{6}$/i).optional()};
 const BreakpointStyleSchema=z.strictObject(componentFields);
-export const ComponentStyleSchema=z.strictObject({...componentFields,tablet:BreakpointStyleSchema.optional(),mobile:BreakpointStyleSchema.optional()});
+export const ComponentStyleSchema=z.strictObject({...componentFields,placement:PlacementSchema.optional(),tablet:BreakpointStyleSchema.optional(),mobile:BreakpointStyleSchema.optional()});
 export type ComponentStyle=z.infer<typeof ComponentStyleSchema>;
 type Tokens={radius:number;padding:number;border:number;weight:number;tracking:number;shadow:typeof shadowValues[number];pattern:typeof patternValues[number];borderStyle:'solid'|'dashed'|'double'|'dotted';caps:boolean};
 const token=(radius:number,padding:number,border:number,weight:number,tracking:number,shadow:Tokens['shadow']='none',pattern:Tokens['pattern']='none',borderStyle:Tokens['borderStyle']='solid',caps=false):Tokens=>({radius,padding,border,weight,tracking,shadow,pattern,borderStyle,caps});

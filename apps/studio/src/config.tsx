@@ -28,7 +28,7 @@ return {
         compact:{type:'radio',label:'Stack on mobile',options:[{label:'Yes',value:'yes'},{label:'No',value:'no'}]}},
       defaultProps:{logo:[],navigation:[],compact:'yes'},
       render:({id,logo:Logo,navigation:Navigation,compact,design})=><header className={'mwb-header '+nodeClass(id)+' '+(compact==='yes'?'mwb-stack':'mwb-row')} style={{padding:'18px clamp(16px,4vw,48px)',borderBottom:'1px solid '+colors.line,display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:16,...style('header',design)}}>
-        {rules(id,design)}<style>{'@media(max-width:480px){.mwb-stack{flex-direction:column!important;align-items:flex-start!important}}'}</style><Logo style={{minWidth:90}}/><Navigation style={{display:'flex',gap:12,flexWrap:'wrap'}}/>
+        {rules(id,design)}<style>{'@media(max-width:480px){.mwb-stack{flex-direction:column!important;align-items:flex-start!important}}'}</style><Logo className={nodeClass(id)+'-logo-slot'} style={{minWidth:90}}/><Navigation className={nodeClass(id)+'-navigation-slot'} style={{display:'flex',gap:12,flexWrap:'wrap'}}/>
       </header>,
     },
     Logo:{label:'Brand name',fields:{design:designField,name:{type:'text'}},defaultProps:{name:'Copperleaf'},render:({id,name,design})=><div className={nodeClass(id)} style={{display:'flex',alignItems:'center',gap:10,fontSize:23,fontWeight:800,color:colors.accent,...style('logo',design)}}>{rules(id,design)}{brand.logo&&<img src={brand.logo} alt={name+' logo'} style={{width:brand.logoSize,height:brand.logoSize,objectFit:'contain'}}/>}{name}</div>},
@@ -47,7 +47,7 @@ return {
       defaultProps:{title:'Menu',items:[],columns:'2'},
       render:({id,title,items:Items,columns,design})=><section className={nodeClass(id)} style={{padding:'30px clamp(18px,5vw,64px)',...style('menuList',design)}}>{rules(id,design)}
         <h2 style={{fontSize:25,letterSpacing:'-.04em',margin:'0 0 20px'}}>{title}</h2>
-        <Items className="mwb-menu-items" style={{display:'grid',gridTemplateColumns:columns==='2'?'repeat(auto-fit,minmax(min(100%,210px),1fr))':'1fr',gap:14}}/>
+        <Items className={'mwb-menu-items '+nodeClass(id)+'-items-slot'} style={{display:'grid',gridTemplateColumns:columns==='2'?'repeat(auto-fit,minmax(min(100%,210px),1fr))':'1fr',gap:14}}/>
       </section>,
     },
     Dish:{

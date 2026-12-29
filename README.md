@@ -101,5 +101,5 @@ Choose **Duplicate → Clone structure only** to reuse layout without source con
 ### M2 release candidate (v0.0.16)
 Open Layers & layout to move an unlocked layer into a compatible root/container slot using the keyboard, then reorder with arrows. Locked descendants protect ancestor position. Project cards show last saved time (revision in its tooltip). See [M2 exit review](docs/M2-ACCEPTANCE.md) for regression, backup and rollback instructions and remaining boundaries.
 
-### M2 extension (v0.0.17)
-Choose ready entries directly in the 62-option design catalogue. In Media library, select the destination page before inserting an uploaded/reused image; assets are shared project-wide. See [M2 extension roadmap](docs/M2-EXTENSION.md) for independent positioning, stacking, wrapping and blending work before M3.
+### M2 extension (v0.0.18)
+Choose ready entries directly in the 62-option design catalogue. In Media library, select the destination page before inserting an uploaded/reused image; assets are shared project-wide. Free positioning opens a dedicated drag canvas with X/Y, width, height, and stacking for supported desktop blocks. Mobile returns to document flow; use existing layer reparenting for cross-container moves. Back up projects before upgrading: older releases cannot validate new placement metadata. See [M2 extension roadmap](docs/M2-EXTENSION.md) for independent positioning, stacking, wrapping and blending work before M3.

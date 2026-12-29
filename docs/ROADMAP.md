@@ -40,5 +40,6 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 - v0.0.6: component library expansion and style foundation (six presets, all 62 catalogue names).
 - v0.0.7: expand aesthetic engine, custom/hybrid, presets and comparison.
 - v0.0.8: layout and colour/lighting dimensions, responsive overrides.
-- v0.0.9+: motion and advanced rendering plugins, performance and accessibility validation; admin-managed design catalogue.
+- v0.0.9: project creation hotfix for restricted embedded previews.
+- v0.0.10+: motion and advanced rendering plugins, performance and accessibility validation; admin-managed design catalogue.
 Existing M2 storage, page and export capabilities remain in scope; the add-on does not replace subsequent functional-feature phases.

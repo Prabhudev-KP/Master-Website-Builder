@@ -1,6 +1,6 @@
 # Development progress · 29 December 2026
 
-Version 0.0.8. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
+Version 0.0.9. Foundation, portable export, IndexedDB storage and multi-page editing verified. M2 remains in progress.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -48,7 +48,7 @@ Version 0.0.8. Foundation, portable export, IndexedDB storage and multi-page edi
 
 ## Next task
 
-M2: verify v0.0.8 layout/colour and breakpoint controls in browser/standalone preview. Next v0.0.9 motion presets, accessibility/performance checks, then media asset management before M2 exit review.
+M2: verify v0.0.8 layout/colour and breakpoint controls in browser/standalone preview. Next v0.0.10 motion presets, accessibility/performance checks, then media asset management before M2 exit review.
 
 ## v0.0.6 — design engine foundation
 - 62 entries across four catalogue dimensions; six implemented aesthetic presets.
@@ -75,3 +75,7 @@ M2: verify v0.0.8 layout/colour and breakpoint controls in browser/standalone pr
 - 13 executable layout patterns on existing content, 10 colour schemes, CSS gradient/texture/neon effects. Sidebar/dashboard is explicitly disabled pending structural authoring. Original palette remains unchanged; selected colour scheme is resolved for display/export.
 - Per-component base/tablet/mobile styling with cascading media rules and validated portable JSON. Fresh project creation uses explicit brand validation rather than browser form constraints from nested styling controls. Standalone preview CI tests new project creation, chosen layout/palette and mobile override.
 - Local checks and browser CI required; no arbitrary styles, advanced motion, new content types, general page layout canvas or production hosting.
+
+## v0.0.9 — project creation hotfix
+- Brand setup uses an explicit validated action, independent of native form submission. Keyboard Enter in identity fields invokes the same action. Existing presets and local drafts are preserved.
+- Regression tests cover blank and all visual starters with logo upload, style and layout controls, brand re-editing, and embedded preview with native form submissions disallowed.

@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.8 · 29 December 2026** · Visual workspace development underway
+**v0.0.9 · 29 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -70,3 +70,7 @@ Create a standalone release preview with `pnpm preview:html` and verify it with 
 
 ### Layout, colour and responsive dimensions (v0.0.8)
 13 layout pattern presets for the existing component catalogue and 10 colour/lighting presets operate independently of the aesthetic. Layouts reinterpret existing hero/menu/content structures; sidebar/dashboard remains planned until the structural editor supports it. Colour presets override the effective palette, while original brand colours stay in the editable document. Gradient, texture and neon add safe CSS effects. The component inspector offers Desktop/base, Tablet (≤1023px), Mobile (≤767px) overrides with cascading inheritance. These controls support padding, radius, border, text alignment and foreground/background. Editor and static export share token and breakpoint rules.
+
+### Project creation hotfix (v0.0.9)
+
+Create & open editor and Save brand & open editor now run directly from their buttons rather than relying on native form submission, which restricted embedded previews may block. Brand name and tagline also support Enter. Motion remains the next development milestone.

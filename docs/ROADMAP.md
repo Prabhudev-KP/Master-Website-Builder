@@ -1,6 +1,6 @@
 # Delivery plan and model handoff
 
-**29 December 2026 · Current verified application release v0.0.19 · M1 and original scoped M2 verified · M2 extension requested before M3.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
+**29 December 2026 · Current verified application release v0.0.20 · M1 and original scoped M2 verified · M2 extension requested before M3.** See [approved additions](ADDONS.md) for expansion scope and [progress](PROGRESS.md) for current verification evidence. Decisions remain subject to implementation tests. Use one scoped change per task and preserve unrelated work.
 
 ## Milestones
 
@@ -72,7 +72,7 @@ Estimates are rough focused developer-days for one experienced full-stack develo
 | v0.0.17 | Verified · CI 52492704376 | User-reported media multi-page upload/insertion and actionable 62-option design catalogue; record free positioning requirements | Cross-page upload/reuse/export and ready catalogue action regression |
 | v0.0.18 | Verified · CI 52493845481 | Independent free-to-move canvas, X/Y placement, size, drag/nudge, bring forward/back/front/back | Bounded editable page/section stacking; preview, persistent JSON and static export parity |
 | v0.0.19 | Verified · CI 52496111174 | Wrap modes: inline, square, behind/in front, top/bottom, tight and through; keyboard/reading-order and transparent-media outline handling | Each mode verified against web behavior; clearly mark limitations or unsupported cases |
-| v0.0.20 | Candidate · CI pending | Blending and group compositing, independent nested elements, responsive breakpoint placement, snapping/precision and locks | Stable IDs, group isolation, responsive fallbacks, undo/redo and export |
+| v0.0.20 | Verified · CI 52498157043 | Blending and group compositing, independent nested elements, responsive breakpoint placement, snapping/precision and locks | Stable IDs, group isolation, responsive fallbacks, undo/redo and export |
 | v0.0.21 | Planned | Extension exit review, regression, compatibility, backup/rollback | Verified tests and user review before M3 |
 
 Original M2 acceptance remains historical evidence, not erased. Expanded M2 count is provisionally 20 sub-versions (v0.0.2–v0.0.21) with 15 verified at the start of this extension. Counts can change if new fixes are needed. M3 is held until the extension is accepted.

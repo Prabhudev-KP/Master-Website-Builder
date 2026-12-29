@@ -115,7 +115,7 @@ test('M2 clean-profile recovery, cross-slot keyboard move, actual previous-relea
   await panel.getByRole('button',{name:'Close',exact:true}).click();
   await page.getByRole('button',{name:'↶ Undo',exact:true}).click();
   await page.getByText('Draft saved locally',{exact:true}).waitFor();
-  const current=await inspect(page);assert.deepEqual(contentOf(parseBackup(JSON.parse(current.toString()))[0]!),contentOf(parseBackup(JSON.parse(initial.toString()))[0]!));
+  const current=await inspect(page);await page.getByText('v'+version+' · Drafts stay on this device',{exact:true}).waitFor();assert.deepEqual(contentOf(parseBackup(JSON.parse(current.toString()))[0]!),contentOf(parseBackup(JSON.parse(initial.toString()))[0]!));
   await page.reload();await page.getByRole('button',{name:/M2 Recovery Café.*Local draft/}).click();await page.frameLocator('iframe').getByAltText('Visible photograph').waitFor();
   assert.deepEqual(errors,[]);await a.close();
   const b=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true});const rollback=await b.newPage();rollback.setDefaultTimeout(15000);

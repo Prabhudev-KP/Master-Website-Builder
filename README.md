@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.24 · 29 December 2026** · Visual workspace development underway
+**v0.0.25 · 29 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -109,7 +109,7 @@ In Free positioning, choose Text wrapping: Inline, Square, Behind text, In front
 
 ### Approved Advanced Editing Toolbox (M2-T, planned)
 
-The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.24; plan changes do not bump the application version.
+The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.25; plan changes do not bump the application version.
 
 
 [M2 extension acceptance evidence](docs/M2-EXTENSION-ACCEPTANCE.md). Next v0.0.22; user preview review welcome before proceeding.
@@ -122,3 +122,6 @@ The v0.0.21 visual-composition extension passed automated acceptance. Next build
 
 
 **v0.0.24 verified:** The five workspace tools now appear inside Blocks/Outline, and the top ribbon groups Edit, Appearance, Arrange and View. Right-click a canvas element or open Context menu from the ribbon. Use project-local clipboard commands and shortcut help. Standalone previews highlight new features and parent controls with red/blue rings; normal app and exported sites are unmarked. The final version-scoped marker refinement and additional normal-build/keyboard/lock browser checks passed [full follow-up CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52568308466) at [application commit 84c3c461](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/84c3c46119b1f30394beec5521cf2b5fa928e33f). The marked preview was built from this verified source. Next v0.0.25 typography. [Progress](docs/PROGRESS.md).
+
+
+**v0.0.25 verified:** Text ribbon offers local fonts, typography, semantic paragraph/heading/list roles and selected character-range formatting for paragraph/footer in the inspector. [Progress](docs/PROGRESS.md) documents the limitations, acceptance and marked preview. Next v0.0.26 rich text and paragraph structure.

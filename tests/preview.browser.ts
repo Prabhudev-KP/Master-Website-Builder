@@ -23,7 +23,7 @@ test('standalone release preview opens offline and new style studio is interacti
   await page.getByText('Current style',{exact:true}).waitFor();
   await page.getByRole('button',{name:/Create & open editor/}).click();
   await page.frameLocator('iframe').getByText('Masala dosa',{exact:true}).click();
-  await page.getByLabel('Responsive breakpoint').selectOption('mobile');
+  await page.getByRole('combobox',{name:'Responsive breakpoint',exact:true}).selectOption('mobile');
   await page.getByRole('spinbutton',{name:'padding',exact:true}).fill('9');
   await page.getByRole('button',{name:'Review & export'}).click();
   const generated=page.frameLocator('iframe[title="Generated website preview"]');

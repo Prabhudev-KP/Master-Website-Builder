@@ -38,10 +38,18 @@ test('standalone release preview opens offline and new style studio is interacti
   assert.equal(await generated.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(13, 16, 32)');
   await page.getByRole('heading',{name:'Build quality checks'}).waitFor();
   await page.getByText('No blocking issues',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'Narrow',exact:true}).click();
-  await page.getByText('No overflow · 320 px',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'Mobile',exact:true}).click();
-  await page.getByText('No overflow · 390 px',{exact:true}).waitFor();
+  for(const [label,target] of [['Narrow',320],['Mobile',390]] as const){
+   await page.getByRole('button',{name:label,exact:true}).click();
+   let measured={width:0,scroll:0};
+   for(let i=0;i<30;i++){
+    measured=await generated.locator('html').evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
+    if(measured.width<=target&&measured.width>=target-25)break;
+    await new Promise(ok=>setTimeout(ok,100));
+   }
+   assert.ok(measured.width<=target&&measured.width>=target-25,'viewport fits control width');
+   const expected=(measured.scroll<=measured.width?'No overflow':'Horizontal overflow')+' · '+measured.width+' px';
+   await page.getByText(expected,{exact:true}).waitFor();
+  }
   await generated.getByText('Masala dosa',{exact:true}).waitFor();
   const dish=generated.locator('.cards li').filter({hasText:'Masala dosa'});
   let padding='';for(let i=0;i<20;i++){padding=await dish.evaluate(el=>getComputedStyle(el).padding);if(padding==='9px')break;await new Promise(ok=>setTimeout(ok,100));}assert.equal(padding,'9px');

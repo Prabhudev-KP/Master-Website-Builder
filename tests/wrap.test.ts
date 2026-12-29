@@ -5,6 +5,8 @@ import {newProject} from '../apps/studio/src/projects.ts';
 import {defaultBrand} from '../apps/studio/src/branding.ts';
 import {updatePlacement,editorPlacementCss} from '../apps/studio/src/layers.ts';
 import {toPortable,fromPortable,buildWebsite} from '../apps/studio/src/portable.ts';
+import {sectionSnapshot} from '../apps/studio/src/reuse.ts';
+import {defaultImage} from '../packages/media/index.ts';
 import {renderStatic} from '../packages/export-static/render.ts';
 
 test('all wrap modes serialize, produce distinct CSS and retain legacy free placement',async()=>{
@@ -37,4 +39,5 @@ test('alpha contour distinguishes convex envelope and open concave edges, reject
  assert.equal(effectivePlacement(p,true,'img-other')?.wrap?.mode,'square');
  assert.deepEqual(effectivePlacement(p,true,'img-test'),p);
  assert.throws(()=>alphaContour(new Uint8ClampedArray(w*h),w,h,'tight'),/no visible contour/);
+ const snapshot=sectionSnapshot({type:'Image',props:{id:'image',...defaultImage,assetId:'img-test',design:{placement:p}}});assert.equal(snapshot.props.design?.placement?.wrap?.mode,'square');assert.ok(!JSON.stringify(snapshot).includes('img-test'));assert.ok(!JSON.stringify(snapshot).includes('contour'));
 });

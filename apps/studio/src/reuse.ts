@@ -2,6 +2,7 @@ import {validateBrand,type Brand} from './branding.ts';
 import {validateTrial,walkTrial,childSlots,type TrialData} from './trial.ts';
 import {pageData,setPageData,pageList} from './pages.ts';
 import type {WorkspaceProject} from './projects.ts';
+import {ComponentStyleSchema} from '../../../packages/design/index.ts';
 import {defaultImage} from '../../../packages/media/index.ts';
 type Block=TrialData['content'][number];
 export type SectionEntry={id:string;name:string;kind:'section';block:Block;includeText:boolean;revision:number};
@@ -21,7 +22,10 @@ export function sectionSnapshot(block:Block,includeText=false,fresh=false):Block
  let seq=0;
  function copy(b:Block|{type:string;props:Record<string,unknown>}):Block{
   const p=b.props as Record<string,unknown>, t=(k:string,placeholder:string)=>includeText?p[k]:placeholder;
-  const common={id:'section-'+(fresh?crypto.randomUUID():String(++seq)),...(p.design?{design:p.design}:{}),...(p.hidden!==undefined?{hidden:p.hidden}:{})};
+  const design=p.design?ComponentStyleSchema.parse(p.design):undefined;
+  // A shape sampled from private source media is not a reusable style asset.
+  if(design?.placement?.wrap?.contour){const {side,gap}=design.placement.wrap;design.placement={...design.placement,wrap:{mode:'square',side,gap}};}
+  const common={id:'section-'+(fresh?crypto.randomUUID():String(++seq)),...(design?{design}:{}),...(p.hidden!==undefined?{hidden:p.hidden}:{})};
   let fields:Record<string,unknown>;
   switch(b.type){
    case 'Group':fields={layout:p.layout,children:(p.children as Block[]).map(copy)};break;

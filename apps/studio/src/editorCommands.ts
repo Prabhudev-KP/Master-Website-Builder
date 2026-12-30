@@ -34,7 +34,7 @@ export function pasteElements(input:TrialData,clip:ElementClipboard,target:strin
  const parent=row?.parent??'root',items=itemsFor(data,parent);
  if(shared&&parent==='root')throw new Error('Shared header and footer cannot be duplicated or pasted at the root.');
  if(parent==='root'&&clip.blocks.some(b=>!allowedRoot.has(b.type)))throw new Error('Choose a compatible nested container.');
- const copies=clip.blocks.map(b=>fresh(b,plain));if(!copies.length)throw new Error('Clipboard is empty.');
+ const copies=clip.blocks.map(b=>fresh(b,plain));const mapping=new Map(clip.blocks.flatMap(b=>walkTrial([b])).map((b,i)=>[b.props.id,copies.flatMap(b=>walkTrial([b]))[i]!.props.id]));for(const b of copies.flatMap(b=>walkTrial([b])))if(b.type==='Shape')for(const k of ['startAttachment','endAttachment'] as const){const a=b.props.shape[k],target=a&&mapping.get(a.target);if(a&&target)b.props.shape[k]={...a,target};else delete b.props.shape[k];}if(!copies.length)throw new Error('Clipboard is empty.');
  items.splice(row?row.index+1:items.length,0,...copies);
  const next=validateTrial(data);assertLocked(input,next);return {data:next,ids:copies.map(b=>b.props.id)};
 }

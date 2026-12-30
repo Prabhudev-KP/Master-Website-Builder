@@ -666,3 +666,18 @@ test('v0.0.30 inserts typed shapes, gradients, keyboard and pointer endpoints, a
   await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');await out.locator('svg[aria-label="Gradient badge"] rect').waitFor();assert.equal(await out.locator('svg.mwb-vector-shape').count(),2);assert.equal(await out.locator('line[marker-start][marker-end]').count(),1);assert.equal(await out.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('v0.0.31 inserts original advanced vectors and routes attached connectors',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+ const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+ const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {makeShape,defaultPlacement}=await import('../packages/design/index.ts');
+ const draft=newProject('blank',defaultBrand);draft.data.content=[{type:'Shape',props:{id:'target-a',shape:makeShape('diamond'),design:{placement:{...defaultPlacement,x:5,y:20,width:20,height:80}}}},{type:'Shape',props:{id:'target-b',shape:makeShape('star'),design:{placement:{...defaultPlacement,x:65,y:180,width:20,height:80}}}}];
+ await page.getByLabel('Import project JSON').setInputFiles({name:'connectors.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
+ const ribbon=page.getByLabel('Main editing toolbox');await ribbon.getByRole('tab',{name:'Insert'}).click();const button=ribbon.getByRole('button',{name:'Connector',exact:true});assert.equal(await button.getAttribute('data-release-new'),version);await button.click();
+ const shapes=page.frameLocator('iframe').locator('.mwb-shape');await shapes.nth(2).waitFor();await shapes.nth(2).click();
+ const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByLabel('Connector routing').selectOption('curved');await inspector.getByLabel('Start attachment').selectOption('target-a');await inspector.getByLabel('End attachment').selectOption('target-b');await inspector.getByLabel('End anchor').selectOption('left');
+ await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');const path=out.locator('[data-connector-route]');await path.waitFor();assert.match(await path.evaluate(e=>getComputedStyle(e).d),/C /);assert.equal(await out.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

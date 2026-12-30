@@ -121,5 +121,5 @@ export function applyImageEdit(input:TrialData,id:string,patch:{imageEdit?:impor
 
 export function applyShape(input:TrialData,id:string,shape:import('../../../packages/design/index.ts').ShapeSettings){
  const data=validateTrial(input),row=layerEntries(data).find(r=>r.id===id);if(!row||!editable(row)||row.block.type!=='Shape')throw Error('Select an unlocked shape.');
- row.block.props.shape=shape;const next=validateTrial(data);assertLocked(input,next);return next;
+ row.block.props.shape=shape;if(shape.kind==='connector'&&!row.block.props.design?.placement){row.block.props.design={...row.block.props.design,placement:{mode:'free',x:10,y:32,width:40,height:80,z:1}};}const next=validateTrial(data);assertLocked(input,next);return next;
 }

@@ -35,7 +35,7 @@ export function toPortable(workspace:WorkspaceProject,options:ExportOptions=vali
       case 'Footer':node={type:'footer',text:item.props.text,...(item.props.rich?.source===item.props.text?{rich:item.props.rich}:{})};break;
       case 'Paragraph':node={type:'paragraph',text:item.props.text,...(item.props.rich?.source===item.props.text?{rich:item.props.rich}:{})};break;
       case 'Dish':node={type:'dish',name:item.props.name,description:item.props.description,priceMinor:Math.round(item.props.price*100)};break;
-      case 'Shape':node={type:'shape',shape:item.props.shape};break;
+      case 'Shape':{const shape={...item.props.shape};for(const k of ['startAttachment','endAttachment'] as const){const a=shape[k];if(a)shape[k]={...a,target:stable(scope==='home'||a.target.startsWith('n-'+scope+'-')?a.target:scope+':'+a.target)};}node={type:'shape',shape};break;}
       case 'Image':{const {assetId,alt,decorative,fit,ratio,caption,imageEdit}=item.props;node={type:'image',assetId,alt,decorative,fit,ratio,caption,...(imageEdit?{imageEdit}:{})};break;}
       case 'Feature':node={type:'feature',title:item.props.title,description:item.props.description};break;
       case 'Testimonial':node={type:'testimonial',quote:item.props.quote,author:item.props.author};break;

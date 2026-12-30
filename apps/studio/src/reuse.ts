@@ -43,7 +43,7 @@ export function sectionSnapshot(block:Block,includeText=false,fresh=false):Block
    case 'Testimonial':fields={quote:t('quote','Add an approved testimonial.'),author:t('author','Author')};break;
    case 'FAQ':fields={question:t('question','Frequently asked question'),answer:t('answer','Add your answer.')};break;
    case 'CTA':fields={title:t('title','Take the next step'),description:t('description','Add your invitation.'),label:t('label','Learn more'),target:'none'};break;
-   case 'Shape':{const a=structuredClone(p.shape) as import('../../../packages/design/index.ts').ShapeSettings;fields={shape:{...a,label:includeText?a.label:'',decorative:includeText?a.decorative:true}};break;}
+   case 'Shape':{const a=structuredClone(p.shape) as import('../../../packages/design/index.ts').ShapeSettings;delete a.startAttachment;delete a.endAttachment;fields={shape:{...a,label:includeText?a.label:'',decorative:includeText?a.decorative:true}};break;}
    case 'Image':fields={...defaultImage,assetId:'',alt:'',caption:'',decorative:p.decorative,fit:p.fit,ratio:p.ratio};break;
    default:throw new Error('Unsupported reusable component');
   }

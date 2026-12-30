@@ -1,6 +1,6 @@
 import {hasImageEdit} from '../../../packages/media/index.ts';
 import {childSlots,validateTrial,walkTrial,type TrialBlock,type TrialData} from './trial.ts';
-import {defaultGroup,nodeClass,placementCss,placementRegion,effectivePlacement,PlacementSchema,defaultPlacement,BoxSchema,ComponentStyleSchema,type Box,type Placement,type GroupLayout,type Breakpoint} from '../../../packages/design/index.ts';
+import {connectorLayout,defaultGroup,nodeClass,placementCss,placementRegion,effectivePlacement,PlacementSchema,defaultPlacement,BoxSchema,ComponentStyleSchema,type Box,type Placement,type GroupLayout,type Breakpoint} from '../../../packages/design/index.ts';
 import {pageList,siteOf} from './pages.ts';
 import type {WorkspaceProject} from './projects.ts';
 export type LayerEntry={block:TrialBlock;id:string;depth:number;parent:string;index:number;count:number;position:string;ancestorLocked:boolean;ancestorHidden:boolean};
@@ -109,8 +109,10 @@ export function supportsFloat(rows:LayerEntry[],entry:LayerEntry){
 }
 export function editorPlacementCss(data:TrialData,preview?:Breakpoint){
  const rules:string[]=[];const rows=layerEntries(data);
- const effective=(b:TrialBlock)=>effectivePlacement(b.props.design?.placement,supportsFloat(rows,rows.find(r=>r.id===b.props.id)!),b.type==='Image'&&b.props.ratio==='auto'&&!b.props.caption&&!hasImageEdit(b.props.imageEdit)?b.props.assetId:undefined);
- for(const r of rows){const p=effective(r.block);if(p)rules.push(placementCss(nodeClass(r.id),p,preview));if(r.block.props.hidden)rules.push('.'+nodeClass(r.id)+'{display:none!important}');}
+ const base=(b:TrialBlock)=>effectivePlacement(b.props.design?.placement,supportsFloat(rows,rows.find(r=>r.id===b.props.id)!),b.type==='Image'&&b.props.ratio==='auto'&&!b.props.caption&&!hasImageEdit(b.props.imageEdit)?b.props.assetId:undefined);
+ const layouts=new Map(rows.filter(r=>r.block.type==='Shape'&&r.block.props.shape.kind==='connector'&&supportsFloat(rows,r)).map(r=>[r.id,connectorLayout((r.block as Extract<TrialBlock,{type:'Shape'}>).props.shape,base(r.block),rows.filter(t=>t.parent===r.parent&&t.id!==r.id).map(t=>({id:t.id,placement:base(t.block),hidden:t.ancestorHidden||t.block.props.hidden,connector:t.block.type==='Shape'&&t.block.props.shape.kind==='connector'})))]));
+ const effective=(b:TrialBlock)=>layouts.get(b.props.id)?.placement??base(b);
+ for(const r of rows){const p=effective(r.block);const layout=layouts.get(r.id);if(layout)rules.push(layout.css(nodeClass(r.id),preview));if(p)rules.push(placementCss(nodeClass(r.id),p,preview));if(r.block.props.hidden)rules.push('.'+nodeClass(r.id)+'{display:none!important}');}
  function region(items:TrialData['content'],selector:string){
   rules.push(placementRegion(selector,items.filter(b=>!b.props.hidden).map(effective),preview));
   for(const b of items)for(const slot of childSlots(b))region(slot.items,'.'+nodeClass(b.props.id)+'-'+(b.type==='Group'?'group':slot.name+'-slot'));

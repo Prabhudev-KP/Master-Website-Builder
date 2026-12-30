@@ -2,7 +2,7 @@ import {validateBrand,type Brand} from './branding.ts';
 import {validateTrial,walkTrial,childSlots,type TrialData} from './trial.ts';
 import {pageData,setPageData,pageList} from './pages.ts';
 import type {WorkspaceProject} from './projects.ts';
-import {ComponentStyleSchema,RichTextSchema} from '../../../packages/design/index.ts';
+import {stripCustomFonts,ComponentStyleSchema,RichTextSchema} from '../../../packages/design/index.ts';
 import {defaultImage} from '../../../packages/media/index.ts';
 type Block=TrialData['content'][number];
 export type SectionEntry={id:string;name:string;kind:'section';block:Block;includeText:boolean;revision:number};
@@ -23,6 +23,7 @@ export function sectionSnapshot(block:Block,includeText=false,fresh=false):Block
  function copy(b:Block|{type:string;props:Record<string,unknown>}):Block{
   const p=b.props as Record<string,unknown>, t=(k:string,placeholder:string)=>includeText?p[k]:placeholder;
   const design=p.design?ComponentStyleSchema.parse(p.design):undefined;
+  stripCustomFonts(design);
   // A shape sampled from private source media is not a reusable style asset.
   if(design?.placement?.wrap?.contour){const {side,gap}=design.placement.wrap;design.placement={...design.placement,wrap:{mode:'square',side,gap}};}
   const rich=p.rich&&includeText&&(p.rich as {source:string}).source===p.text?RichTextSchema.parse(p.rich):undefined;

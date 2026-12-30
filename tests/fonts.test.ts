@@ -1,0 +1,32 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {fontFormat,fontData,fontPath,fontBytes,FontAssetSchema,FontLibrarySchema,textCss,type FontAsset} from '../packages/design/index.ts';
+import {testFontBase64} from './fixtures/font-fixture.ts';
+import {newProject,validateProject} from '../apps/studio/src/projects.ts';
+import {defaultBrand} from '../apps/studio/src/branding.ts';
+import {toPortable,fromPortable,previewHTML,buildWebsite} from '../apps/studio/src/portable.ts';
+import {projectFontUses,removeProjectFont} from '../apps/studio/src/fontLibrary.ts';
+import {renderStatic} from '../packages/export-static/render.ts';
+import {parseProject} from '../packages/schema/index.ts';
+import {makeBackup,parseBackup} from '../apps/studio/src/storage.ts';
+import {unzipSync} from 'fflate';
+const bytes=Uint8Array.from(Buffer.from(testFontBase64,'base64'));
+const a:FontAsset={id:'mwb-font-'+'a'.repeat(24),name:'Geometry',format:'ttf',data:fontData(bytes,'ttf'),bytes:bytes.length,licenseConfirmed:true};
+const b={...a,id:'mwb-font-'+'b'.repeat(24),name:'Unused'};
+test('custom fonts validate size, type, unique IDs, licensing and CSS-safe family names',()=>{
+ assert.equal(fontFormat(bytes),'ttf');assert.deepEqual(FontAssetSchema.parse(a),a);
+ for(const invalid of [{...a,id:'bad;css'},{...a,format:'woff'},{...a,bytes:1},{...a,licenseConfirmed:false},{...a,data:a.data.slice(0,90)}])assert.throws(()=>FontAssetSchema.parse(invalid));
+ assert.throws(()=>FontLibrarySchema.parse([a,a]));assert.throws(()=>fontFormat(new Uint8Array(64)));
+ assert.equal(textCss({fontFamily:a.id}).fontFamily,'"'+a.id+'", sans-serif');
+});
+test('custom fonts survive project JSON and backups and export only used assets',async()=>{
+ const p=newProject('blank',defaultBrand);p.fonts=[a,b];
+ p.data.content=[{type:'Paragraph',props:{id:'font-test',text:'AB AB',design:{fontFamily:a.id,textSize:32,mobile:{fontFamily:a.id}}}}];
+ const portable=toPortable(validateProject(p));assert.deepEqual(fromPortable(portable).fonts,[a,b]);assert.deepEqual(parseBackup(makeBackup([p]))[0]?.fonts,[a,b]);
+ assert.equal(projectFontUses(p,a.id),1);assert.throws(()=>removeProjectFont(p,a.id));assert.deepEqual(removeProjectFont(p,b.id),[a]);
+ assert.throws(()=>validateProject({...p,fonts:[b]}),/missing custom font/i);assert.throws(()=>parseProject({...portable,fonts:[b]}),/missing custom font/i);
+ const f=renderStatic(portable);assert.deepEqual(f.binaryFiles.get(fontPath(a)),fontBytes(a.data));assert.ok(!f.binaryFiles.has(fontPath(b)));
+ assert.ok(f.files.get('assets/site.css')!.includes('url("'+fontPath(a).slice(7)+'")'));assert.ok(f.files.get('_headers')!.includes("font-src 'self'"));
+ assert.ok(previewHTML(portable).includes('url("'+a.data+'")'));assert.ok(previewHTML(portable).includes('font-src data:'));
+ const z=unzipSync((await buildWebsite(portable)).zip);assert.ok(z[fontPath(a)]);assert.ok(!z[fontPath(b)]);
+});

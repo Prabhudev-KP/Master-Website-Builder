@@ -1,5 +1,5 @@
 import {assetPath,bytesOf,hasImageEdit,imageEditCss,photoCss,photoSpec,photoFilterMarkup} from '../media/index.ts';
-import {drawingSvg,drawingCss,chartMarkup,chartCss,tableMarkup,tableCss,pageSurfaceCss,pageSurfaceAssetIds,connectorLayout,shapeCss,shapeSvg,visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,curveGeometry,textSegments,textLines,structuredText,paragraphCss,type StructuredLine,type StructuredList,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
+import {fontReferences,fontPath,fontBytes,fontFaceCss,drawingSvg,drawingCss,chartMarkup,chartCss,tableMarkup,tableCss,pageSurfaceCss,pageSurfaceAssetIds,connectorLayout,shapeCss,shapeSvg,visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,curveGeometry,textSegments,textLines,structuredText,paragraphCss,type StructuredLine,type StructuredList,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -54,7 +54,7 @@ const messageJs = `(() => {
   });
 })();\n`;
 const headers = `/*
-  Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()
@@ -65,6 +65,8 @@ export function renderStatic(input: Project) {
   const enabled = new Set(resolution.selected);
   const files = new Map<string,string>();
   const binaryFiles=new Map<string,Uint8Array>();
+  const usedFonts=new Set([...Object.values(p.nodes).flatMap(b=>fontReferences(b.design)),...Object.values(p.collections).flatMap(c=>c.type==='menu'?c.items.flatMap(b=>fontReferences(b.design)):[])]);
+  const fontCss=(p.fonts??[]).filter(a=>usedFonts.has(a.id)).map(a=>{binaryFiles.set(fontPath(a),fontBytes(a.data));return fontFaceCss(a);}).join('\n');
   const has = (key:string)=>enabled.has(key);
   const money = (value:number)=>new Intl.NumberFormat(p.locale,{style:'currency',currency:p.currency}).format(value/100);
   const logoUsed=Object.values(p.nodes).some(b=>b.type==='logo')&&!!p.branding?.logo;
@@ -195,7 +197,7 @@ export function renderStatic(input: Project) {
   let extraCss='.mwb-text-object{white-space:pre-wrap;overflow-wrap:anywhere}'+(Object.values(p.nodes).some(b=>['feature','testimonial','faq','cta'].includes(b.type))?'.visual-extra{margin:16px;padding:24px;border:1px solid #8885;border-radius:14px;overflow-wrap:anywhere}.visual-extra summary{cursor:pointer}':'');
   if(Object.values(p.nodes).some(b=>b.type==='image'))extraCss+='.visual-image{margin:16px;overflow:hidden}.visual-image img{display:block;width:100%;height:auto;max-width:100%;border-radius:inherit}.visual-image figcaption{font-size:.875rem;margin-top:8px;overflow-wrap:anywhere}.image-fit-contain{object-fit:contain}.image-fit-cover{object-fit:cover}.image-ratio-16x9{aspect-ratio:16/9}.image-ratio-4x3{aspect-ratio:4/3}.image-ratio-1x1{aspect-ratio:1/1}';
   if(p.theme.design)extraCss+='.visual-hero h1{'+cssDeclarations(headingStyle(p.theme.design))+'}';
-  files.set('assets/site.css',files.get('assets/site.css')!+extraCss+'\n'+layoutCss(p.theme.layout)+lightingCss(p.theme.lighting)+motionCss(p.theme.motion)+'\n'+[...designRules.values()].join('\n'));
+  files.set('assets/site.css',files.get('assets/site.css')!+extraCss+'\n'+fontCss+'\n'+layoutCss(p.theme.layout)+lightingCss(p.theme.lighting)+motionCss(p.theme.motion)+'\n'+[...designRules.values()].join('\n'));
   const features=resolution.selected.map(id=>({id,version:catalog.find(f=>f.id===id)!.version,reasons:resolution.reasons[id]}));
   return {files,binaryFiles,features,schemaVersion:1,catalogVersion:p.catalogVersion};
 }

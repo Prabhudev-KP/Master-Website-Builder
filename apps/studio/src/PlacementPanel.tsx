@@ -50,7 +50,7 @@ export function PlacementPanel({project,data,scope,onApply,onClose,initialId='',
   measure();const observer=new ResizeObserver(measure);observer.observe(root);observer.observe(target);return ()=>observer.disconnect();
  },[id,data,viewport,scale,baseWidth]);
  const drag=useRef<{element:HTMLElement;pointer:number;x:number;y:number;left:number;top:number;width:number;initial:Geometry;next:Geometry;parent:HTMLElement}|null>(null);
- const config=useMemo(()=>makeConfig(project.brand,pageList(project),project.media??[],editorPlacementCss(data,viewport),viewport,pageList(project).find(p=>p.id===scope)?.surface),[data,project,viewport,scope]);
+ const config=useMemo(()=>makeConfig(project.brand,pageList(project),project.media??[],editorPlacementCss(data,viewport),viewport,pageList(project).find(p=>p.id===scope)?.surface,project.fonts??[]),[data,project,viewport,scope]);
  const apply=(fn:()=>TrialData)=>{setError('');try{onApply(fn());}catch(e){setError(e instanceof Error?e.message:'Unable to position layer');}};
  const patch=(change:Partial<Placement>)=>apply(()=>updatePlacement(data,id,{...p,...change}));
  const setGeometry=(change:Partial<Geometry>)=>{const next={...geometry,...change};if(desktop)patch({...next,...(change.mode&&change.mode!==geometry.mode?{wrap:undefined,z:next.mode==='free'?p.z||1:p.z}:{})});else patch({[viewport]:next,z:next.mode==='free'?p.z||1:p.z});};

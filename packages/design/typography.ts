@@ -1,11 +1,12 @@
 import {z} from 'zod';
+import {fontIdPattern,isCustomFont} from './fonts.ts';
 import {textEffectCss,type TextEffect} from './textEffects.ts';
 export const fonts=['system-ui','Arial','Georgia','Verdana','Tahoma','Times New Roman','Courier New','Trebuchet MS','monospace','serif','sans-serif'] as const;
 export const textRoles=['paragraph','h1','h2','h3','bullet','number'] as const;
 const color=z.string().regex(/^#[a-f0-9]{6}$/i);
 const yesNo=z.enum(['yes','no']);
 export const textFields={
- fontFamily:z.enum(fonts).optional(),textSize:z.number().int().min(8).max(160).optional(),
+ fontFamily:z.union([z.enum(fonts),z.string().regex(fontIdPattern)]).optional(),textSize:z.number().int().min(8).max(160).optional(),
  fontWeight:z.number().int().min(100).max(900).optional(),fontStyle:z.enum(['normal','italic']).optional(),
  underline:yesNo.optional(),strike:yesNo.optional(),letterSpacing:z.number().int().min(-5).max(30).optional(),
  lineSpacing:z.number().int().min(80).max(300).optional(),paragraphSpacing:z.number().int().min(0).max(96).optional(),
@@ -49,7 +50,7 @@ export function rangeCss(s:RangeStyle):Record<string,string|number>{
 }
 export function textCss(s:TextFormat&{foreground?:string}):Record<string,string|number>{
  const css:Record<string,string|number>={};
- if(s.fontFamily)css.fontFamily=s.fontFamily.includes(' ')?'"'+s.fontFamily+'"':s.fontFamily;if(s.textSize!==undefined)css.fontSize=s.textSize+'px';if(s.fontWeight!==undefined)css.fontWeight=s.fontWeight;if(s.fontStyle)css.fontStyle=s.fontStyle;
+ if(s.fontFamily)css.fontFamily=isCustomFont(s.fontFamily)?'"'+s.fontFamily+'", sans-serif':s.fontFamily.includes(' ')?'"'+s.fontFamily+'"':s.fontFamily;if(s.textSize!==undefined)css.fontSize=s.textSize+'px';if(s.fontWeight!==undefined)css.fontWeight=s.fontWeight;if(s.fontStyle)css.fontStyle=s.fontStyle;
  if(s.underline||s.strike)css.textDecorationLine=[s.underline==='yes'?'underline':'',s.strike==='yes'?'line-through':''].filter(Boolean).join(' ')||'none';
  if(s.decorationStyle)css.textDecorationStyle=s.decorationStyle;if(s.letterSpacing!==undefined)css.letterSpacing=s.letterSpacing+'px';if(s.lineSpacing!==undefined)css.lineHeight=s.lineSpacing/100;if(s.textCase)css.textTransform=s.textCase;if(s.foreground)css.color=s.foreground;if(s.script){css.verticalAlign=s.script==='normal'?'baseline':s.script;if(s.script!=='normal'&&s.textSize===undefined)css.fontSize='.75em';}
  return css;

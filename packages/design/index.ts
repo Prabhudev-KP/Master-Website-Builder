@@ -11,6 +11,7 @@ export * from './shapes.ts';
 export * from './tables.ts';
 export * from './charts.ts';
 export * from './drawing.ts';
+export * from './fonts.ts';
 export * from './typography.ts';
 import {textFields} from './typography.ts';
 import {TextEffectSchema} from './textEffects.ts';

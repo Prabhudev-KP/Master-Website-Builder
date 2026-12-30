@@ -1,6 +1,6 @@
 import {gzipSync,strToU8} from 'fflate';
 import {assetPath} from '../media/index.ts';
-import {pageSurfaceAssetIds,resolvePalette,safeTextLink} from '../design/index.ts';
+import {fontReferences,fontPath,pageSurfaceAssetIds,resolvePalette,safeTextLink} from '../design/index.ts';
 import {visibleProject,type Project} from '../schema/index.ts';
 export type AuditIssue={level:'error'|'warning';area:'Links & assets'|'Accessibility'|'Security'|'Performance';message:string;page?:string};
 export type BuildFiles={files:Map<string,string>;binaryFiles:Map<string,Uint8Array>};
@@ -52,7 +52,9 @@ export function auditBuild(p:Project,build:BuildFiles){
   }
  }
  const header=build.files.get('_headers')??'';
- for(const policy of ["default-src 'none'","script-src 'self'","style-src 'self'","img-src 'self'","form-action 'none'","frame-ancestors 'none'","X-Content-Type-Options: nosniff","Referrer-Policy: no-referrer"])if(!header.includes(policy))add('error','Security','Missing generated header policy: '+policy);
+ for(const policy of ["default-src 'none'","script-src 'self'","style-src 'self'","img-src 'self'","font-src 'self'","form-action 'none'","frame-ancestors 'none'","X-Content-Type-Options: nosniff","Referrer-Policy: no-referrer"])if(!header.includes(policy))add('error','Security','Missing generated header policy: '+policy);
+ const usedFonts=new Set([...Object.values(p.nodes).flatMap(b=>fontReferences(b.design)),...Object.values(p.collections).flatMap(c=>c.type==="menu"?c.items.flatMap(b=>fontReferences(b.design)):[])]);
+ for(const id of usedFonts){const a=p.fonts?.find(a=>a.id===id);if(!a||!build.binaryFiles.has(fontPath(a)))add("error","Links & assets","Missing custom font: "+id);}
  const palette=resolvePalette({...p.theme,secondary:p.theme.secondary??p.theme.accent},p.theme.lighting);
  for(const [label,color] of [['Body text',palette.foreground],['Accent',palette.accent],['Secondary',palette.secondary]] as const){const ratio=colorContrast(color,palette.background);if(ratio<4.5)add('warning','Accessibility',label+' contrast against the page background is '+ratio.toFixed(2)+':1 (target 4.5:1).');}
  for(const page of p.pages){for(const id of pageSurfaceAssetIds(page.surface)){const asset=p.media?.find(a=>a.id===id);if(!asset||!build.binaryFiles.has(assetPath(asset)))add('error','Links & assets','Missing page background image '+id,page.path);}for(const a of [page.surface?.base,page.surface?.tablet,page.surface?.mobile])if(a&&a.mode!=='inherit'){if(a.mode==='image')add('warning','Accessibility','Manually review text contrast against the page image and overlay.',page.path);else if([a.color,...(a.mode==='gradient'||a.mode==='pattern'?[a.color2]:[])].some(c=>colorContrast(palette.foreground,c)<4.5))add('warning','Accessibility','Review page background contrast against brand text.',page.path);}}

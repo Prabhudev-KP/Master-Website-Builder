@@ -1,5 +1,5 @@
 // Single, validated command contract for contextual toolbar, inspector and future shortcuts.
-import {TextEffectSchema,curveGeometry,type TextEffect,ComponentStyleSchema,GroupLayoutSchema,defaultGroup,fonts,textRoles,formatRange,editRichText,setParagraphFormat,replaceTextMatches,type ParagraphFormat,type RangeStyle,type ComponentStyle,type Breakpoint} from '../../../packages/design/index.ts';
+import {isCustomFont,TextEffectSchema,curveGeometry,type TextEffect,ComponentStyleSchema,GroupLayoutSchema,defaultGroup,fonts,textRoles,formatRange,editRichText,setParagraphFormat,replaceTextMatches,type ParagraphFormat,type RangeStyle,type ComponentStyle,type Breakpoint} from '../../../packages/design/index.ts';
 import {assertLocked,layerEntries,type LayerEntry} from './layers.ts';
 import {validateTrial,walkTrial,type TrialBlock,type TrialData} from './trial.ts';
 type Value=string|number|boolean|undefined;
@@ -59,7 +59,7 @@ export function applyToolbox(input:TrialData,ids:string[],id:CommandId,raw:Value
  if(raw!==undefined){
   if(spec.kind==='number'&&(typeof value!=='number'||!Number.isInteger(value)||value<spec.min!||value>spec.max!))throw new Error('Enter a number inside the displayed range.');
   if(spec.kind==='color'&&(typeof value!=='string'||!/^#[a-f0-9]{6}$/i.test(value)))throw new Error('Enter a six-digit colour.');
-  if(spec.kind==='select'&&!spec.options?.includes(String(value)))throw new Error('Choose an available value.');
+  if(spec.kind==='select'&&!(id==='fontFamily'&&isCustomFont(value))&&!spec.options?.includes(String(value)))throw new Error('Choose an available value.');
   if(spec.kind==='text'&&(typeof value!=='string'||value.length>240))throw new Error('Enter up to 240 characters.');
   if(id==='decorative')value=value==='decorative';
  }

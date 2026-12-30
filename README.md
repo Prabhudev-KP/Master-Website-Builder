@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.27 · 30 December 2026** · Visual workspace development underway
+**v0.0.28 · 30 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -109,7 +109,7 @@ In Free positioning, choose Text wrapping: Inline, Square, Behind text, In front
 
 ### Approved Advanced Editing Toolbox (M2-T, planned)
 
-The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.27; plan changes do not bump the application version.
+The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.28; plan changes do not bump the application version.
 
 
 [M2 extension acceptance evidence](docs/M2-EXTENSION-ACCEPTANCE.md). Next v0.0.22; user preview review welcome before proceeding.
@@ -131,3 +131,6 @@ The v0.0.21 visual-composition extension passed automated acceptance. Next build
 
 
 **v0.0.27 verified:** Whole-element shadow, outline, glow, background, echo, splice and curve presets; validated mode-specific intensity, colour, direction, offset, blur, stroke and curve strength; independent reset. Text toolbox launcher and inspector controls have preview-only red/blue rings. Existing text, range formatting and layout are retained. See [Progress](docs/PROGRESS.md) for scope, limits and marked preview. Next v0.0.28 image transform and crop.
+
+
+**v0.0.28 verified:** Project-library image replacement, normalized non-destructive crop rectangle with pointer move/resize and numeric controls, crop aspect lock, focal alignment, 90° image-only rotation, horizontal/vertical flip, use original source pixel width, existing fit/cover and fixed aspect ratio controls, independent crop/transform/all reset. Original asset bytes and other image placements stay unchanged; replacement preserves normalized crop and transform but clears informative alt text for review. Preview-only rings on Appearance tab, crop launcher, inspector and controls. See [Progress](docs/PROGRESS.md) for evidence and limitations. Next v0.0.29 image adjustment and filters.

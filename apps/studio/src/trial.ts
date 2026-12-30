@@ -1,7 +1,7 @@
 // The editor trial format is intentionally separate from the portable Project schema.
 import {ImageSettingsSchema,type ImageSettings} from '../../../packages/media/index.ts';
 import type { Data, Slot } from '@puckeditor/core';
-import {ShapeSchema,type ShapeSettings,ComponentStyleSchema,GroupLayoutSchema,RichTextSchema,type RichText,type GroupLayout,type ComponentStyle} from '../../../packages/design/index.ts';
+import {TableSchema,type TableSettings,ShapeSchema,type ShapeSettings,ComponentStyleSchema,GroupLayoutSchema,RichTextSchema,type RichText,type GroupLayout,type ComponentStyle} from '../../../packages/design/index.ts';
 type BaseProps = {
   Group:{children:Slot;layout:GroupLayout};
   Header:{logo:Slot;navigation:Slot;compact:'yes'|'no'};
@@ -17,6 +17,7 @@ type BaseProps = {
   FAQ:{question:string;answer:string};
   Image:ImageSettings;
   Shape:{shape:ShapeSettings};
+  Table:{table:TableSettings};
   CTA:{title:string;description:string;label:string;target:string};
 };
 export type TrialProps = {[K in keyof BaseProps]:BaseProps[K]&{design?:ComponentStyle;hidden?:boolean;locked?:boolean}};
@@ -41,8 +42,8 @@ export function validateTrial(input:unknown):TrialData {
   if(!record(input)||!Array.isArray(input.content)||!record(input.root))throw new Error('Invalid editor snapshot');
   if(input.zones && (!record(input.zones)||Object.keys(input.zones).length))throw new Error('Legacy drop zones are unsupported');
   const seen=new Set<string>();
-  const groupTypes=['Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image','Shape'];
-  const types=['Group','Header','Logo','NavItem','Hero','Menu','Dish','Paragraph','Footer','Feature','Testimonial','FAQ','CTA','Image','Shape'];
+  const groupTypes=['Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image','Shape','Table'];
+  const types=['Group','Header','Logo','NavItem','Hero','Menu','Dish','Paragraph','Footer','Feature','Testimonial','FAQ','CTA','Image','Shape','Table'];
   const slots=(value:unknown,allowed:string[],depth:number,groupDepth=0)=>{
     if(!Array.isArray(value)||value.length>100||depth>12)throw new Error('Invalid component slot');
     for(const item of value){
@@ -62,6 +63,7 @@ export function validateTrial(input:unknown):TrialData {
         case 'Menu':requireStrings(['title']);if(!['1','2'].includes(String(p.columns)))throw new Error('Invalid columns');slots(p.items,['Dish'],depth+1);break;
         case 'Dish':requireStrings(['name','description']);if(typeof p.price!=='number'||!Number.isFinite(p.price)||p.price<0||p.price>1e6)throw new Error('Invalid price');break;
         case 'Shape':ShapeSchema.parse(p.shape);break;
+        case 'Table':TableSchema.parse(p.table);break;
         case 'Image':{const {assetId,alt,decorative,fit,ratio,caption,imageEdit}=p;ImageSettingsSchema.parse({assetId,alt,decorative,fit,ratio,caption,imageEdit});break;}
         case 'Feature':requireStrings(['title','description']);break;
         case 'Testimonial':requireStrings(['quote','author']);break;

@@ -35,6 +35,7 @@ export function toPortable(workspace:WorkspaceProject,options:ExportOptions=vali
       case 'Footer':node={type:'footer',text:item.props.text,...(item.props.rich?.source===item.props.text?{rich:item.props.rich}:{})};break;
       case 'Paragraph':node={type:'paragraph',text:item.props.text,...(item.props.rich?.source===item.props.text?{rich:item.props.rich}:{})};break;
       case 'Dish':node={type:'dish',name:item.props.name,description:item.props.description,priceMinor:Math.round(item.props.price*100)};break;
+      case 'Table':node={type:'table',table:item.props.table};break;
       case 'Shape':{const shape={...item.props.shape};for(const k of ['startAttachment','endAttachment'] as const){const a=shape[k];if(a)shape[k]={...a,target:stable(scope==='home'||a.target.startsWith('n-'+scope+'-')?a.target:scope+':'+a.target)};}node={type:'shape',shape};break;}
       case 'Image':{const {assetId,alt,decorative,fit,ratio,caption,imageEdit}=item.props;node={type:'image',assetId,alt,decorative,fit,ratio,caption,...(imageEdit?{imageEdit}:{})};break;}
       case 'Feature':node={type:'feature',title:item.props.title,description:item.props.description};break;
@@ -74,6 +75,7 @@ export function fromPortable(input:unknown):WorkspaceProject{
       case 'footer':return {type:'Footer',props:{id,...styled,text:b.text,...(b.rich?.source===b.text?{rich:b.rich}:{})}};
       case 'paragraph':return {type:'Paragraph',props:{id,...styled,text:b.text,...(b.rich?.source===b.text?{rich:b.rich}:{})}};
       case 'dish':return {type:'Dish',props:{id,...styled,name:b.name,description:b.description,price:b.priceMinor/100}};
+      case 'table':return {type:'Table',props:{id,...styled,table:b.table}};
       case 'shape':return {type:'Shape',props:{id,...styled,shape:b.shape}};
       case 'image':{const {assetId,alt,decorative,fit,ratio,caption,imageEdit}=b;return {type:'Image',props:{id,...styled,assetId,alt,decorative,fit,ratio,caption,...(imageEdit?{imageEdit}:{})}};}
       case 'feature':return {type:'Feature',props:{id,...styled,title:b.title,description:b.description}};

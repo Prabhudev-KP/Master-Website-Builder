@@ -1,4 +1,4 @@
-import {PageSurfaceSchema,pageSurfaceAssetIds,ShapeSchema,DesignSelectionSchema,ComponentStyleSchema,RichTextSchema,GroupLayoutSchema,designStudioSchema,LayoutSchema,LightingSchema,MotionSchema} from '../design/index.ts';
+import {TableSchema,PageSurfaceSchema,pageSurfaceAssetIds,ShapeSchema,DesignSelectionSchema,ComponentStyleSchema,RichTextSchema,GroupLayoutSchema,designStudioSchema,LayoutSchema,LightingSchema,MotionSchema} from '../design/index.ts';
 import { z } from 'zod';
 import {MediaSchema,imageFields} from '../media/index.ts';
 
@@ -32,6 +32,7 @@ const block = z.discriminatedUnion('type', [
   z.strictObject({design,hidden,locked,type:z.literal('cta'),title:optionalText,description:optionalText,label:optionalText,target:z.union([z.enum(['home','none']),z.string().regex(/^page:[a-z][a-z0-9_-]{0,63}$/)])}),
   z.strictObject({ design,hidden,locked,type:z.literal('image'),...imageFields }),
   z.strictObject({design,hidden,locked,type:z.literal('shape'),shape:ShapeSchema}),
+  z.strictObject({design,hidden,locked,type:z.literal('table'),table:TableSchema}),
   z.strictObject({ design,hidden,locked, type: z.literal('contact'), email: mail, label: name }),
 ]);
 const collection = z.discriminatedUnion('type', [
@@ -82,7 +83,7 @@ export const ProjectSchema = z.strictObject({
     if (!Object.hasOwn(p.nodes,key)) { issue('Missing block', ['nodes',key]); return; }
     const b = p.nodes[key]!;
     seen.add(key); stack.add(key);
-    if (b.type === 'section'){const n=groups+(b.layout?1:0);if(n>3)issue('Maximum three nested layout groups',['nodes',key]);for(const child of b.children){if(b.layout&&(!['section','hero','menuList','paragraph','feature','testimonial','faq','cta','image','shape'].includes(p.nodes[child]?.type??'')||(p.nodes[child]?.type==='section'&&!p.nodes[child].layout)))issue('Invalid group child',['nodes',key]);visit(child,depth+1,n);}}
+    if (b.type === 'section'){const n=groups+(b.layout?1:0);if(n>3)issue('Maximum three nested layout groups',['nodes',key]);for(const child of b.children){if(b.layout&&(!['section','hero','menuList','paragraph','feature','testimonial','faq','cta','image','shape','table'].includes(p.nodes[child]?.type??'')||(p.nodes[child]?.type==='section'&&!p.nodes[child].layout)))issue('Invalid group child',['nodes',key]);visit(child,depth+1,n);}}
     if(b.type==='header'){for(const [keys,type] of [[b.logo,'logo'],[b.navigation,'navItem']] as const)for(const child of keys){if(p.nodes[child]?.type!==type)issue('Invalid header slot type',['nodes',key]);visit(child,depth+1);}}
     if (b.type === 'menuList' || b.type === 'projects') {
       const c = Object.hasOwn(p.collections,b.source) ? p.collections[b.source] : undefined;

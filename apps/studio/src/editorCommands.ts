@@ -4,7 +4,7 @@ import {editable} from './toolbox.ts';
 import type {ComponentStyle} from '../../../packages/design/index.ts';
 
 export type ElementClipboard={blocks:TrialBlock[]};
-const allowedRoot=new Set(['Header','Footer','Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image','Shape']);
+const allowedRoot=new Set(['Header','Footer','Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image','Shape','Table']);
 function chosen(data:TrialData,ids:string[]){
  const rows=layerEntries(data),set=new Set(ids),selected=rows.filter(r=>set.has(r.id));
  if(!ids.length||set.size!==ids.length||selected.length!==ids.length||selected.some(r=>!editable(r)||r.parent!==selected[0]!.parent))throw new Error('Select unlocked sibling elements.');

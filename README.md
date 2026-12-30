@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.35 · 30 December 2026** · Visual workspace development underway
+**v0.0.36 · 30 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -109,7 +109,7 @@ In Free positioning, choose Text wrapping: Inline, Square, Behind text, In front
 
 ### Approved Advanced Editing Toolbox (M2-T, planned)
 
-The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.35; plan changes do not bump the application version.
+The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.36; plan changes do not bump the application version.
 
 
 [M2 extension acceptance evidence](docs/M2-EXTENSION-ACCEPTANCE.md). Next v0.0.22; user preview review welcome before proceeding.
@@ -155,3 +155,6 @@ The v0.0.21 visual-composition extension passed automated acceptance. Next build
 
 
 **v0.0.35 verified:** Editable table block in Insert ribbon, blocks drawer and selected-table inspector. Dedicated table editor with draft Apply/Cancel, 1–30 rows/1–12 columns, insert before/after, delete, adjacent reorder; rectangular merge/split (merged text retained in top-left, split creates blank cells), keyboard arrows/Tab/Enter and range selection; validated rectangular occupancy and header boundaries. Per-cell plain text, fill/text/border color, border width/style, padding, bold/italic, font size, horizontal/vertical alignment; column widths and row heights (minimum sizing), table caption, row/column header scope, width/alignment. CSV/TSV quoted text import with explicit replacement, 100,000-character paste and 1,000-character cell limit, no formula execution/HTML; static semantic table with keyboard-scroll region, mobile stack for unmerged header-row tables and scroll fallback otherwise. Actual browser tested both narrow policies. Portable JSON, duplication, reusable sections, grouping and free placement via existing component infrastructure; structure-only reuse strips text/caption. Column/row reorder through merged spans requires splitting; no Excel formula engine, sorting or spreadsheet data binding. Backup before downgrade to earlier strict schema readers. See [Progress](docs/PROGRESS.md). Next v0.0.36 editable chart block.
+
+
+**v0.0.36 verified:** Editable chart block in Insert, blocks drawer and selected-chart properties. Six chart types: grouped bar, line, pie, donut, non-stacked area and scatter; 1–30 rows and 1–6 series, editable categories, numeric X, finite numbers, missing values, series and slice colors, title, axis names, legend, grid, value labels, width and height. CSV/TSV with explicit replacement (up to 29 data rows plus header on import); invalid numbers rejected, missing values are gaps; pie/donut plot first series only and warn for negative/all-zero data. No external chart library, formulas or live spreadsheet connection. Original SVG rendering, accessible data table and static export, portable JSON, grouping, duplication and structure-only reuse with placeholder labels and cleared values. Compact original SVG icons for common editing actions, chart type buttons and shape previews; tooltips and accessible names retain commands. Continue symbol-first tool design; labels for ambiguous actions and value inputs. Backup before downgrade to older strict schema versions. See [Progress](docs/PROGRESS.md). Next v0.0.37 drawing and annotation.

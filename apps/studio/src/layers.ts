@@ -34,7 +34,7 @@ export function toggleLayer(input:TrialData,id:string,flag:'hidden'|'locked'):Tr
  const b=entry.block;if(b.props[flag])delete b.props[flag];else b.props[flag]=true;
  return validateTrial(data);
 }
-const groupable=new Set(['Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image','Shape','Table','Chart']);
+const groupable=new Set(['Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image','Shape','Table','Chart','Drawing']);
 export function groupSelection(input:TrialData,ids:string[],layout:GroupLayout=defaultGroup):TrialData{
  const data=validateTrial(input),selected=new Set(ids),rows=layerEntries(data),chosen=rows.filter(r=>selected.has(r.id));
  if(selected.size<2||chosen.length!==selected.size||chosen.some(r=>r.parent!==chosen[0]!.parent||r.ancestorLocked))throw new Error('Choose at least two adjacent layers in the same unlocked container.');

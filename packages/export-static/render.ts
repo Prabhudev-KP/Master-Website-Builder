@@ -1,5 +1,5 @@
 import {assetPath,bytesOf,hasImageEdit,imageEditCss,photoCss,photoSpec,photoFilterMarkup} from '../media/index.ts';
-import {chartMarkup,chartCss,tableMarkup,tableCss,pageSurfaceCss,pageSurfaceAssetIds,connectorLayout,shapeCss,shapeSvg,visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,curveGeometry,textSegments,textLines,structuredText,paragraphCss,type StructuredLine,type StructuredList,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
+import {drawingSvg,drawingCss,chartMarkup,chartCss,tableMarkup,tableCss,pageSurfaceCss,pageSurfaceAssetIds,connectorLayout,shapeCss,shapeSvg,visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,curveGeometry,textSegments,textLines,structuredText,paragraphCss,type StructuredLine,type StructuredList,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -80,7 +80,7 @@ export function renderStatic(input: Project) {
   const wrap=(key:string,html:string)=>'<div id="'+esc(key)+'">'+html+'</div>';
   function findTarget(type:'menuList'|'hero'|'paragraph'){return pageNodeKeys.find(k=>p.nodes[k]?.type===type);}
   const designRules=new Map<string,string>();
-  const styledKinds=['header','logo','navItem','hero','menuList','dish','footer','paragraph','feature','testimonial','faq','cta','image','shape','table','chart'];
+  const styledKinds=['header','logo','navItem','hero','menuList','dish','footer','paragraph','feature','testimonial','faq','cta','image','shape','table','chart','drawing'];
   function styleFor(key:string,kind:VisualKind,override?:Project['nodes'][string]['design']){
     const cls=nodeClass(key);const css=cssDeclarations(visualStyle(kind,p.theme.design,override));
     const responsive=responsiveCss(cls,override)+typographyCss(cls,override,['hero','menuList','dish','feature','testimonial','faq','cta'].includes(kind))+(kind==='dish'?boxCss(cls,override):'');if(css||responsive)designRules.set(cls,(css?'.'+cls+'.'+cls+'.'+cls+'{'+css+'}':'')+responsive);
@@ -127,6 +127,7 @@ export function renderStatic(input: Project) {
       case 'footer':return `<footer class="visual-footer">${textContent(key,b.text,b.rich)}</footer>`;
       case 'hero':return wrap(key,`<section class="visual-hero"><div class="eyebrow">${textContent(key,b.eyebrow)}</div><h1>${textContent(key,b.title)}</h1><p>${textContent(key,b.description)}</p></section>`);
       case 'dish':return `<article class="visual-dish"><h3>${textContent(key,b.name)}</h3><p>${textContent(key,b.description)}</p><strong>${esc(money(b.priceMinor))}</strong></article>`;
+      case 'drawing':{const cls=nodeClass(key)+'-drawing';designRules.set(cls,drawingCss(cls,b.drawing));return wrap(key,'<div class="'+cls+'">'+drawingSvg(b.drawing)+'</div>');}
       case 'chart':{const cls=nodeClass(key)+'-chart';designRules.set(cls,chartCss(cls,b.chart));return wrap(key,'<div class="'+cls+'">'+chartMarkup(b.chart)+'</div>');}
       case 'table':{const cls=nodeClass(key)+'-table';designRules.set(cls,tableCss(cls,b.table));return wrap(key,'<div class="'+cls+'">'+tableMarkup(b.table)+'</div>');}
       case 'shape':{const cls=nodeClass(key)+'-shape';designRules.set(cls,shapeCss(cls,b.shape)+(connector(key)?.css(cls)??''));return wrap(key,'<div class="mwb-shape '+cls+'"><div class="mwb-shape-art">'+shapeSvg(b.shape,cls+'-vector')+'</div></div>');}

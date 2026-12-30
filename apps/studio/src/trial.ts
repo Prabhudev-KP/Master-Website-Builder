@@ -1,7 +1,7 @@
 // The editor trial format is intentionally separate from the portable Project schema.
 import {ImageSettingsSchema,type ImageSettings} from '../../../packages/media/index.ts';
 import type { Data, Slot } from '@puckeditor/core';
-import {ChartSchema,type ChartSettings,TableSchema,type TableSettings,ShapeSchema,type ShapeSettings,ComponentStyleSchema,GroupLayoutSchema,RichTextSchema,type RichText,type GroupLayout,type ComponentStyle} from '../../../packages/design/index.ts';
+import {DrawingSchema,type DrawingSettings,ChartSchema,type ChartSettings,TableSchema,type TableSettings,ShapeSchema,type ShapeSettings,ComponentStyleSchema,GroupLayoutSchema,RichTextSchema,type RichText,type GroupLayout,type ComponentStyle} from '../../../packages/design/index.ts';
 type BaseProps = {
   Group:{children:Slot;layout:GroupLayout};
   Header:{logo:Slot;navigation:Slot;compact:'yes'|'no'};
@@ -19,6 +19,7 @@ type BaseProps = {
   Shape:{shape:ShapeSettings};
   Table:{table:TableSettings};
   Chart:{chart:ChartSettings};
+  Drawing:{drawing:DrawingSettings};
   CTA:{title:string;description:string;label:string;target:string};
 };
 export type TrialProps = {[K in keyof BaseProps]:BaseProps[K]&{design?:ComponentStyle;hidden?:boolean;locked?:boolean}};
@@ -43,8 +44,8 @@ export function validateTrial(input:unknown):TrialData {
   if(!record(input)||!Array.isArray(input.content)||!record(input.root))throw new Error('Invalid editor snapshot');
   if(input.zones && (!record(input.zones)||Object.keys(input.zones).length))throw new Error('Legacy drop zones are unsupported');
   const seen=new Set<string>();
-  const groupTypes=['Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image','Shape','Table','Chart'];
-  const types=['Group','Header','Logo','NavItem','Hero','Menu','Dish','Paragraph','Footer','Feature','Testimonial','FAQ','CTA','Image','Shape','Table','Chart'];
+  const groupTypes=['Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image','Shape','Table','Chart','Drawing'];
+  const types=['Group','Header','Logo','NavItem','Hero','Menu','Dish','Paragraph','Footer','Feature','Testimonial','FAQ','CTA','Image','Shape','Table','Chart','Drawing'];
   const slots=(value:unknown,allowed:string[],depth:number,groupDepth=0)=>{
     if(!Array.isArray(value)||value.length>100||depth>12)throw new Error('Invalid component slot');
     for(const item of value){
@@ -66,6 +67,7 @@ export function validateTrial(input:unknown):TrialData {
         case 'Shape':ShapeSchema.parse(p.shape);break;
         case 'Table':TableSchema.parse(p.table);break;
         case 'Chart':ChartSchema.parse(p.chart);break;
+        case 'Drawing':DrawingSchema.parse(p.drawing);break;
         case 'Image':{const {assetId,alt,decorative,fit,ratio,caption,imageEdit}=p;ImageSettingsSchema.parse({assetId,alt,decorative,fit,ratio,caption,imageEdit});break;}
         case 'Feature':requireStrings(['title','description']);break;
         case 'Testimonial':requireStrings(['quote','author']);break;

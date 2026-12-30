@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.37 · 30 December 2026** · Visual workspace development underway
+**v0.0.38 · 30 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -109,7 +109,7 @@ In Free positioning, choose Text wrapping: Inline, Square, Behind text, In front
 
 ### Approved Advanced Editing Toolbox (M2-T, planned)
 
-The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.40 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.37; plan changes do not bump the application version.
+The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.40 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.38; plan changes do not bump the application version.
 
 
 [M2 extension acceptance evidence](docs/M2-EXTENSION-ACCEPTANCE.md). Next v0.0.22; user preview review welcome before proceeding.
@@ -164,3 +164,6 @@ The v0.0.21 visual-composition extension passed automated acceptance. Next build
 
 
 **v0.0.37 verified:** Drawing block with original data-driven SVG paths, pencil, pen, highlighter, line, quadratic curve, stroke width/color/opacity, stroke-level eraser, numeric coordinate entry and selected path point editing, bounded local undo/redo and clear, accessible drawing label and responsive width. Mouse/touch or keyboard coordinate workflow, bounded 40 strokes/2,000 points and safe markup. Draft Apply/Cancel; editor canvas, inspector, portable project, duplicate, structure-only clone clears sketch content, static SVG export. Independent editable text box uses native paragraph component through Insert and Text toolbar icon; choose page or layout, normal flow or free overlay, x/y/width/height, front stack, built-in font family and size 8–160 px, existing composition tools and responsive flow fallback. Text annotations stay editable as separate text layers. Eraser removes whole strokes, no pressure sensitivity or partial pixel erasing. Font upload is pending v0.0.38 (a separate validated asset feature); no nonfunctional upload control. Back up before downgrading strict-schema readers. See [Progress](docs/PROGRESS.md). Next v0.0.38 external font upload and library.
+
+
+**v0.0.38 verified:** Project-local custom font library with original upload icon, TTF/OTF/WOFF/WOFF2 support, file signature and size validation, browser-native decoding on upload, license confirmation, deduplicated IDs, display names, editable sample, usage counts and deletion protection. Font family selectors in the ribbon, inspector and independent text box; existing 8–160 px sizing and responsive overrides retained. Portable JSON and backups preserve assets; structure-only reuse omits custom fonts and resets affected families. Static export includes only referenced visible fonts as local assets with safe @font-face and font-src 'self'; generated preview uses data URLs. Limits: 1 MiB per font, 4 MiB total, 12 fonts; one uploaded file per family, no remote downloads or automatic weight grouping. Font data in imported projects receives structural validation; browser parsing provides native runtime validation. See [Progress](docs/PROGRESS.md). Next v0.0.39 advanced image masking and frames.

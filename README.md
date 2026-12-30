@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.28 · 30 December 2026** · Visual workspace development underway
+**v0.0.29 · 30 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -109,7 +109,7 @@ In Free positioning, choose Text wrapping: Inline, Square, Behind text, In front
 
 ### Approved Advanced Editing Toolbox (M2-T, planned)
 
-The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.28; plan changes do not bump the application version.
+The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.29; plan changes do not bump the application version.
 
 
 [M2 extension acceptance evidence](docs/M2-EXTENSION-ACCEPTANCE.md). Next v0.0.22; user preview review welcome before proceeding.
@@ -134,3 +134,6 @@ The v0.0.21 visual-composition extension passed automated acceptance. Next build
 
 
 **v0.0.28 verified:** Project-library image replacement, normalized non-destructive crop rectangle with pointer move/resize and numeric controls, crop aspect lock, focal alignment, 90° image-only rotation, horizontal/vertical flip, use original source pixel width, existing fit/cover and fixed aspect ratio controls, independent crop/transform/all reset. Original asset bytes and other image placements stay unchanged; replacement preserves normalized crop and transform but clears informative alt text for review. Preview-only rings on Appearance tab, crop launcher, inspector and controls. See [Progress](docs/PROGRESS.md) for evidence and limitations. Next v0.0.29 image adjustment and filters.
+
+
+**v0.0.29 verified:** Original photo workspace with nine visual filter thumbnails (Original, Vivid, Warm, Cool, Cinema, Fade, Mono, Sepia, Dramatic), preset intensity, brightness, contrast, saturation, temperature, tint, highlights, shadows, blur and sharpen, before/after toggle and split source preview, adjustable image shadow colour/opacity/offset/softness, individual/manual/preset/shadow/all-photo reset. Slider drags update the inspector preview immediately and commit one edit on release/keyboard completion. CSS filter chains and validated generated SVG colour matrix, tone curve and convolution are shared by editor and static export; crop and transform are independent, source bytes and repeated placements remain unchanged. Preview-only red/blue rings mark launcher, inspector and controls. See [Progress](docs/PROGRESS.md) for scope and evidence. Next v0.0.30 shape and line editor.

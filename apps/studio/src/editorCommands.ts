@@ -63,3 +63,19 @@ export function textClipboard(text:string):ElementClipboard{
  if(!text.trim()||text.length>4000)throw new Error('Clipboard text must contain 1–4000 characters.');
  return {blocks:[{type:'Paragraph',props:{id:'clipboard-text',text}}]};
 }
+
+export function paintFormatting(input:TrialData,ids:string[],clip:ElementClipboard){
+ if(clip.blocks.length!==1)throw Error('Copy one source element for Format Painter.');
+ const source=clip.blocks[0]!,data=validateTrial(input),rows=chosen(data,ids);
+ if(rows.some(r=>r.ancestorHidden||r.block.props.hidden))throw Error('Choose visible targets.');
+ const src=appearance(source.props.design);
+ for(const {block:b} of rows){
+  const old=b.props.design??{},same=source.type===b.type;
+  const pick=(style:ComponentStyle|undefined,previous:ComponentStyle|undefined)=>{const result={...previous};for(const key of ['background','radius','borderWidth','padding'] as const){if(style?.[key]===undefined)delete result[key];else Object.assign(result,{[key]:style[key]});}return same?{...style,...(previous?.box?{box:previous.box}:{}),...(previous?.placement?{placement:previous.placement}:{})}:result;};
+  const merged=pick(src,old);
+  for(const bp of ['tablet','mobile'] as const){const sub=pick(src[bp],old[bp]);if(Object.keys(sub).length)merged[bp]=sub;else delete merged[bp];}
+  if(Object.keys(merged).length)b.props.design=merged;else delete b.props.design;
+  if(source.type==='Shape'&&b.type==='Shape'){const a=source.props.shape;const {fill,color,gradientColor,gradientAngle,strokeColor,strokeWidth,strokeStyle,radius,shadow,startArrow,endArrow}=a;b.props.shape={...b.props.shape,fill,color,gradientColor,gradientAngle,strokeColor,strokeWidth,strokeStyle,radius,shadow:structuredClone(shadow),startArrow,endArrow};}
+ }
+ const next=validateTrial(data);assertLocked(input,next);return next;
+}

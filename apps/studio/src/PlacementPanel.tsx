@@ -8,6 +8,8 @@ import {arrangements,arrangementLabels,arrangeSelection,freeSelection,moveSelect
 import {copyElements,deleteElements,duplicateElements,groupCandidates,paintFormatting,type ElementClipboard} from './editorCommands.ts';
 import {applyToolbox,commandIds,commandInfo,compatible,selectionValue,type CommandId} from './toolbox.ts';
 import {groupSelection,ungroup,toggleLayer} from './layers.ts';
+import {GuideControls,GuideOverlay} from './CanvasGuides.tsx';
+import {defaultGuides,snapToCanvasGuides,unzoom,type GuideSettings} from './canvasGuides.ts';
 import {TransformControls} from './TransformControls.tsx';
 import {mediaContour} from './media.ts';
 import {pageList} from './pages.ts';
@@ -18,7 +20,10 @@ import type {WorkspaceProject} from './projects.ts';
 const bounded=(x:number,low:number,high:number)=>Math.max(low,Math.min(high,Math.round(x)));
 export function PlacementPanel({project,data,scope,onApply,onClose,initialId='',initialMulti=false,onUndo,onRedo,canUndo,canRedo}:{initialId?:string;initialMulti?:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;project:WorkspaceProject;data:TrialData;scope:string;onApply:(data:TrialData)=>void;onClose:()=>void}){
  const rows=layerEntries(data),[id,setId]=useState(initialId),[error,setError]=useState(''),[busy,setBusy]=useState(false),[viewport,setViewport]=useState<Breakpoint>('desktop'),[snap,setSnap]=useState(false),[destination,setDestination]=useState(''),[guide,setGuide]=useState<{x:number;y:number;left:number;top:number;width:number;height:number}>();
- const mark=newFeature('0.0.32');
+ const mark=newFeature('0.0.32'),viewMark=newFeature('0.0.33');
+ const [guideViews,setGuideViews]=useState<Partial<Record<Breakpoint,GuideSettings>>>({}),[zoom,setZoom]=useState(100),[focus,setFocus]=useState(false),[outline,setOutline]=useState(false),[availableWidth,setAvailableWidth]=useState(1000),[canvasHeight,setCanvasHeight]=useState(600);
+ const view=guideViews[viewport]??defaultGuides,changeGuides=(v:GuideSettings)=>setGuideViews(old=>({...old,[viewport]:v})),scale=zoom/100,baseWidth=viewport==='desktop'?Math.max(800,availableWidth):viewport==='tablet'?900:390;
+ const scroll=useRef<HTMLDivElement>(null);
  const [multi,setMulti]=useState(initialMulti),[surface,setSurface]=useState(()=>rows.find(r=>r.id===initialId)?.parent??'root'),[picked,setPicked]=useState<string[]>(initialId?[initialId]:[]),[marquee,setMarquee]=useState<Rect>(),[painter,setPainter]=useState<ElementClipboard|null>(null),[persistent,setPersistent]=useState(false),[batchCommand,setBatchCommand]=useState<Arrangement>('align-left'),[batchColor,setBatchColor]=useState('#28967c'),[batchProperty,setBatchProperty]=useState<CommandId>('fontWeight');
  const candidates=rows.filter(r=>r.parent===surface&&selectable(r)&&!(scope==='layout'&&r.depth===0)),selectedIds=picked.filter(k=>candidates.some(r=>r.id===k));
  const selectedRows=candidates.filter(r=>selectedIds.includes(r.id));
@@ -34,15 +39,16 @@ export function PlacementPanel({project,data,scope,onApply,onClose,initialId='',
  const wrap=p.wrap??defaultWrap, isFloat=isFloatWrap(wrap.mode), sized=geometry.mode==='free'||desktop&&(isFloat||wrap.mode==='top-bottom');
  const active=effectivePlacement(p,floatAllowed,asset?.id);
  const canvas=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{const e=scroll.current,c=canvas.current;if(!e||!c)return;const measure=()=>{setAvailableWidth(e.clientWidth);setCanvasHeight(c.clientHeight);};measure();const ro=new ResizeObserver(measure);ro.observe(e);ro.observe(c);return ()=>ro.disconnect();},[]);
  const [bounds,setBounds]=useState<{left:number;top:number;width:number;height:number}>();
  const [ghost,setGhost]=useState<{left:number;top:number;width:number;height:number;rotation?:number}>();
  const box=boxAt(entry?.block.props.design,viewport);
  const resize=useRef<{handle:ResizeHandle|'rotate';x:number;y:number;width:number;height:number;parentWidth:number;angle:number;cx:number;cy:number;target:HTMLElement}|null>(null);
  useLayoutEffect(()=>{
   const root=canvas.current,target=root?.querySelector<HTMLElement>('.'+nodeClass(id));if(!root||!target||!target.getClientRects().length){setBounds(undefined);return;}
-  const measure=()=>{const current=root.querySelector<HTMLElement>('.'+nodeClass(id));if(!current||!current.getClientRects().length)return;const c=root.getBoundingClientRect(),r=current.getBoundingClientRect();const next={left:r.left-c.left,top:r.top-c.top,width:r.width,height:r.height};setBounds(old=>old&&Object.entries(next).every(([k,v])=>Math.abs(old[k as keyof typeof old]-v)<.1)?old:next);};
+  const measure=()=>{const current=root.querySelector<HTMLElement>('.'+nodeClass(id));if(!current||!current.getClientRects().length)return;const c=root.getBoundingClientRect(),r=current.getBoundingClientRect();const next={left:unzoom(r.left-c.left,scale),top:unzoom(r.top-c.top,scale),width:unzoom(r.width,scale),height:unzoom(r.height,scale)};setBounds(old=>old&&Object.entries(next).every(([k,v])=>Math.abs(old[k as keyof typeof old]-v)<.1)?old:next);};
   measure();const observer=new ResizeObserver(measure);observer.observe(root);observer.observe(target);return ()=>observer.disconnect();
- },[id,data,viewport]);
+ },[id,data,viewport,scale,baseWidth]);
  const drag=useRef<{element:HTMLElement;pointer:number;x:number;y:number;left:number;top:number;width:number;initial:Geometry;next:Geometry;parent:HTMLElement}|null>(null);
  const config=useMemo(()=>makeConfig(project.brand,pageList(project),project.media??[],editorPlacementCss(data,viewport),viewport),[data,project,viewport]);
  const apply=(fn:()=>TrialData)=>{setError('');try{onApply(fn());}catch(e){setError(e instanceof Error?e.message:'Unable to position layer');}};
@@ -70,12 +76,12 @@ export function PlacementPanel({project,data,scope,onApply,onClose,initialId='',
  function previewResize(e:PointerEvent<HTMLDivElement>){
   const d=resize.current;if(!d||!bounds)return;e.stopPropagation();
   if(d.handle==='rotate'){const angle=Math.atan2(e.clientY-d.cy,e.clientX-d.cx)*180/Math.PI;setGhost({...bounds,rotation:angle-d.angle});}
-  else {const next=resizeRect(d.width,d.height,e.clientX-d.x,e.clientY-d.y,d.handle,!!box.aspectLock||e.shiftKey);setGhost({left:bounds.left+next.dx,top:bounds.top+next.dy,width:next.width,height:next.height});}
+  else {const next=resizeRect(d.width,d.height,unzoom(e.clientX-d.x,scale),unzoom(e.clientY-d.y,scale),d.handle,!!box.aspectLock||e.shiftKey);setGhost({left:bounds.left+next.dx,top:bounds.top+next.dy,width:next.width,height:next.height});}
  }
  function finishResize(e:PointerEvent<HTMLDivElement>,cancel=false){
   e.stopPropagation();const d=resize.current;resize.current=null;setGhost(undefined);if(!d||cancel)return;
   if(d.handle==='rotate'){const angle=Math.atan2(e.clientY-d.cy,e.clientX-d.cx)*180/Math.PI;boxChange({...ownBox,rotation:Math.round(((box.rotation??0)+angle-d.angle+540)%360-180)});}
-  else changeSize(d.handle,e.clientX-d.x,e.clientY-d.y,d,!!box.aspectLock||e.shiftKey);
+  else changeSize(d.handle,unzoom(e.clientX-d.x,scale),unzoom(e.clientY-d.y,scale),d,!!box.aspectLock||e.shiftKey);
  }
  const layerChange=(value:string)=>{setId(value);setDestination('');if(multi){setSurface(rows.find(r=>r.id===value)?.parent??'root');setPicked(value?[value]:[]);}};
  async function chooseWrap(mode:WrapMode){
@@ -98,12 +104,12 @@ export function PlacementPanel({project,data,scope,onApply,onClose,initialId='',
   if(hit){const ids=selectedIds.includes(hit.id)?selectedIds:[hit.id];chooseBatch(ids);let items:ReturnType<typeof freeSelection>;try{items=freeSelection(data,ids,viewport);}catch{return;}
    const elements=items.map(i=>root.querySelector<HTMLElement>('.'+nodeClass(i.id))).filter((el):el is HTMLElement=>!!el),parent=elements[0]?.offsetParent as HTMLElement|null;if(elements.length!==items.length||!parent||elements.some(el=>el.offsetParent!==parent)||!parent.clientWidth)return;
    e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);batchDrag.current={kind:'move',pointer:e.pointerId,startX:e.clientX,startY:e.clientY,left:0,top:0,base:ids,additive:false,items,elements,width:parent.clientWidth,dx:0,dy:0};
-  }else{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);if(!additive)chooseBatch([]);batchDrag.current={kind:'marquee',pointer:e.pointerId,startX:e.clientX,startY:e.clientY,left:rect.left,top:rect.top,base,additive,items:[],elements:[],width:0,dx:0,dy:0};setMarquee({left:e.clientX-rect.left,top:e.clientY-rect.top,width:0,height:0});}
+  }else{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);if(!additive)chooseBatch([]);batchDrag.current={kind:'marquee',pointer:e.pointerId,startX:e.clientX,startY:e.clientY,left:rect.left,top:rect.top,base,additive,items:[],elements:[],width:0,dx:0,dy:0};setMarquee({left:unzoom(e.clientX-rect.left,scale),top:unzoom(e.clientY-rect.top,scale),width:0,height:0});}
  }
  function batchMove(e:PointerEvent<HTMLDivElement>){
   const d=batchDrag.current;if(!d||d.pointer!==e.pointerId)return;
-  if(d.kind==='marquee'){const left=Math.min(d.startX,e.clientX)-d.left,top=Math.min(d.startY,e.clientY)-d.top;setMarquee({left,top,width:Math.abs(e.clientX-d.startX),height:Math.abs(e.clientY-d.startY)});return;}
-  const delta=translation(d.items,(e.clientX-d.startX)*100/d.width,e.clientY-d.startY);d.dx=delta.x;d.dy=delta.y;
+  if(d.kind==='marquee'){const left=Math.min(d.startX,e.clientX)-d.left,top=Math.min(d.startY,e.clientY)-d.top;setMarquee({left:unzoom(left,scale),top:unzoom(top,scale),width:unzoom(Math.abs(e.clientX-d.startX),scale),height:unzoom(Math.abs(e.clientY-d.startY),scale)});return;}
+  let dx=unzoom(e.clientX-d.startX,scale)*100/d.width,dy=unzoom(e.clientY-d.startY,scale);if(surface==='root'&&view.snap){const g=d.items[0]!.geometry,point=snapToCanvasGuides(g.x+dx,g.y+dy,g,view,d.width,canvasHeight,scale);dx=point.x-g.x;dy=point.y-g.y;}const delta=translation(d.items,dx,dy);d.dx=delta.x;d.dy=delta.y;
   d.elements.forEach((el,i)=>{const g=d.items[i]!.geometry;el.style.setProperty('left',g.x+delta.x+'%','important');el.style.setProperty('top',g.y+delta.y+'px','important');});
  }
  function batchEnd(e:PointerEvent<HTMLDivElement>,cancel=false){
@@ -132,8 +138,8 @@ export function PlacementPanel({project,data,scope,onApply,onClose,initialId='',
  function move(e:PointerEvent<HTMLDivElement>){if(multi){batchMove(e);return;}
   const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
   const peers=rows.filter(r=>r.id!==id&&r.parent===entry?.parent&&!r.ancestorHidden&&!r.block.props.hidden).flatMap(r=>r.block.props.design?.placement?[geometryAt(r.block.props.design.placement,viewport)]:[]);
-  const next=snapGeometry(d.left+(e.clientX-d.x)*100/d.width,d.top+e.clientY-d.y,d.initial,peers,snap);d.next={...d.initial,...next};
-  if(snap&&canvas.current){const surface=d.parent.getBoundingClientRect(),c=canvas.current.getBoundingClientRect();const left=surface.left-c.left,top=surface.top-c.top;setGuide({left,top,width:surface.width,height:surface.height,x:left+next.x*surface.width/100,y:top+next.y});}
+  let next=snapGeometry(d.left+unzoom(e.clientX-d.x,scale)*100/d.width,d.top+unzoom(e.clientY-d.y,scale),d.initial,peers,snap);if(entry?.parent==='root')next=snapToCanvasGuides(next.x,next.y,d.initial,view,d.width,canvasHeight,scale);d.next={...d.initial,...next};
+  if(snap&&canvas.current){const surface=d.parent.getBoundingClientRect(),c=canvas.current.getBoundingClientRect();const left=unzoom(surface.left-c.left,scale),top=unzoom(surface.top-c.top,scale),width=unzoom(surface.width,scale),height=unzoom(surface.height,scale);setGuide({left,top,width,height,x:left+next.x*width/100,y:top+next.y});}
   d.element.style.setProperty('left',d.next.x+'%','important');d.element.style.setProperty('top',d.next.y+'px','important');
  }
  function end(e:PointerEvent<HTMLDivElement>,cancel=false){if(multi){batchEnd(e,cancel);return;}
@@ -143,8 +149,9 @@ export function PlacementPanel({project,data,scope,onApply,onClose,initialId='',
  }
  const fields=[['x','X (% of surface)',0,100],['y','Y (px)',0,6000],['width','Width (%)',5,100],['height','Height (px)',32,1600],['z','Layer level',-1000,1000]] as const;
  return <div className="placement-panel pages-panel" role="dialog" aria-modal="true" aria-label="Free positioning" onKeyDown={e=>{if(e.key==='Escape'&&!busy){if(multi&&(selectedIds.length||painter)){e.stopPropagation();chooseBatch([]);setPainter(null);}else onClose();}}}>
-  <div className="pages-panel-head"><div><h2>Free positioning</h2><p className="muted">Select a layer and enable Free to move. Drag that layer on the canvas, or enter precise coordinates. Desktop positions are inherited by tablet. Mobile returns to flow unless you enable a mobile position.</p></div><button className="secondary" disabled={busy} onClick={onClose}>Close</button></div>
-  <div className="placement-workspace"><aside className="placement-controls">
+  <div className="pages-panel-head"><div><h2>Free positioning</h2><p className="muted">Select a layer and enable Free to move. Drag that layer on the canvas, or enter precise coordinates. Desktop positions are inherited by tablet. Mobile returns to flow unless you enable a mobile position.</p></div><div className="mwb-view-actions" {...viewMark}><label>Canvas zoom<select aria-label="Canvas zoom" value={zoom} onChange={e=>setZoom(Number(e.target.value))}>{[...new Set([25,50,75,100,125,150,175,200,zoom])].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{n}%</option>)}</select></label><button {...viewMark} onClick={()=>setZoom(Math.max(25,Math.min(200,Math.floor(availableWidth/baseWidth*100))))}>Fit width</button><button {...viewMark} onClick={()=>setOutline(!outline)}>{outline?'Hide outline':'Outline view'}</button><button {...viewMark} onClick={()=>setFocus(!focus)}>{focus?'Show controls':'Focus canvas'}</button><button className="secondary" disabled={busy} onClick={onClose}>Close</button></div></div>
+  <div className={'placement-workspace'+(focus?' mwb-canvas-focus':'')}><aside className="placement-controls" hidden={focus}>
+  <GuideControls value={view} onChange={changeGuides} width={baseWidth} height={canvasHeight}/><details {...viewMark}><summary>Canvas navigation</summary>{rows.filter(r=>!r.ancestorHidden&&!r.block.props.hidden).map(r=><button key={r.id} onClick={()=>{layerChange(r.id);canvas.current?.querySelector('.'+nodeClass(r.id))?.scrollIntoView({block:'nearest',inline:'nearest'});}}>{'· '.repeat(r.depth)+r.block.type+' · '+r.id}</button>)}</details>
   <section className="mwb-batch-controls" {...mark}><label {...mark}><input type="checkbox" aria-label="Multi-element selection" checked={multi} onChange={e=>{setMulti(e.target.checked);setPainter(null);if(e.target.checked){setSurface(entry?.parent??'root');setPicked(entry&&selectable(entry)?[entry.id]:[]);}}}/> Multi-element selection</label>
   {multi&&<><label {...mark}>Selection surface<select aria-label="Selection surface" value={surface} onChange={e=>{setSurface(e.target.value);chooseBatch([]);}}><option value="root">Page surface</option>{rows.filter(r=>r.block.type==='Group'&&selectable(r)).map(r=><option key={r.id} value={r.id+':children'}>Group · {r.id}</option>)}</select></label>
   <p className="muted">Drag from empty canvas space to select. Shift/Ctrl/Command-click toggles elements. Drag a selected free element to move the selection together.</p><strong role="status">{selectedIds.length} elements selected</strong>
@@ -190,11 +197,11 @@ export function PlacementPanel({project,data,scope,onApply,onClose,initialId='',
   <button className="secondary" disabled={protectedLayer||busy||!entry.block.props.design?.placement} onClick={()=>apply(()=>updatePlacement(data,id))}>Reset to normal layout</button>
   {protectedLayer&&<p className="warning">Unlock the layer, its parent or its descendants before moving it.</p>}</>}
   {error&&<p className="warning" role="alert">{error}</p>}
-  </aside><div className="placement-canvas-scroll"><div ref={canvas} className="placement-canvas" style={{width:viewport==='desktop'?'100%':viewport==='tablet'?900:390,minWidth:viewport==='desktop'?800:0,position:'relative',touchAction:multi?'none':undefined}} aria-label="Composition canvas" tabIndex={multi?0:undefined} onKeyDown={batchKey} onPointerDown={down} onPointerMove={e=>resize.current?previewResize(e):move(e)} onPointerUp={e=>resize.current?finishResize(e):end(e)} onPointerCancel={e=>resize.current?finishResize(e,true):end(e,true)}>
+  </aside><div ref={scroll} className="placement-canvas-scroll"><div ref={canvas} className="placement-canvas" style={{width:baseWidth,minWidth:0,zoom:scale,position:'relative',touchAction:multi?'none':undefined}} aria-label="Composition canvas" tabIndex={multi?0:undefined} onKeyDown={batchKey} onPointerDown={down} onPointerMove={e=>resize.current?previewResize(e):move(e)} onPointerUp={e=>resize.current?finishResize(e):end(e)} onPointerCancel={e=>resize.current?finishResize(e,true):end(e,true)}>
    {multi&&<style>{selectedIds.map(k=>'.placement-canvas .'+nodeClass(k)+'{outline:2px solid #2769dd!important;outline-offset:-2px;cursor:grab;touch-action:none;}').join('')}</style>}
    {multi&&marquee&&<div className="mwb-marquee" aria-label="Selection marquee" style={marquee}/>}
    {!multi&&entry&&<style>{'.placement-canvas .'+nodeClass(id)+'{outline:2px solid #24775a!important;outline-offset:-2px;'+(geometry.mode==='free'&&!protectedLayer?'cursor:grab;touch-action:none;':'')+'}'}</style>}
-   <Render config={config} data={data}/>{!multi&&bounds&&entry&&!protectedLayer&&!busy&&<div className="resize-overlay" style={bounds} aria-label="Transform handles" {...newFeature("0.0.23")}>{(!sized||geometry.mode==='free'&&(desktop||!p.wrap))&&handles.map(h=><button key={h} className={'resize-handle resize-'+h} aria-label={'Resize '+h} onPointerDown={e=>startResize(e,h)} onKeyDown={e=>{const delta=e.shiftKey?10:1;const dx=e.key==='ArrowLeft'?-delta:e.key==='ArrowRight'?delta:0,dy=e.key==='ArrowUp'?-delta:e.key==='ArrowDown'?delta:0;if(dx||dy){e.preventDefault();e.stopPropagation();const t=canvas.current?.querySelector<HTMLElement>('.'+nodeClass(id));if(t)changeSize(h,dx,dy,{width:t.offsetWidth,height:t.offsetHeight,parentWidth:(geometry.mode==='free'?(t.offsetParent as HTMLElement|null):t.parentElement)?.clientWidth??0});}}}/>)}
+   {outline&&<style>{rows.map(r=>'.placement-canvas .'+nodeClass(r.id)+'{outline:1px dashed #2769dd!important;outline-offset:-1px;}').join('')}</style>}<GuideOverlay value={view} onChange={changeGuides} canvas={canvas} width={baseWidth} height={canvasHeight} scale={scale}/><Render config={config} data={data}/>{!multi&&bounds&&entry&&!protectedLayer&&!busy&&<div className="resize-overlay" style={bounds} aria-label="Transform handles" {...newFeature("0.0.23")}>{(!sized||geometry.mode==='free'&&(desktop||!p.wrap))&&handles.map(h=><button key={h} className={'resize-handle resize-'+h} aria-label={'Resize '+h} onPointerDown={e=>startResize(e,h)} onKeyDown={e=>{const delta=e.shiftKey?10:1;const dx=e.key==='ArrowLeft'?-delta:e.key==='ArrowRight'?delta:0,dy=e.key==='ArrowUp'?-delta:e.key==='ArrowDown'?delta:0;if(dx||dy){e.preventDefault();e.stopPropagation();const t=canvas.current?.querySelector<HTMLElement>('.'+nodeClass(id));if(t)changeSize(h,dx,dy,{width:t.offsetWidth,height:t.offsetHeight,parentWidth:(geometry.mode==='free'?(t.offsetParent as HTMLElement|null):t.parentElement)?.clientWidth??0});}}}/>)}
    <button className="resize-handle rotate-handle" aria-label="Rotate selected layer" onPointerDown={e=>startResize(e,'rotate')} onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();boxChange({...ownBox,rotation:bounded((box.rotation??0)+(e.key==='ArrowLeft'?-5:5),-360,360)});}}}/></div>}{ghost&&<div className="resize-ghost" aria-hidden="true" style={{left:ghost.left,top:ghost.top,width:ghost.width,height:ghost.height,transform:ghost.rotation?'rotate('+ghost.rotation+'deg)':undefined}}/>}{guide&&<div aria-hidden="true" className="placement-guides"><i style={{left:guide.x,top:guide.top,height:guide.height}}/><b style={{top:guide.y,left:guide.left,width:guide.width}}/></div>}
   </div></div></div>
  </div>;

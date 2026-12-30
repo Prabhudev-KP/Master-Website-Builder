@@ -648,3 +648,21 @@ test('v0.0.29 visual filter presets, real adjusted pixels, detail/shadow and cle
   const adjusted=await pixels(await outImg.screenshot()),original=await pixels(await out.locator('#other-photo img').screenshot());assert.notDeepEqual(adjusted,original);assert.ok(adjusted[0]!>original[0]!);assert.equal(await out.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('v0.0.30 inserts typed shapes, gradients, keyboard and pointer endpoints, and exports vectors',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const draft=newProject('blank',defaultBrand);
+  await page.getByLabel('Import project JSON').setInputFiles({name:'shapes.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
+  const ribbon=page.getByLabel('Main editing toolbox'),tab=ribbon.getByRole('tab',{name:'Insert'});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),version);
+  await ribbon.getByRole('button',{name:'Rectangle',exact:true}).click();const frame=page.frameLocator('iframe'),shapes=frame.locator('.mwb-shape');await shapes.first().waitFor();await shapes.first().click();
+  const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByLabel('Shape fill mode').selectOption('gradient');await inspector.getByLabel('Border style').selectOption('dashed');await inspector.getByLabel('Decorative shape').uncheck();await inspector.getByLabel('Shape accessible label').fill('Gradient badge');await inspector.getByLabel('Shape accessible label').press('Tab');await shapes.first().locator('svg[aria-label="Gradient badge"] rect').waitFor();
+  assert.equal(await shapes.first().locator('linearGradient').count(),1);assert.ok(await shapes.first().evaluate(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0));
+  await tab.click();await ribbon.getByRole('button',{name:'Arrow',exact:true}).click();await shapes.nth(1).waitFor();await shapes.nth(1).click();
+  await inspector.getByLabel('Start arrowhead').selectOption('circle');const handle=inspector.getByRole('button',{name:'Drag line endpoint 1'});await handle.focus();await handle.press('ArrowRight');assert.equal(await inspector.getByLabel('Endpoint x1').inputValue(),'11');
+  await handle.scrollIntoViewIfNeeded();const b=await handle.boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2+15,b.y+b.height/2-5);await page.mouse.up();assert.ok(Number(await inspector.getByLabel('Endpoint x1').inputValue())>11);
+  await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');await out.locator('svg[aria-label="Gradient badge"] rect').waitFor();assert.equal(await out.locator('svg.mwb-vector-shape').count(),2);assert.equal(await out.locator('line[marker-start][marker-end]').count(),1);assert.equal(await out.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

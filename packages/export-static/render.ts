@@ -1,5 +1,5 @@
 import {assetPath,bytesOf,hasImageEdit,imageEditCss,photoCss,photoSpec,photoFilterMarkup} from '../media/index.ts';
-import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,curveGeometry,textSegments,textLines,structuredText,paragraphCss,type StructuredLine,type StructuredList,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
+import {shapeCss,shapeSvg,visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,curveGeometry,textSegments,textLines,structuredText,paragraphCss,type StructuredLine,type StructuredList,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -80,7 +80,7 @@ export function renderStatic(input: Project) {
   const wrap=(key:string,html:string)=>'<div id="'+esc(key)+'">'+html+'</div>';
   function findTarget(type:'menuList'|'hero'|'paragraph'){return pageNodeKeys.find(k=>p.nodes[k]?.type===type);}
   const designRules=new Map<string,string>();
-  const styledKinds=['header','logo','navItem','hero','menuList','dish','footer','paragraph','feature','testimonial','faq','cta','image'];
+  const styledKinds=['header','logo','navItem','hero','menuList','dish','footer','paragraph','feature','testimonial','faq','cta','image','shape'];
   function styleFor(key:string,kind:VisualKind,override?:Project['nodes'][string]['design']){
     const cls=nodeClass(key);const css=cssDeclarations(visualStyle(kind,p.theme.design,override));
     const responsive=responsiveCss(cls,override)+typographyCss(cls,override,['hero','menuList','dish','feature','testimonial','faq','cta'].includes(kind))+(kind==='dish'?boxCss(cls,override):'');if(css||responsive)designRules.set(cls,(css?'.'+cls+'.'+cls+'.'+cls+'{'+css+'}':'')+responsive);
@@ -101,7 +101,7 @@ export function renderStatic(input: Project) {
       if(p.theme.design||b.design){const start=html.startsWith('<div id=')?html.indexOf('>')+1:0;html=addClass(html,cls,start);}
     }
     const place=placeClass(key,effective(key));if(place)html=addClass(html,place);
-    const box=nodeClass(key)+'-box';const css=boxCss(box,b.design,undefined,html.startsWith('<div id='),b.type==='image');if(css){designRules.set(box,css);html=addClass(html,box);}
+    const box=nodeClass(key)+'-box';const css=boxCss(box,b.design,undefined,html.startsWith('<div id='),b.type==='image',b.type==='shape');if(css){designRules.set(box,css);html=addClass(html,box);}
     return html;
   }
   function textContent(key:string,text:string,rich?:RichText,start=0,end=text.length){
@@ -120,6 +120,7 @@ export function renderStatic(input: Project) {
       case 'footer':return `<footer class="visual-footer">${textContent(key,b.text,b.rich)}</footer>`;
       case 'hero':return wrap(key,`<section class="visual-hero"><div class="eyebrow">${textContent(key,b.eyebrow)}</div><h1>${textContent(key,b.title)}</h1><p>${textContent(key,b.description)}</p></section>`);
       case 'dish':return `<article class="visual-dish"><h3>${textContent(key,b.name)}</h3><p>${textContent(key,b.description)}</p><strong>${esc(money(b.priceMinor))}</strong></article>`;
+      case 'shape':{const cls=nodeClass(key)+'-shape';designRules.set(cls,shapeCss(cls,b.shape));return wrap(key,'<div class="mwb-shape '+cls+'"><div class="mwb-shape-art">'+shapeSvg(b.shape,cls+'-vector')+'</div></div>');}
       case 'image':{const a=p.media!.find(a=>a.id===b.assetId)!;const path=assetPath(a);if(!binaryFiles.has(path))binaryFiles.set(path,bytesOf(a.data));const edited=b.imageEdit&&hasImageEdit(b.imageEdit),cls=nodeClass(key)+'-image-edit',photo=b.imageEdit?.photo,filterId=cls+'-photo-filter';if(edited||photo)designRules.set(cls,(edited?imageEditCss(cls,b.imageEdit!,a,b.fit,b.ratio):'')+(photo?photoCss(cls,photo,filterId):''));return wrap(key,`<figure class="visual-image${edited||photo?' '+cls:''}">${photo?photoFilterMarkup(filterId,photoSpec(photo)):''}${edited?'<div class="mwb-crop-frame"><div class="mwb-crop-content">':''}<img class="image-fit-${b.fit} image-ratio-${b.ratio}" src="${assetBase+path}" width="${a.width}" height="${a.height}" alt="${b.decorative?'':esc(b.alt)}" loading="lazy" decoding="async">${edited?'</div></div>':''}${b.caption?`<figcaption>${esc(b.caption)}</figcaption>`:''}</figure>`);}
       case 'feature':return `<article class="visual-extra"><h2>${textContent(key,b.title)}</h2><p>${textContent(key,b.description)}</p></article>`;
       case 'testimonial':return `<figure class="visual-extra"><blockquote>${textContent(key,b.quote)}</blockquote><figcaption>${textContent(key,b.author)}</figcaption></figure>`;

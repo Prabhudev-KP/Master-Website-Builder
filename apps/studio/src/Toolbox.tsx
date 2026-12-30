@@ -1,4 +1,5 @@
 import {defaultImageEdit} from '../../../packages/media/index.ts';
+import {ShapePanel} from './ShapePanel.tsx';
 import {PhotoAdjustPanel} from './PhotoAdjustPanel.tsx';
 import {ImageEditPanel} from './ImageEditPanel.tsx';
 import {ChromeContext} from './WorkspaceChrome.tsx';
@@ -8,7 +9,7 @@ import {createUsePuck,type Config} from '@puckeditor/core';
 import {useContext,useState,useEffect,useRef,type ReactNode} from 'react';
 import {TransformControls} from './TransformControls.tsx';
 import {updateBox,layerEntries} from './layers.ts';
-import {applyImageEdit,applyTextEffect,applyToolbox,applyTextRange,applyParagraphFormat,findReplaceText,replaceText,resetTextStyle,isNewTypography,commandIds,commandInfo,compatible,editable,selectionValue,type CommandId} from './toolbox.ts';
+import {applyShape,applyImageEdit,applyTextEffect,applyToolbox,applyTextRange,applyParagraphFormat,findReplaceText,replaceText,resetTextStyle,isNewTypography,commandIds,commandInfo,compatible,editable,selectionValue,type CommandId} from './toolbox.ts';
 import type {TrialData,TrialProps} from './trial.ts';
 import {textRoles,type ParagraphFormat,type RangeStyle,type Breakpoint} from '../../../packages/design/index.ts';
 const useEditor=createUsePuck<Config<TrialProps>>();
@@ -48,8 +49,9 @@ export function ToolboxInspector({children}:{children:ReactNode}){
  if(!selected)return <>{children}</>;
  const selectedRows=[selected,...rows.filter(r=>r.id!==selectedId&&additional.includes(r.id))],ids=selectedRows.map(r=>r.id),locked=selectedRows.some(r=>!editable(r));
  const visible=commandIds.filter(id=>selectedRows.every(row=>compatible(id,row)));
- return <div className="toolbox-inspector" {...newFeature("0.0.25","0.0.26","0.0.27","0.0.28","0.0.29")} role="region" aria-label="Advanced properties inspector">
+ return <div className="toolbox-inspector" {...newFeature("0.0.25","0.0.26","0.0.27","0.0.28","0.0.29","0.0.30")} role="region" aria-label="Advanced properties inspector">
  <div className="toolbox-heading"><strong>{selected.block.type} properties</strong><small>{selectedRows.length===1?'Selected element':selectedRows.length+' selected elements'}</small></div>
+ {selectedRows.length===1&&selected.block.type==='Shape'&&<ShapePanel key={selectedId} shape={selected.block.props.shape} disabled={locked} onChange={shape=>commit(d=>applyShape(d,selectedId,shape))}/>}
  {selectedRows.length===1&&selected.block.type==='Image'&&<PhotoAdjustPanel key={selectedId+'-photo'} image={selected.block.props} media={media} disabled={locked} onChange={photo=>commit(d=>{const row=layerEntries(d).find(r=>r.id===selectedId);if(row?.block.type!=='Image')throw Error('Choose an image.');return applyImageEdit(d,selectedId,{imageEdit:{...defaultImageEdit,...row.block.props.imageEdit,photo}},media);})}/>}
  {selectedRows.length===1&&selected.block.type==='Image'&&<ImageEditPanel key={selectedId} props={selected.block.props} media={media} disabled={locked} onChange={imageEdit=>commit(d=>applyImageEdit(d,selectedId,{imageEdit},media))} onReplace={assetId=>commit(d=>applyImageEdit(d,selectedId,{assetId},media))} onOriginal={()=>{const b=selected.block;if(b.type!=='Image')return;const a=media.find(a=>a.id===b.props.assetId);if(a)applyBox('desktop',{...b.props.design?.box,width:a.width+'px',height:'auto'});}}/>}
  {selectedRows.length===1&&compatible('fontWeight',selected)&&<TextEffectsPanel effect={selected.block.props.design?.textEffect} disabled={locked} curveText={selected.block.type==='Paragraph'?selected.block.props.text:undefined} rich={selected.block.type==='Paragraph'?selected.block.props.rich:undefined} role={selected.block.props.design?.textRole} onChange={effect=>commit(d=>applyTextEffect(d,selectedId,effect))}/>}

@@ -63,3 +63,5 @@ html:not(.mwb-hide-release-marks) [data-release-new]:focus-visible{outline:2px s
 .mwb-photo-panel .mwb-photo-slider-label output{font-variant-numeric:tabular-nums;font-weight:600}
 .mwb-photo-panel .mwb-photo-slider input[type=range]{width:100%;padding:0;min-height:19px;accent-color:#167a65;border:0;display:block}
 .mwb-photo-panel .mwb-photo-slider-label button{padding:2px 6px}
+.mwb-shape-panel .mwb-shape-edit-preview{background:repeating-linear-gradient(45deg,#f2f5f5 0 5px,#fff 5px 10px);border:1px solid #c9d7d9;border-radius:4px}
+.mwb-shape-panel .mwb-vector-shape{display:block;width:100%;height:100%;overflow:visible}

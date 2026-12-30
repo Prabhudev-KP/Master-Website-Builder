@@ -118,3 +118,8 @@ export function applyImageEdit(input:TrialData,id:string,patch:{imageEdit?:impor
  if('imageEdit' in patch){if(patch.imageEdit){if(!media.some(a=>a.id===p.assetId))throw Error('Choose a source image first.');p.imageEdit=patch.imageEdit;}else delete p.imageEdit;}
  const next=validateTrial(d);assertLocked(input,next);return next;
 }
+
+export function applyShape(input:TrialData,id:string,shape:import('../../../packages/design/index.ts').ShapeSettings){
+ const data=validateTrial(input),row=layerEntries(data).find(r=>r.id===id);if(!row||!editable(row)||row.block.type!=='Shape')throw Error('Select an unlocked shape.');
+ row.block.props.shape=shape;const next=validateTrial(data);assertLocked(input,next);return next;
+}

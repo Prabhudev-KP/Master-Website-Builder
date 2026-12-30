@@ -1,5 +1,5 @@
 import {assetPath,bytesOf} from '../media/index.ts';
-import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,textSegments,textLines,structuredText,paragraphCss,type StructuredLine,type StructuredList,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
+import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,curveGeometry,textSegments,textLines,structuredText,paragraphCss,type StructuredLine,type StructuredList,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -107,7 +107,7 @@ export function renderStatic(input: Project) {
   function textContent(key:string,text:string,rich?:RichText,start=0,end=text.length){
     const content=textSegments(text,rich,start,end).map((r,i)=>{if(!Object.keys(r.style).length)return esc(r.text);const cls=nodeClass(key)+'-range-'+start+'-'+i;designRules.set(cls,'.'+cls+'{'+cssDeclarations(rangeCss(r.style))+'}');return r.style.link?'<a class="'+cls+'" data-text-link="true" href="'+esc(r.style.link)+'">'+esc(r.text)+'</a>':'<span class="'+cls+'">'+esc(r.text)+'</span>';}).join('');
     const design=p.nodes[key]?.design??Object.values(p.collections).flatMap(c=>c.type==='menu'?c.items:[]).find(i=>i.id===key)?.design;
-    return rich||design?.highlight||design?.tablet?.highlight||design?.mobile?.highlight?'<span class="mwb-text-content">'+content+'</span>':content;
+    return rich||design?.textEffect?.mode==='background'||design?.highlight||design?.tablet?.highlight||design?.mobile?.highlight?'<span class="mwb-text-content">'+content+'</span>':content;
   }
   function renderNode(key:string): string {
     const b=p.nodes[key]!;
@@ -135,7 +135,7 @@ export function renderStatic(input: Project) {
           const html='<div class="visual-paragraph mwb-text-object mwb-structured">'+body+'</div>';return themed?wrap(key,html):html;
         }
         const role=b.design?.textRole??'paragraph',list=role==='bullet'||role==='number',tag=list?(role==='bullet'?'ul':'ol'):role==='paragraph'?'p':role;
-        const rich=b.rich?.source===b.text?b.rich:undefined,body=list?textLines(b.text).map(l=>'<li>'+textContent(key,b.text,rich,l.start,l.end)+'</li>').join(''):textContent(key,b.text,rich);
+        const rich=b.rich?.source===b.text?b.rich:undefined,curve=curveGeometry(b.text,b.design?.textEffect,rich,role),id=nodeClass(key)+'-curve-path',body=curve?'<span class="mwb-curve-readable">'+esc(b.text)+'</span><svg class="mwb-curve-svg" viewBox="0 0 600 200" aria-hidden="true"><defs><path id="'+id+'" d="'+curve.path+'"/></defs><text fill="currentColor" font-size="'+curve.fontSize+'"><textPath href="#'+id+'" startOffset="50%" text-anchor="middle">'+esc(b.text)+'</textPath></text></svg>':list?textLines(b.text).map(l=>'<li>'+textContent(key,b.text,rich,l.start,l.end)+'</li>').join(''):textContent(key,b.text,rich);
         const html='<'+tag+' class="visual-paragraph mwb-text-object">'+body+'</'+tag+'>';return themed?wrap(key,html):!b.design&&!b.rich?'<p>'+esc(b.text)+'</p>':html;}
       case 'section':{if(!b.layout)return `<section>${b.children.map(render).join('\n')}</section>`;const cls=nodeClass(key),container=cls+'-group';region('.'+container,b.children);const style=cssDeclarations(visualStyle('paragraph',undefined,b.design));designRules.set(cls,(style?'.'+cls+'{'+style+'}':'')+responsiveCss(cls,b.design)+groupCss(container,b.layout));return `<section class="${cls} visual-group"><div class="${container}">${b.children.map(render).join('\n')}</div></section>`;}
       case 'contact':return `<p><a href="mailto:${esc(b.email)}">${textContent(key,b.label)}</a></p>`;

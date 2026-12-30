@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {textEffectCss,type TextEffect} from './textEffects.ts';
 export const fonts=['system-ui','Arial','Georgia','Verdana','Tahoma','Times New Roman','Courier New','Trebuchet MS','monospace','serif','sans-serif'] as const;
 export const textRoles=['paragraph','h1','h2','h3','bullet','number'] as const;
 const color=z.string().regex(/^#[a-f0-9]{6}$/i);
@@ -53,7 +54,7 @@ export function textCss(s:TextFormat&{foreground?:string}):Record<string,string|
  if(s.decorationStyle)css.textDecorationStyle=s.decorationStyle;if(s.letterSpacing!==undefined)css.letterSpacing=s.letterSpacing+'px';if(s.lineSpacing!==undefined)css.lineHeight=s.lineSpacing/100;if(s.textCase)css.textTransform=s.textCase;if(s.foreground)css.color=s.foreground;if(s.script){css.verticalAlign=s.script==='normal'?'baseline':s.script;if(s.script!=='normal'&&s.textSize===undefined)css.fontSize='.75em';}
  return css;
 }
-type Style=TextFormat&{foreground?:string;tablet?:TextFormat&{foreground?:string};mobile?:TextFormat&{foreground?:string}};
+type Style=TextFormat&{textEffect?:TextEffect;foreground?:string;tablet?:TextFormat&{foreground?:string};mobile?:TextFormat&{foreground?:string}};
 const declarations=(style:Record<string,string|number>)=>Object.entries(style).map(([k,v])=>k.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+':'+v+'!important').join(';');
 export function typographyCss(cls:string,style?:Style,compound=false){
  if(!style)return '';const root='.'+cls+'.'+cls+'.'+cls+'.'+cls;
@@ -70,7 +71,7 @@ export function typographyCss(cls:string,style?:Style,compound=false){
   if(s.listIndent!==undefined)out+=root+'{padding-inline-start:'+s.listIndent+'px!important}';
   return out;
  };
- return rule(style)+(style.tablet?'@media(max-width:1023px){'+rule({...style,...style.tablet})+'}':'')+(style.mobile?'@media(max-width:767px){'+rule({...style,...style.tablet,...style.mobile})+'}':'');
+ return rule(style)+(style.textEffect?textEffectCss(root,style.textEffect,compound):'')+(style.tablet?'@media(max-width:1023px){'+rule({...style,...style.tablet})+'}':'')+(style.mobile?'@media(max-width:767px){'+rule({...style,...style.tablet,...style.mobile})+'}':'');
 }
 
 export function setParagraphFormat(text:string,rich:RichText|undefined,line:number,patch:Partial<Omit<ParagraphFormat,'line'>>|null,role:ParagraphFormat['role']='paragraph'):RichText|undefined{

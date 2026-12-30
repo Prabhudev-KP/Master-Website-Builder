@@ -1,9 +1,10 @@
+import {TextEffectsPanel} from './TextEffectsPanel.tsx';
 import {newFeature} from './releasePreview.ts';
 import {createUsePuck,type Config} from '@puckeditor/core';
 import {useState,useEffect,useRef,type ReactNode} from 'react';
 import {TransformControls} from './TransformControls.tsx';
 import {updateBox,layerEntries} from './layers.ts';
-import {applyToolbox,applyTextRange,applyParagraphFormat,findReplaceText,replaceText,resetTextStyle,isNewTypography,commandIds,commandInfo,compatible,editable,selectionValue,type CommandId} from './toolbox.ts';
+import {applyTextEffect,applyToolbox,applyTextRange,applyParagraphFormat,findReplaceText,replaceText,resetTextStyle,isNewTypography,commandIds,commandInfo,compatible,editable,selectionValue,type CommandId} from './toolbox.ts';
 import type {TrialData,TrialProps} from './trial.ts';
 import {textRoles,type ParagraphFormat,type RangeStyle,type Breakpoint} from '../../../packages/design/index.ts';
 const useEditor=createUsePuck<Config<TrialProps>>();
@@ -43,8 +44,9 @@ export function ToolboxInspector({children}:{children:ReactNode}){
  if(!selected)return <>{children}</>;
  const selectedRows=[selected,...rows.filter(r=>r.id!==selectedId&&additional.includes(r.id))],ids=selectedRows.map(r=>r.id),locked=selectedRows.some(r=>!editable(r));
  const visible=commandIds.filter(id=>selectedRows.every(row=>compatible(id,row)));
- return <div className="toolbox-inspector" {...newFeature("0.0.25","0.0.26")} role="region" aria-label="Advanced properties inspector">
+ return <div className="toolbox-inspector" {...newFeature("0.0.25","0.0.26","0.0.27")} role="region" aria-label="Advanced properties inspector">
  <div className="toolbox-heading"><strong>{selected.block.type} properties</strong><small>{selectedRows.length===1?'Selected element':selectedRows.length+' selected elements'}</small></div>
+ {selectedRows.length===1&&compatible('fontWeight',selected)&&<TextEffectsPanel effect={selected.block.props.design?.textEffect} disabled={locked} curveText={selected.block.type==='Paragraph'?selected.block.props.text:undefined} rich={selected.block.type==='Paragraph'?selected.block.props.rich:undefined} role={selected.block.props.design?.textRole} onChange={effect=>commit(d=>applyTextEffect(d,selectedId,effect))}/>}
  {selectedRows.length===1&&(selected.block.type==='Paragraph'||selected.block.type==='Footer')&&<RangeEditor key={selectedId} id={selectedId} text={selected.block.props.text} disabled={locked} data={data} commit={commit}/>}
  <details className="toolbox-section"><summary>Selection & batch edit</summary><p>Choose additional unlocked elements. Only shared properties appear.</p><div className="toolbox-selection">{rows.filter(r=>r.id!==selectedId).map(row=><label key={row.id}><input type="checkbox" aria-label={'Batch select '+row.id} disabled={!editable(row)||!editable(selected)} checked={additional.includes(row.id)} onChange={e=>setAdditional(v=>e.target.checked?[...v,row.id]:v.filter(x=>x!==row.id))}/>{row.block.type} · {row.id}</label>)}</div>{additional.length>0&&<button type="button" onClick={()=>setAdditional([])}>Clear extra selections</button>}</details>
  {locked&&<p className="toolbox-note" role="status">Protected layer or descendant. Unlock it in Layers & layout to edit.</p>}

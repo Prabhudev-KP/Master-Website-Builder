@@ -573,7 +573,7 @@ test('v0.0.26 paragraph structure, Unicode find/replace and safe links export as
   const frame=page.frameLocator('iframe'),canvas=frame.locator('.'+nodeClass('intro'));await canvas.click();
   const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByText('Selected text formatting',{exact:true}).click();
   const range=inspector.getByLabel('Range text editor');await range.focus();await range.press('Control+Home');
-  const structure=inspector.locator('summary').filter({hasText:'Paragraph structure'});await structure.click();assert.equal(await structure.getAttribute('data-release-new'),version);
+  const structure=inspector.locator('summary').filter({hasText:'Paragraph structure'});await structure.click();assert.equal(await structure.getAttribute('data-release-new'),version==='0.0.26'?version:null);
   await inspector.getByLabel('Paragraph role').selectOption('h2');
   await range.focus();await range.press('Control+End');await range.press('Home');await inspector.getByLabel('Paragraph role').selectOption('number');
   await range.focus();await range.press('Control+Home');await range.press('ArrowDown');await range.press('Home');await inspector.getByLabel('Paragraph role').selectOption('bullet');
@@ -582,5 +582,24 @@ test('v0.0.26 paragraph structure, Unicode find/replace and safe links export as
   await inspector.getByText('Find & replace',{exact:true}).click();await inspector.getByLabel('Find text').fill('Child');await inspector.getByLabel('Replace with').fill('Nested');await inspector.getByRole('button',{name:'Replace all'}).click();await canvas.getByText('Nested',{exact:true}).waitFor();
   await range.focus();await range.press('Control+Home');await range.press('Shift+End');await inspector.getByText('Selected text link',{exact:true}).click();await inspector.getByLabel('Text link destination').fill('#top');await inspector.getByRole('button',{name:'Apply link'}).click();await canvas.locator('h2 a[href="#top"]').waitFor();
   await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]').locator('#intro');await out.locator('ul > li > ol > li').waitFor();assert.match(await out.textContent()??'',/Nested/);assert.equal(await out.locator('h2 a').getAttribute('href'),'#top');assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+test('v0.0.27 text effects preview, curve export, reset and release markers',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');
+  const draft=newProject('portfolio',{...defaultBrand,name:'Text effects acceptance'});const intro=draft.data.content.find(b=>b.props.id==='intro')!;if(intro.type!=='Paragraph')throw Error();intro.props.text='Design with clarity';
+  await page.getByLabel('Import project JSON').setInputFiles({name:'effects.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
+  const canvas=page.frameLocator('iframe').locator('.'+nodeClass('intro'));await canvas.click();
+  const tab=page.getByRole('tab',{name:'Text',exact:true});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),version);
+  const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByText('Text effects',{exact:true}).click();const preset=inspector.getByLabel('Text effect preset');assert.equal(await preset.locator('..').getAttribute('data-release-new'),version);
+  await preset.selectOption('shadow');assert.notEqual(await canvas.evaluate(e=>getComputedStyle(e).textShadow),'none');
+  await preset.selectOption('glow');assert.match(await canvas.evaluate(e=>getComputedStyle(e).textShadow),/rgb/);
+  await preset.selectOption('curve');await canvas.locator('svg textPath').waitFor();assert.equal(await canvas.locator('.mwb-curve-readable').textContent(),'Design with clarity');
+  await inspector.getByRole('button',{name:'Reset text effect'}).click();assert.equal(await canvas.locator('svg').count(),0);
+  await preset.selectOption('curve');await page.getByRole('button',{name:'Review & export'}).click();const generated=page.frameLocator('iframe[title="Generated website preview"]');await generated.locator('#intro svg textPath').waitFor();assert.equal(await generated.locator('#intro .mwb-curve-readable').textContent(),'Design with clarity');assert.equal(await generated.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

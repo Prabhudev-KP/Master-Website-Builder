@@ -1,5 +1,5 @@
 // Single, validated command contract for contextual toolbar, inspector and future shortcuts.
-import {ComponentStyleSchema,GroupLayoutSchema,defaultGroup,fonts,textRoles,formatRange,editRichText,setParagraphFormat,replaceTextMatches,type ParagraphFormat,type RangeStyle,type ComponentStyle,type Breakpoint} from '../../../packages/design/index.ts';
+import {TextEffectSchema,curveGeometry,type TextEffect,ComponentStyleSchema,GroupLayoutSchema,defaultGroup,fonts,textRoles,formatRange,editRichText,setParagraphFormat,replaceTextMatches,type ParagraphFormat,type RangeStyle,type ComponentStyle,type Breakpoint} from '../../../packages/design/index.ts';
 import {assertLocked,layerEntries,type LayerEntry} from './layers.ts';
 import {validateTrial,walkTrial,type TrialBlock,type TrialData} from './trial.ts';
 type Value=string|number|boolean|undefined;
@@ -100,4 +100,13 @@ export function findReplaceText(input:TrialData,id:string,find:string,replacemen
  const d=validateTrial(input),r=layerEntries(d).find(x=>x.id===id);if(!r||!editable(r)||r.block.type!=='Paragraph'&&r.block.type!=='Footer')throw Error('Select an unlocked text object.');
  const p=r.block.props,result=replaceTextMatches(p.text,p.rich,find,replacement,all,start);p.text=result.text;if(result.rich)p.rich=result.rich;else delete p.rich;
  const next=validateTrial(d);assertLocked(input,next);return next;
+}
+
+export function applyTextEffect(input:TrialData,id:string,effect:TextEffect|undefined){
+ const data=validateTrial(input),row=layerEntries(data).find(r=>r.id===id);
+ if(!row||!editable(row)||!compatible('fontWeight',row))throw Error('Select an unlocked text element.');
+ const b=row.block;const design={...b.props.design};
+ if(effect){const safe=TextEffectSchema.parse(effect);if(safe.mode==='curve'&&(b.type!=='Paragraph'||!curveGeometry(b.props.text,safe,b.props.rich,design.textRole)))throw Error('Curved text needs a plain single-line paragraph or heading (up to 80 characters).');design.textEffect=safe;}else delete design.textEffect;
+ if(Object.keys(design).length)b.props.design=ComponentStyleSchema.parse(design);else delete b.props.design;
+ const next=validateTrial(data);assertLocked(input,next);return next;
 }

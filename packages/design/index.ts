@@ -8,6 +8,8 @@ export * from './snap.ts';
 export * from './box.ts';
 export * from './typography.ts';
 import {textFields} from './typography.ts';
+import {TextEffectSchema} from './textEffects.ts';
+export * from './textEffects.ts';
 import {BoxSchema} from './box.ts';
 import {PlacementSchema} from './placement.ts';
 export const aestheticNames=['Minimalism','Expressive Minimalism','Maximalism','Flat Design','Material Design','Skeuomorphism / Light Skeuomorphism','Neumorphism (Soft UI)','Glassmorphism / Liquid Glass / Frosted Glass','Claymorphism','Brutalism / Neo-Brutalism / Tactile Brutalism','Cute-alism (Brutalism + Playful/Kawaii)','Swiss / International Typographic Style','Editorial / Magazine Style','Bauhaus','Art Deco','Retro / Vintage','Y2K / Early-2000s / Dial-Up Aesthetic','Vaporwave / Synthwave','Cyberpunk / Futuristic / Sci-Fi','Abstract / Conceptual / Surreal','Organic / Biophilic / Nature-Inspired','Hand-Drawn / Doodle / Human Scribble','Collage / Scrapbook / Zine','Pop Art / Comic / Halftone','Memphis Design','Corporate / Clean / Professional','Luxury / High-Fashion / Elegant','Cozy / Warm / Snug Simple','Industrial / Technical / Wireframe'] as const;
@@ -26,7 +28,7 @@ export const DesignSelectionSchema=z.strictObject({version:z.literal(1),aestheti
 export type DesignSelection=z.infer<typeof DesignSelectionSchema>;
 const componentFields={...textFields,box:BoxSchema.optional(),padding:z.number().int().min(0).max(96).optional(),radius:z.number().int().min(0).max(64).optional(),borderWidth:z.number().int().min(0).max(8).optional(),align:z.enum(['left','center','right','justify']).optional(),background:z.string().regex(/^#[a-f0-9]{6}$/i).optional(),foreground:z.string().regex(/^#[a-f0-9]{6}$/i).optional()};
 const BreakpointStyleSchema=z.strictObject(componentFields);
-export const ComponentStyleSchema=z.strictObject({...componentFields,placement:PlacementSchema.optional(),tablet:BreakpointStyleSchema.optional(),mobile:BreakpointStyleSchema.optional()});
+export const ComponentStyleSchema=z.strictObject({...componentFields,textEffect:TextEffectSchema.optional(),placement:PlacementSchema.optional(),tablet:BreakpointStyleSchema.optional(),mobile:BreakpointStyleSchema.optional()});
 export type ComponentStyle=z.infer<typeof ComponentStyleSchema>;
 type Tokens={radius:number;padding:number;border:number;weight:number;tracking:number;shadow:typeof shadowValues[number];pattern:typeof patternValues[number];borderStyle:'solid'|'dashed'|'double'|'dotted';caps:boolean};
 const token=(radius:number,padding:number,border:number,weight:number,tracking:number,shadow:Tokens['shadow']='none',pattern:Tokens['pattern']='none',borderStyle:Tokens['borderStyle']='solid',caps=false):Tokens=>({radius,padding,border,weight,tracking,shadow,pattern,borderStyle,caps});

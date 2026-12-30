@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.34 · 30 December 2026** · Visual workspace development underway
+**v0.0.35 · 30 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -109,7 +109,7 @@ In Free positioning, choose Text wrapping: Inline, Square, Behind text, In front
 
 ### Approved Advanced Editing Toolbox (M2-T, planned)
 
-The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.34; plan changes do not bump the application version.
+The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.35; plan changes do not bump the application version.
 
 
 [M2 extension acceptance evidence](docs/M2-EXTENSION-ACCEPTANCE.md). Next v0.0.22; user preview review welcome before proceeding.
@@ -152,3 +152,6 @@ The v0.0.21 visual-composition extension passed automated acceptance. Next build
 
 
 **v0.0.34 verified:** Independent per-page body styling: inherited brand color, solid color, two-color gradients, image background (project media, cover/contain/auto, position, repeat, color/opacity overlay) and grid/dot/stripe patterns. Desktop base with tablet/mobile overrides, reset to inherited defaults, vertical margin/padding, percentage width, max width, 1–4 columns and gap; explicit stack/grid section append and existing shared header/footer reuse. Page styling persists through portable JSON and duplication, structure-only cloning omits page surfaces, referenced background assets protected from deletion and selectively exported. Responsive columns default to one on mobile; floated text wraps retain flow. Landscape/portrait affects the settings sample only, not the browser/device orientation. Existing body components can cover the background; image contrast requires manual inspection. No print page breaks. Back up before downgrading: old strict schema readers cannot parse surface metadata. See [Progress](docs/PROGRESS.md). Next v0.0.35 editable table block.
+
+
+**v0.0.35 verified:** Editable table block in Insert ribbon, blocks drawer and selected-table inspector. Dedicated table editor with draft Apply/Cancel, 1–30 rows/1–12 columns, insert before/after, delete, adjacent reorder; rectangular merge/split (merged text retained in top-left, split creates blank cells), keyboard arrows/Tab/Enter and range selection; validated rectangular occupancy and header boundaries. Per-cell plain text, fill/text/border color, border width/style, padding, bold/italic, font size, horizontal/vertical alignment; column widths and row heights (minimum sizing), table caption, row/column header scope, width/alignment. CSV/TSV quoted text import with explicit replacement, 100,000-character paste and 1,000-character cell limit, no formula execution/HTML; static semantic table with keyboard-scroll region, mobile stack for unmerged header-row tables and scroll fallback otherwise. Actual browser tested both narrow policies. Portable JSON, duplication, reusable sections, grouping and free placement via existing component infrastructure; structure-only reuse strips text/caption. Column/row reorder through merged spans requires splitting; no Excel formula engine, sorting or spreadsheet data binding. Backup before downgrade to earlier strict schema readers. See [Progress](docs/PROGRESS.md). Next v0.0.36 editable chart block.

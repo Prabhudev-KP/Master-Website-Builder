@@ -1,4 +1,6 @@
 import {z} from 'zod';
+import {ImageEditSchema} from './imageEdit.ts';
+export * from './imageEdit.ts';
 export const maxMediaCount=40;
 export const maxMediaData=6_000_000;
 export const maxAssetData=1_000_000;
@@ -7,7 +9,7 @@ export const maxUploadBytes=10_000_000;
 export const mediaId=z.string().regex(/^img-[a-z0-9-]{1,60}$/);
 export const imageFit=z.enum(['cover','contain']);
 export const imageRatio=z.enum(['auto','16x9','4x3','1x1']);
-export const imageFields={assetId:z.union([z.literal(''),mediaId]),alt:z.string().max(240),decorative:z.boolean(),fit:imageFit,ratio:imageRatio,caption:z.string().max(240)};
+export const imageFields={assetId:z.union([z.literal(''),mediaId]),alt:z.string().max(240),decorative:z.boolean(),fit:imageFit,ratio:imageRatio,caption:z.string().max(240),imageEdit:ImageEditSchema.optional()};
 export const ImageSettingsSchema=z.strictObject(imageFields);
 export type ImageSettings=z.infer<typeof ImageSettingsSchema>;
 export const defaultImage:ImageSettings={assetId:'',alt:'',decorative:false,fit:'contain',ratio:'auto',caption:''};

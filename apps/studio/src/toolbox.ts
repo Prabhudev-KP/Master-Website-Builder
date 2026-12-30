@@ -110,3 +110,11 @@ export function applyTextEffect(input:TrialData,id:string,effect:TextEffect|unde
  if(Object.keys(design).length)b.props.design=ComponentStyleSchema.parse(design);else delete b.props.design;
  const next=validateTrial(data);assertLocked(input,next);return next;
 }
+
+export function applyImageEdit(input:TrialData,id:string,patch:{imageEdit?:import('../../../packages/media/index.ts').ImageEdit;assetId?:string},media:readonly import('../../../packages/media/index.ts').MediaAsset[]){
+ const d=validateTrial(input),r=layerEntries(d).find(x=>x.id===id);if(!r||!editable(r)||r.block.type!=='Image')throw Error('Choose an unlocked image.');
+ const p=r.block.props;
+ if('assetId' in patch){if(!media.some(a=>a.id===patch.assetId))throw Error('Choose an image from the project library.');if(p.assetId!==patch.assetId){p.assetId=patch.assetId!;if(!p.decorative)p.alt='';}}
+ if('imageEdit' in patch){if(patch.imageEdit){if(!media.some(a=>a.id===p.assetId))throw Error('Choose a source image first.');p.imageEdit=patch.imageEdit;}else delete p.imageEdit;}
+ const next=validateTrial(d);assertLocked(input,next);return next;
+}

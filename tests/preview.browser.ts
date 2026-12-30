@@ -547,7 +547,7 @@ test('v0.0.25 text ribbon, selected ranges, semantic lists and exported styles w
   const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');
   const project=newProject('portfolio',defaultBrand);
   await page.getByLabel('Import project JSON').setInputFiles({name:'text.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(project)))});
-  const ribbon=page.getByLabel('Main editing toolbox'),tab=ribbon.getByRole('tab',{name:'Text',exact:true});await tab.waitFor();assert.equal(await tab.getAttribute('data-release-new'),version);
+  const ribbon=page.getByLabel('Main editing toolbox'),tab=ribbon.getByRole('tab',{name:'Text',exact:true});await tab.waitFor();assert.equal(await tab.getAttribute('data-release-new'),['0.0.25','0.0.26','0.0.27'].includes(version)?version:null);
   const frame=page.frameLocator('iframe'),intro=frame.locator('.'+nodeClass('intro'));
   await intro.click();await tab.click();
   await ribbon.getByLabel('Ribbon Font family').selectOption('Georgia');
@@ -594,12 +594,33 @@ test('v0.0.27 text effects preview, curve export, reset and release markers',asy
   const draft=newProject('portfolio',{...defaultBrand,name:'Text effects acceptance'});const intro=draft.data.content.find(b=>b.props.id==='intro')!;if(intro.type!=='Paragraph')throw Error();intro.props.text='Design with clarity';
   await page.getByLabel('Import project JSON').setInputFiles({name:'effects.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
   const canvas=page.frameLocator('iframe').locator('.'+nodeClass('intro'));await canvas.click();
-  const tab=page.getByRole('tab',{name:'Text',exact:true});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),version);
-  const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByText('Text effects',{exact:true}).click();const preset=inspector.getByLabel('Text effect preset');assert.equal(await preset.locator('..').getAttribute('data-release-new'),version);
+  const tab=page.getByRole('tab',{name:'Text',exact:true});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),version==='0.0.27'?version:null);
+  const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByText('Text effects',{exact:true}).click();const preset=inspector.getByLabel('Text effect preset');assert.equal(await preset.locator('..').getAttribute('data-release-new'),version==='0.0.27'?version:null);
   await preset.selectOption('shadow');assert.notEqual(await canvas.evaluate(e=>getComputedStyle(e).textShadow),'none');
   await preset.selectOption('glow');assert.match(await canvas.evaluate(e=>getComputedStyle(e).textShadow),/rgb/);
   await preset.selectOption('curve');await canvas.locator('svg textPath').waitFor();assert.equal(await canvas.locator('.mwb-curve-readable').textContent(),'Design with clarity');
   await inspector.getByRole('button',{name:'Reset text effect'}).click();assert.equal(await canvas.locator('svg').count(),0);
   await preset.selectOption('curve');await page.getByRole('button',{name:'Review & export'}).click();const generated=page.frameLocator('iframe[title="Generated website preview"]');await generated.locator('#intro svg textPath').waitFor();assert.equal(await generated.locator('#intro .mwb-curve-readable').textContent(),'Design with clarity');assert.equal(await generated.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+test('v0.0.28 crop rectangle, image-only transforms, replacement and static export',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');const {defaultImage}=await import('../packages/media/index.ts');
+  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=100;c.height=60;const ctx=c.getContext('2d')!;ctx.fillStyle='#2e7499';ctx.fillRect(0,0,100,60);ctx.fillStyle='#fbc01a';ctx.fillRect(50,0,50,60);return c.toDataURL('image/png');});
+  const draft=newProject('blank',defaultBrand);draft.media=[{id:'img-source',name:'Source',data:png,width:100,height:60,originalBytes:500},{id:'img-replace',name:'Replacement',data:png,width:100,height:60,originalBytes:500}];draft.data.content=[{type:'Image',props:{...defaultImage,id:'photo',assetId:'img-source',alt:'Original',ratio:'16x9',fit:'cover'}},{type:'Image',props:{...defaultImage,id:'other-photo',assetId:'img-source',alt:'Other placement'}}];
+  await page.getByLabel('Import project JSON').setInputFiles({name:'crop.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
+  const frame=page.frameLocator('iframe'),photo=frame.locator('.'+nodeClass('photo'));await photo.click();
+  const tab=page.getByRole('tab',{name:'Appearance'});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),version);
+  const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByText('Image crop & transform',{exact:true}).click();await inspector.getByRole('button',{name:'Start crop'}).click();
+  const rect=inspector.getByLabel('Crop rectangle',{exact:true});await rect.scrollIntoViewIfNeeded();const box=await rect.boundingBox();assert.ok(box);await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+4,box.y+box.height/2+3);await page.mouse.up();
+  await inspector.getByLabel('Lock crop aspect ratio').check();const width=inspector.getByLabel('Crop width (%)');await width.fill('60');await width.press('Tab');assert.equal(await width.inputValue(),'60');
+  await inspector.getByLabel('Image rotation').selectOption('90');await inspector.getByRole('button',{name:'Flip horizontally'}).click();
+  const content=photo.locator('.mwb-crop-content');await content.waitFor();const measured=await content.evaluate(e=>({width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height,transform:getComputedStyle(e).transform}));assert.ok(measured.width>0&&measured.height>0&&measured.transform!=='none');assert.equal(await frame.locator('.'+nodeClass('other-photo')+' .mwb-crop-frame').count(),0);
+  await inspector.getByLabel('Replace image').selectOption('img-replace');assert.equal(await inspector.getByLabel('Image rotation').inputValue(),'90');await inspector.getByLabel('Toolbox Alternative text').fill('Replacement photo');await inspector.getByLabel('Toolbox Alternative text').press('Tab');
+  await page.getByRole('button',{name:'Review & export'}).click();const generated=page.frameLocator('iframe[title="Generated website preview"]');const out=generated.locator('#photo .mwb-crop-content');await out.waitFor();assert.equal(await out.locator('img').getAttribute('alt'),'Replacement photo');assert.ok(await out.evaluate(e=>e.getBoundingClientRect().width>0));assert.equal(await generated.locator('#other-photo .mwb-crop-frame').count(),0);assert.equal(await generated.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

@@ -60,7 +60,7 @@ export function validateTrial(input:unknown):TrialData {
         case 'Hero':requireStrings(['eyebrow','title','description']);break;
         case 'Menu':requireStrings(['title']);if(!['1','2'].includes(String(p.columns)))throw new Error('Invalid columns');slots(p.items,['Dish'],depth+1);break;
         case 'Dish':requireStrings(['name','description']);if(typeof p.price!=='number'||!Number.isFinite(p.price)||p.price<0||p.price>1e6)throw new Error('Invalid price');break;
-        case 'Image':{const {assetId,alt,decorative,fit,ratio,caption}=p;ImageSettingsSchema.parse({assetId,alt,decorative,fit,ratio,caption});break;}
+        case 'Image':{const {assetId,alt,decorative,fit,ratio,caption,imageEdit}=p;ImageSettingsSchema.parse({assetId,alt,decorative,fit,ratio,caption,imageEdit});break;}
         case 'Feature':requireStrings(['title','description']);break;
         case 'Testimonial':requireStrings(['quote','author']);break;
         case 'FAQ':requireStrings(['question','answer']);break;

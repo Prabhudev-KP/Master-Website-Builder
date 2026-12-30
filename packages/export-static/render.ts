@@ -1,4 +1,4 @@
-import {assetPath,bytesOf} from '../media/index.ts';
+import {assetPath,bytesOf,hasImageEdit,imageEditCss} from '../media/index.ts';
 import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,curveGeometry,textSegments,textLines,structuredText,paragraphCss,type StructuredLine,type StructuredList,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
@@ -90,7 +90,7 @@ export function renderStatic(input: Project) {
   function placeClass(key:string,p?:Placement){
     if(!p)return '';const cls=nodeClass(key)+'-placement';designRules.set(cls,placementCss(cls,p));return cls;
   }
-  function effective(key:string){const b=p.nodes[key];return b?effectivePlacement(b.design?.placement,(pageRootKeys.includes(key)&&b.type!=='header'&&b.type!=='footer'||canvasChildren.has(key)),b.type==='image'&&b.ratio==='auto'&&!b.caption?b.assetId:undefined):undefined;}
+  function effective(key:string){const b=p.nodes[key];return b?effectivePlacement(b.design?.placement,(pageRootKeys.includes(key)&&b.type!=='header'&&b.type!=='footer'||canvasChildren.has(key)),b.type==='image'&&b.ratio==='auto'&&!b.caption&&!hasImageEdit(b.imageEdit)?b.assetId:undefined):undefined;}
   function region(selector:string,keys:string[]){
     const css=placementRegion(selector,keys.map(effective));if(css)designRules.set(selector,css);
   }
@@ -120,7 +120,7 @@ export function renderStatic(input: Project) {
       case 'footer':return `<footer class="visual-footer">${textContent(key,b.text,b.rich)}</footer>`;
       case 'hero':return wrap(key,`<section class="visual-hero"><div class="eyebrow">${textContent(key,b.eyebrow)}</div><h1>${textContent(key,b.title)}</h1><p>${textContent(key,b.description)}</p></section>`);
       case 'dish':return `<article class="visual-dish"><h3>${textContent(key,b.name)}</h3><p>${textContent(key,b.description)}</p><strong>${esc(money(b.priceMinor))}</strong></article>`;
-      case 'image':{const a=p.media!.find(a=>a.id===b.assetId)!;const path=assetPath(a);if(!binaryFiles.has(path))binaryFiles.set(path,bytesOf(a.data));return wrap(key,`<figure class="visual-image"><img class="image-fit-${b.fit} image-ratio-${b.ratio}" src="${assetBase+path}" width="${a.width}" height="${a.height}" alt="${b.decorative?'':esc(b.alt)}" loading="lazy" decoding="async">${b.caption?`<figcaption>${esc(b.caption)}</figcaption>`:''}</figure>`);}
+      case 'image':{const a=p.media!.find(a=>a.id===b.assetId)!;const path=assetPath(a);if(!binaryFiles.has(path))binaryFiles.set(path,bytesOf(a.data));const edited=b.imageEdit&&hasImageEdit(b.imageEdit),cls=nodeClass(key)+'-image-edit';if(edited)designRules.set(cls,imageEditCss(cls,b.imageEdit!,a,b.fit,b.ratio));return wrap(key,`<figure class="visual-image${edited?' '+cls:''}">${edited?'<div class="mwb-crop-frame"><div class="mwb-crop-content">':''}<img class="image-fit-${b.fit} image-ratio-${b.ratio}" src="${assetBase+path}" width="${a.width}" height="${a.height}" alt="${b.decorative?'':esc(b.alt)}" loading="lazy" decoding="async">${edited?'</div></div>':''}${b.caption?`<figcaption>${esc(b.caption)}</figcaption>`:''}</figure>`);}
       case 'feature':return `<article class="visual-extra"><h2>${textContent(key,b.title)}</h2><p>${textContent(key,b.description)}</p></article>`;
       case 'testimonial':return `<figure class="visual-extra"><blockquote>${textContent(key,b.quote)}</blockquote><figcaption>${textContent(key,b.author)}</figcaption></figure>`;
       case 'faq':return `<details class="visual-extra"><summary>${textContent(key,b.question)}</summary><p>${textContent(key,b.answer)}</p></details>`;

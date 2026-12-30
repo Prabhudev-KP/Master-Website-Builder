@@ -1,3 +1,4 @@
+import {hasImageEdit} from '../../../packages/media/index.ts';
 import {childSlots,validateTrial,walkTrial,type TrialBlock,type TrialData} from './trial.ts';
 import {defaultGroup,nodeClass,placementCss,placementRegion,effectivePlacement,PlacementSchema,defaultPlacement,BoxSchema,ComponentStyleSchema,type Box,type Placement,type GroupLayout,type Breakpoint} from '../../../packages/design/index.ts';
 import {pageList,siteOf} from './pages.ts';
@@ -108,7 +109,7 @@ export function supportsFloat(rows:LayerEntry[],entry:LayerEntry){
 }
 export function editorPlacementCss(data:TrialData,preview?:Breakpoint){
  const rules:string[]=[];const rows=layerEntries(data);
- const effective=(b:TrialBlock)=>effectivePlacement(b.props.design?.placement,supportsFloat(rows,rows.find(r=>r.id===b.props.id)!),b.type==='Image'&&b.props.ratio==='auto'&&!b.props.caption?b.props.assetId:undefined);
+ const effective=(b:TrialBlock)=>effectivePlacement(b.props.design?.placement,supportsFloat(rows,rows.find(r=>r.id===b.props.id)!),b.type==='Image'&&b.props.ratio==='auto'&&!b.props.caption&&!hasImageEdit(b.props.imageEdit)?b.props.assetId:undefined);
  for(const r of rows){const p=effective(r.block);if(p)rules.push(placementCss(nodeClass(r.id),p,preview));if(r.block.props.hidden)rules.push('.'+nodeClass(r.id)+'{display:none!important}');}
  function region(items:TrialData['content'],selector:string){
   rules.push(placementRegion(selector,items.filter(b=>!b.props.hidden).map(effective),preview));

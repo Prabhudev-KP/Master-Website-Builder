@@ -1,3 +1,4 @@
+import {hasImageEdit} from '../../../packages/media/index.ts';
 import {newFeature} from './releasePreview.ts';
 import {useRef,useState,useMemo,useLayoutEffect,type PointerEvent} from 'react';
 import {Render} from '@puckeditor/core';
@@ -17,7 +18,7 @@ export function PlacementPanel({project,data,scope,onApply,onClose,initialId=''}
  const protectedLayer=!entry||entry.ancestorLocked||walkTrial([entry.block]).some(b=>b.props.locked);
  const floatAllowed=!!entry&&scope!=='layout'&&supportsFloat(rows,entry);
  const geometry=geometryAt(p,viewport),desktop=viewport==='desktop',freeAllowed=!(scope==='layout'&&entry?.depth===0),destinations=scope==='layout'?[]:layerDestinations(data,id);
- const assetId=entry?.block.type==='Image'&&entry.block.props.ratio==='auto'&&!entry.block.props.caption?entry.block.props.assetId:undefined;
+ const assetId=entry?.block.type==='Image'&&entry.block.props.ratio==='auto'&&!entry.block.props.caption&&!hasImageEdit(entry.block.props.imageEdit)?entry.block.props.assetId:undefined;
  const asset=project.media?.find(a=>a.id===assetId);
  const wrap=p.wrap??defaultWrap, isFloat=isFloatWrap(wrap.mode), sized=geometry.mode==='free'||desktop&&(isFloat||wrap.mode==='top-bottom');
  const active=effectivePlacement(p,floatAllowed,asset?.id);

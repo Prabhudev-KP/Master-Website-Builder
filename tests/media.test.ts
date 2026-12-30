@@ -29,3 +29,20 @@ test('media is project scoped, reusable across pages, selective in ZIP and prese
  const missing=newProject('blank',defaultBrand);missing.data.content=[{type:'Image',props:{id:'placeholder',...defaultImage}}];assert.throws(()=>renderStatic(toPortable(missing)),/Select an image/);
  missing.media=[a];missing.data.content=[{type:'Image',props:{id:'placeholder',...defaultImage,assetId:a.id}}];assert.throws(()=>renderStatic(toPortable(missing)),/alternative text/);
 });
+
+test('image crop validates bounds, preserves source and other placements, and exports safe responsive geometry',async()=>{
+ const {defaultImageEdit,cropChange,ImageEditSchema,imageEditCss}=await import('../packages/media/index.ts');
+ const {applyImageEdit}=await import('../apps/studio/src/toolbox.ts');const {toggleLayer}=await import('../apps/studio/src/layers.ts');
+ const e={...defaultImageEdit,crop:{x:10,y:20,width:60,height:40},rotation:90 as const,flipX:true,focalX:80};
+ assert.throws(()=>ImageEditSchema.parse({...e,crop:{x:80,y:0,width:40,height:100}}));
+ assert.deepEqual(cropChange(e.crop,'width',30,true),{x:10,y:20,width:30,height:20});
+ assert.match(imageEditCss('a',e,{width:800,height:400},'cover','16x9'),/rotate\(90deg\) scale\(-1,1\)/);
+ const draft=newProject('blank',defaultBrand);draft.media=[a,unused];draft.data.content=[{type:'Image',props:{id:'first',...defaultImage,assetId:a.id,alt:'Photo'}},{type:'Image',props:{id:'second',...defaultImage,assetId:a.id,decorative:true}}];
+ draft.data=applyImageEdit(draft.data,'first',{imageEdit:e},draft.media);
+ const p=toPortable(draft);assert.deepEqual(fromPortable(p).media,[a,unused]);assert.deepEqual(toPortable(fromPortable(p)).nodes,p.nodes);assert.equal(p.nodes.second?.type==='image'&&p.nodes.second.imageEdit,undefined);
+ const f=renderStatic(p);assert.deepEqual(f.binaryFiles.get(assetPath(a)),bytesOf(a.data));assert.match(f.files.get('index.html')!,/mwb-crop-content/);assert.doesNotMatch(f.files.get('index.html')!,/style="/);assert.ok((await buildWebsite(p)).manifest.quality.errors===0);
+ assert.throws(()=>applyImageEdit(toggleLayer(draft.data,'first','locked'),'first',{imageEdit:undefined},draft.media!));
+ assert.throws(()=>applyImageEdit(draft.data,'first',{assetId:'img-missing'},draft.media!));
+ draft.data=applyImageEdit(draft.data,'first',{assetId:unused.id},draft.media);const first=toPortable(draft).nodes.first;assert.ok(first?.type==='image'&&first.assetId===unused.id&&first.alt===''&&first.imageEdit?.rotation===90);
+ draft.data=applyImageEdit(draft.data,'first',{imageEdit:undefined},draft.media);const reset=toPortable(draft).nodes.first;assert.ok(reset?.type==='image'&&!reset.imageEdit);
+});

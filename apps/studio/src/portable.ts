@@ -35,7 +35,7 @@ export function toPortable(workspace:WorkspaceProject,options:ExportOptions=vali
       case 'Footer':node={type:'footer',text:item.props.text,...(item.props.rich?.source===item.props.text?{rich:item.props.rich}:{})};break;
       case 'Paragraph':node={type:'paragraph',text:item.props.text,...(item.props.rich?.source===item.props.text?{rich:item.props.rich}:{})};break;
       case 'Dish':node={type:'dish',name:item.props.name,description:item.props.description,priceMinor:Math.round(item.props.price*100)};break;
-      case 'Image':{const {assetId,alt,decorative,fit,ratio,caption}=item.props;node={type:'image',assetId,alt,decorative,fit,ratio,caption};break;}
+      case 'Image':{const {assetId,alt,decorative,fit,ratio,caption,imageEdit}=item.props;node={type:'image',assetId,alt,decorative,fit,ratio,caption,...(imageEdit?{imageEdit}:{})};break;}
       case 'Feature':node={type:'feature',title:item.props.title,description:item.props.description};break;
       case 'Testimonial':node={type:'testimonial',quote:item.props.quote,author:item.props.author};break;
       case 'FAQ':node={type:'faq',question:item.props.question,answer:item.props.answer};break;
@@ -73,7 +73,7 @@ export function fromPortable(input:unknown):WorkspaceProject{
       case 'footer':return {type:'Footer',props:{id,...styled,text:b.text,...(b.rich?.source===b.text?{rich:b.rich}:{})}};
       case 'paragraph':return {type:'Paragraph',props:{id,...styled,text:b.text,...(b.rich?.source===b.text?{rich:b.rich}:{})}};
       case 'dish':return {type:'Dish',props:{id,...styled,name:b.name,description:b.description,price:b.priceMinor/100}};
-      case 'image':{const {assetId,alt,decorative,fit,ratio,caption}=b;return {type:'Image',props:{id,...styled,assetId,alt,decorative,fit,ratio,caption}};}
+      case 'image':{const {assetId,alt,decorative,fit,ratio,caption,imageEdit}=b;return {type:'Image',props:{id,...styled,assetId,alt,decorative,fit,ratio,caption,...(imageEdit?{imageEdit}:{})}};}
       case 'feature':return {type:'Feature',props:{id,...styled,title:b.title,description:b.description}};
       case 'testimonial':return {type:'Testimonial',props:{id,...styled,quote:b.quote,author:b.author}};
       case 'faq':return {type:'FAQ',props:{id,...styled,question:b.question,answer:b.answer}};

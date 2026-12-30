@@ -3,7 +3,7 @@ import {validateTrial,walkTrial,childSlots,type TrialData} from './trial.ts';
 import {pageData,setPageData,pageList} from './pages.ts';
 import type {WorkspaceProject} from './projects.ts';
 import {stripCustomFonts,ComponentStyleSchema,RichTextSchema} from '../../../packages/design/index.ts';
-import {defaultImage} from '../../../packages/media/index.ts';
+import {defaultImage,defaultImageEdit,ImageMaskSchema} from '../../../packages/media/index.ts';
 type Block=TrialData['content'][number];
 export type SectionEntry={id:string;name:string;kind:'section';block:Block;includeText:boolean;revision:number};
 export type BrandEntry={id:string;name:string;kind:'brand';brand:Brand;revision:number};
@@ -48,7 +48,7 @@ export function sectionSnapshot(block:Block,includeText=false,fresh=false):Block
    case 'Chart':{const chart=structuredClone(p.chart) as import('../../../packages/design/index.ts').ChartSettings;if(!includeText){chart.title='Chart title';chart.xLabel='Category';chart.yLabel='Value';chart.series.forEach((a,i)=>a.name='Series '+(i+1));chart.rows.forEach((a,i)=>{a.label='Category '+(i+1);a.x=i+1;a.values=a.values.map(()=>null);});}fields={chart};break;}
    case 'Table':{const table=structuredClone(p.table) as import('../../../packages/design/index.ts').TableSettings;if(!includeText){table.caption='';for(const a of table.cells)a.text='';}fields={table};break;}
    case 'Shape':{const a=structuredClone(p.shape) as import('../../../packages/design/index.ts').ShapeSettings;delete a.startAttachment;delete a.endAttachment;fields={shape:{...a,label:includeText?a.label:'',decorative:includeText?a.decorative:true}};break;}
-   case 'Image':fields={...defaultImage,assetId:'',alt:'',caption:'',decorative:p.decorative,fit:p.fit,ratio:p.ratio};break;
+   case 'Image':{const mask=(p.imageEdit as import('../../../packages/media/index.ts').ImageEdit|undefined)?.mask;fields={...defaultImage,assetId:'',alt:'',caption:'',decorative:p.decorative,fit:p.fit,ratio:p.ratio,...(mask?{imageEdit:{...defaultImageEdit,mask:ImageMaskSchema.parse(mask)}}:{})};break;}
    default:throw new Error('Unsupported reusable component');
   }
   return {type:b.type,props:{...common,...fields}} as Block;

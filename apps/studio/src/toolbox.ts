@@ -115,7 +115,7 @@ export function applyImageEdit(input:TrialData,id:string,patch:{imageEdit?:impor
  const d=validateTrial(input),r=layerEntries(d).find(x=>x.id===id);if(!r||!editable(r)||r.block.type!=='Image')throw Error('Choose an unlocked image.');
  const p=r.block.props;
  if('assetId' in patch){if(!media.some(a=>a.id===patch.assetId))throw Error('Choose an image from the project library.');if(p.assetId!==patch.assetId){p.assetId=patch.assetId!;if(!p.decorative)p.alt='';}}
- if('imageEdit' in patch){if(patch.imageEdit){if(!media.some(a=>a.id===p.assetId))throw Error('Choose a source image first.');p.imageEdit=patch.imageEdit;}else delete p.imageEdit;}
+ if('imageEdit' in patch){if(patch.imageEdit){if(!media.some(a=>a.id===p.assetId)&&(!patch.imageEdit.mask||patch.imageEdit.crop||patch.imageEdit.photo||patch.imageEdit.rotation||patch.imageEdit.flipX||patch.imageEdit.flipY||patch.imageEdit.focalX!==50||patch.imageEdit.focalY!==50))throw Error('Choose a source image first.');p.imageEdit=patch.imageEdit;}else delete p.imageEdit;}
  const next=validateTrial(d);assertLocked(input,next);return next;
 }
 

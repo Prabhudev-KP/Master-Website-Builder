@@ -1,0 +1,41 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {ImageMaskSchema,makeMask,maskKinds,maskClip,parseMaskPoints,defaultImageEdit,defaultImage,hasImageEdit,imageEditCss,assetPath,bytesOf,type MediaAsset} from '../packages/media/index.ts';
+import {newProject,validateProject} from '../apps/studio/src/projects.ts';
+import {defaultBrand} from '../apps/studio/src/branding.ts';
+import {toPortable,fromPortable,previewHTML,buildWebsite} from '../apps/studio/src/portable.ts';
+import {renderStatic} from '../packages/export-static/render.ts';
+import {applyImageEdit} from '../apps/studio/src/toolbox.ts';
+import {toggleLayer} from '../apps/studio/src/layers.ts';
+import {sectionSnapshot} from '../apps/studio/src/reuse.ts';
+const data='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII=';
+const a:MediaAsset={id:'img-first',name:'Original',data,width:1,height:1,originalBytes:100};
+const b={...a,id:'img-second',name:'Replacement'};
+test('mask presets and bounded polygon validation generate inert responsive clipping',()=>{
+ for(const kind of maskKinds){const m=makeMask(kind);assert.deepEqual(ImageMaskSchema.parse(m),m);assert.match(maskClip(m),/^(inset|circle|ellipse|polygon)\(/);}
+ const m={...makeMask('custom'),points:parseMaskPoints('10, 10\n90,10\n90,90\n10,90')};
+ assert.equal(maskClip(m),'polygon(10% 10%,90% 10%,90% 90%,10% 90%)');
+ assert.equal(maskClip({...m,enabled:false}),'none');assert.ok(!hasImageEdit({...defaultImageEdit,mask:{...m,enabled:false}}));
+ for(const s of ['0,0\n2,2\n4,4','0,0\n101,20\n20,80','0,0\n100,0\n100,0','0,0\n100,0\nurl(javascript:1)'])assert.throws(()=>parseMaskPoints(s));
+ assert.throws(()=>ImageMaskSchema.parse({...m,points:Array.from({length:25},(_,i)=>({x:i,y:i}))}));
+ assert.throws(()=>ImageMaskSchema.parse({...m,kind:'url(evil)'}));assert.throws(()=>ImageMaskSchema.parse({...m,rounding:51}));
+ const css=imageEditCss('x',{...defaultImageEdit,mask:m,crop:{x:10,y:10,width:80,height:70},rotation:90,focalX:75},{width:120,height:60},'cover','1x1');
+ assert.match(css,/clip-path:polygon\(10% 10%,90% 10%,90% 90%,10% 90%\)/);assert.match(css,/rotate\(90deg\)/);assert.match(css,/0\.75/);
+});
+test('frames can be filled, replaced, reset and exported without altering original media or neighbouring images',async()=>{
+ const draft=newProject('blank',defaultBrand);draft.media=[a,b];draft.data.content=[{type:'Image',props:{...defaultImage,id:'frame',ratio:'1x1',fit:'cover',imageEdit:{...defaultImageEdit,mask:makeMask('circle')}}},{type:'Image',props:{...defaultImage,id:'plain',assetId:a.id,decorative:true}}];
+ assert.throws(()=>renderStatic(toPortable(validateProject(draft))),/Select an image/);
+ draft.data=applyImageEdit(draft.data,'frame',{imageEdit:{...defaultImageEdit,mask:makeMask('diamond')}},draft.media);
+ draft.data=applyImageEdit(draft.data,'frame',{assetId:a.id},draft.media);
+ draft.data=applyImageEdit(draft.data,'frame',{assetId:b.id},draft.media);
+ const item=draft.data.content[0]!;assert.ok(item.type==='Image');item.props.alt='Masked image';item.props.caption='Caption remains visible';
+ const p=toPortable(draft);assert.deepEqual(toPortable(fromPortable(p)).nodes,p.nodes);assert.deepEqual(fromPortable(p).media,[a,b]);
+ const f=renderStatic(p);assert.deepEqual(f.binaryFiles.get(assetPath(b)),bytesOf(b.data));assert.deepEqual(f.binaryFiles.get(assetPath(a)),bytesOf(a.data));
+ assert.match(f.files.get('assets/site.css')!,/clip-path:polygon\(50% 0%,100% 50%,50% 100%,0% 50%\)/);
+ assert.match(f.files.get('index.html')!,/alt="Masked image"/);assert.match(f.files.get('index.html')!,/<\/div><\/div><figcaption>Caption remains visible/);
+ assert.match(previewHTML(p),/clip-path:polygon/);assert.equal((await buildWebsite(p)).manifest.quality.errors,0);
+ const snap=sectionSnapshot(item);assert.ok(snap.type==='Image'&&snap.props.assetId===''&&snap.props.imageEdit?.mask?.kind==='diamond');
+ assert.throws(()=>applyImageEdit(toggleLayer(draft.data,'frame','locked'),'frame',{imageEdit:undefined},draft.media!));
+ draft.data=applyImageEdit(draft.data,'frame',{imageEdit:{...defaultImageEdit,mask:undefined}},draft.media);
+ assert.doesNotMatch(renderStatic(toPortable(draft)).files.get('assets/site.css')!,/clip-path:polygon\(50% 0%,100% 50%/);
+});

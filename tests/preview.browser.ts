@@ -797,3 +797,24 @@ test('v0.0.38 local font upload applies and loads the actual custom face in the 
  await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');const label=out.getByText('AB AB',{exact:true});await label.waitFor();assert.ok(await label.evaluate(async e=>{const family=getComputedStyle(e).fontFamily;const id=family.match(/mwb-font-[a-f0-9]{24}/)?.[0];if(!id)return false;const faces=await e.ownerDocument.fonts.load('32px "'+id+'"','AB');return faces.some(f=>f.status==='loaded');}));assert.equal(await out.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('v0.0.39 inserts and fills image frames, custom masks, and exports visual clipping without changing image accessibility',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');
+  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=160;c.height=80;const ctx=c.getContext('2d')!;ctx.fillStyle='#ef4444';ctx.fillRect(0,0,80,80);ctx.fillStyle='#2563eb';ctx.fillRect(80,0,80,80);return c.toDataURL('image/png');});
+  const draft=newProject('blank',defaultBrand);draft.media=[{id:'img-source',name:'Source',data:png,width:160,height:80,originalBytes:500}];
+  await page.getByLabel('Import project JSON').setInputFiles({name:'frames.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
+  const ribbon=page.getByLabel('Main editing toolbox');await ribbon.getByRole('tab',{name:'Insert'}).click();const insert=ribbon.getByRole('button',{name:'Insert Circle image frame',exact:true});assert.equal(await insert.getAttribute('data-release-new'),version==='0.0.39'?version:null);await insert.click();
+  const frame=page.frameLocator('iframe'),placeholder=frame.locator('.mwb-empty-image-frame');await placeholder.click();
+  const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByLabel('Frame image',{exact:true}).selectOption('img-source');
+  const crop=frame.locator('.mwb-crop-frame');await crop.waitFor();assert.match(await crop.evaluate(e=>getComputedStyle(e).clipPath),/^circle/);
+  await inspector.getByLabel('Mask shape',{exact:true}).selectOption('custom');const points=inspector.getByLabel('Custom mask points');await points.fill('0,0\n100,0\n90,100\n10,100');await inspector.getByRole('button',{name:'Apply polygon'}).click();assert.match(await crop.evaluate(e=>getComputedStyle(e).clipPath),/90% 100%/);
+  await inspector.getByLabel('Enable visual mask').uncheck();await crop.waitFor({state:'detached'});await inspector.getByLabel('Enable visual mask').check();await crop.waitFor();
+  const focal=inspector.getByLabel('Frame focal X');const before=await crop.evaluate(e=>getComputedStyle(e.querySelector('.mwb-crop-content')!).left);await focal.focus();await focal.press('End');assert.notEqual(await crop.evaluate(e=>getComputedStyle(e.querySelector('.mwb-crop-content')!).left),before);
+  const access=inspector.getByText('Accessibility',{exact:true});await access.click();const alt=inspector.getByLabel('Toolbox Alternative text');await alt.fill('Two-color source');await alt.press('Tab');
+  await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');const img=out.getByRole('img',{name:'Two-color source'});await img.waitFor();assert.match(await out.locator('.mwb-crop-frame').evaluate(e=>getComputedStyle(e).clipPath),/90% 100%/);assert.equal(await out.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

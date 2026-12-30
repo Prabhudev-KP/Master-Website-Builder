@@ -1,4 +1,5 @@
 const paths:Record<string,string>={
+ mask:"M3 3h18v18H3zM12 5a7 7 0 1 1 0 14 7 7 0 1 1 0-14",
  fontupload:"M3 18L8 4l5 14M5 13h6M16 20V9M12 13l4-4 4 4",
  textbox:"M3 3h18v18H3zM7 7h10M12 7v10M9 17h6",draw:"M4 20l4-1L21 6l-4-4L4 15zM14 5l4 4M3 22h18",
  cut:'M6 6l12 12M6 18L18 6M6 6a3 3 0 1 0-4 0 3 3 0 0 0 4 0M6 18a3 3 0 1 0-4 0 3 3 0 0 0 4 0',

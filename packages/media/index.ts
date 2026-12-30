@@ -2,6 +2,7 @@ import {z} from 'zod';
 import {ImageEditSchema} from './imageEdit.ts';
 export * from './imageEdit.ts';
 export * from './photoAdjust.ts';
+export * from './imageMask.ts';
 export const maxMediaCount=40;
 export const maxMediaData=6_000_000;
 export const maxAssetData=1_000_000;

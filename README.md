@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.32 · 30 December 2026** · Visual workspace development underway
+**v0.0.33 · 30 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -109,7 +109,7 @@ In Free positioning, choose Text wrapping: Inline, Square, Behind text, In front
 
 ### Approved Advanced Editing Toolbox (M2-T, planned)
 
-The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.32; plan changes do not bump the application version.
+The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.33; plan changes do not bump the application version.
 
 
 [M2 extension acceptance evidence](docs/M2-EXTENSION-ACCEPTANCE.md). Next v0.0.22; user preview review welcome before proceeding.
@@ -146,3 +146,6 @@ The v0.0.21 visual-composition extension passed automated acceptance. Next build
 
 
 **v0.0.32 verified:** Arrange > Multi-select & arrange opens the existing Free positioning canvas in multi mode. Drag a visible marquee from empty space, Shift/Ctrl/Cmd-click to toggle, checklist and select surface/clear controls, selected count and outlines. Drag multiple custom freely positioned siblings together, with common boundary clamping, stable relative offsets, one history action and breakpoint isolation; nudge and canvas keyboard alternatives. Six edge/center alignments, two center distributions, two equal-gap arrangements, equal width/height using first selected as reference. Compatible shared property updates and mixed value feedback, group/ungroup/duplicate/delete/lock controls, one-shot or persistent Format Painter for compatible component appearance and shape vector styling; preserve contents, IDs, links, geometry, assets, attachment endpoints and accessible labels. Existing layer protection enforced. Selection uses axis-aligned rendered boxes; same page or selected group surface only, no cross-surface or main structural Puck marquee. Flow elements may be selected and formatted/grouped, not forcibly made absolute; direct movement/arrangement requires custom free placement and attached connectors follow targets rather than being independently moved. Format Painter does not copy individual text runs, image pixel adjustments or media/source geometry. Grouping retains existing adjacency requirements; unlock through existing Layers panel. See [Progress](docs/PROGRESS.md) for evidence. Next v0.0.33 rulers, guides and canvas views.
+
+
+**v0.0.33 verified:** Horizontal/vertical pixel rulers, custom numeric and draggable guides, column/gutter presets, custom grids, margins and safe-area overlays, guide lock/unlock/hide/clear, guide snapping, 25–200% zoom, fit-width, focus and outline navigation. Guides and view settings are session-only and per viewport, and never exported; page-root guide snapping only. Rulers overlay the canvas, not sticky external rulers. Nested groups retain existing alignment snapping. See [Progress](docs/PROGRESS.md). Next v0.0.34 page backgrounds and web layout controls.

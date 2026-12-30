@@ -1,7 +1,8 @@
 import {z} from 'zod';
+import {PhotoAdjustSchema} from './photoAdjust.ts';
 const percent=z.number().int().min(0).max(100);
 export const CropSchema=z.strictObject({x:percent,y:percent,width:z.number().int().min(5).max(100),height:z.number().int().min(5).max(100)}).refine(c=>c.x+c.width<=100&&c.y+c.height<=100,'Crop must stay within the source image');
-export const ImageEditSchema=z.strictObject({crop:CropSchema.optional(),focalX:percent,focalY:percent,rotation:z.union([z.literal(0),z.literal(90),z.literal(180),z.literal(270)]),flipX:z.boolean(),flipY:z.boolean(),aspectLock:z.boolean()});
+export const ImageEditSchema=z.strictObject({crop:CropSchema.optional(),focalX:percent,focalY:percent,rotation:z.union([z.literal(0),z.literal(90),z.literal(180),z.literal(270)]),flipX:z.boolean(),flipY:z.boolean(),aspectLock:z.boolean(),photo:PhotoAdjustSchema.optional()});
 export type ImageEdit=z.infer<typeof ImageEditSchema>;
 export type Crop=z.infer<typeof CropSchema>;
 export const fullCrop:Crop={x:0,y:0,width:100,height:100};

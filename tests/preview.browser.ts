@@ -624,3 +624,27 @@ test('v0.0.28 crop rectangle, image-only transforms, replacement and static expo
   await page.getByRole('button',{name:'Review & export'}).click();const generated=page.frameLocator('iframe[title="Generated website preview"]');const out=generated.locator('#photo .mwb-crop-content');await out.waitFor();assert.equal(await out.locator('img').getAttribute('alt'),'Replacement photo');assert.ok(await out.evaluate(e=>e.getBoundingClientRect().width>0));assert.equal(await generated.locator('#other-photo .mwb-crop-frame').count(),0);assert.equal(await generated.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('v0.0.29 visual filter presets, real adjusted pixels, detail/shadow and clean export',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');const {defaultImage}=await import('../packages/media/index.ts');
+  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=100;c.height=60;const ctx=c.getContext('2d')!;ctx.fillStyle='#406080';ctx.fillRect(0,0,100,60);return c.toDataURL('image/png');});
+  const draft=newProject('blank',defaultBrand);draft.media=[{id:'img-source',name:'Source',data:png,width:100,height:60,originalBytes:500}];draft.data.content=[{type:'Image',props:{...defaultImage,id:'photo',assetId:'img-source',alt:'Photo'}},{type:'Image',props:{...defaultImage,id:'other-photo',assetId:'img-source',alt:'Other'}}];
+  await page.getByLabel('Import project JSON').setInputFiles({name:'photo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
+  const frame=page.frameLocator('iframe'),photo=frame.locator('.'+nodeClass('photo')),img=photo.locator('img');await photo.click();
+  const tab=page.getByRole('tab',{name:'Appearance'});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),version);
+  const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByText('Photo adjustments & filters',{exact:true}).click();
+  await inspector.getByRole('button',{name:'Filter warm',exact:true}).click();assert.equal(await inspector.getByRole('button',{name:'Filter warm'}).getAttribute('aria-pressed'),'true');
+  await inspector.getByText('Light, colour & detail',{exact:true}).click();const brightness=inspector.getByLabel('Brightness',{exact:true});await brightness.focus();await brightness.press('End');assert.match(await img.evaluate(e=>getComputedStyle(e).filter),/brightness\(2\)/);
+  const sharpen=inspector.getByLabel('Sharpen',{exact:true});await sharpen.focus();await sharpen.press('End');await photo.locator('feConvolveMatrix').waitFor({state:'attached'});
+  await inspector.getByRole('button',{name:'Split compare'}).click();await inspector.getByAltText('Original half').waitFor();
+  await inspector.getByText('Image shadow',{exact:true}).click();await inspector.getByLabel('Enable image shadow').check();assert.notEqual(await img.evaluate(e=>getComputedStyle(e).boxShadow),'none');
+  const other=frame.locator('.'+nodeClass('other-photo')+' img');assert.equal(await other.evaluate(e=>getComputedStyle(e).filter),'none');
+  await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');const outImg=out.locator('#photo img');await outImg.waitFor();assert.match(await outImg.evaluate(e=>getComputedStyle(e).filter),/brightness\(2\)/);assert.equal(await out.locator('#photo feConvolveMatrix').count(),1);assert.equal(await out.locator('#other-photo img').evaluate(e=>getComputedStyle(e).filter),'none');
+  const pixels=async(buffer:Buffer)=>page.evaluate(async b=>{const im=new Image();im.src='data:image/png;base64,'+b;await im.decode();const canvas=document.createElement('canvas');canvas.width=im.width;canvas.height=im.height;const ctx=canvas.getContext('2d')!;ctx.drawImage(im,0,0);return [...ctx.getImageData(Math.floor(im.width/2),Math.floor(im.height/2),1,1).data];},buffer.toString('base64'));
+  const adjusted=await pixels(await outImg.screenshot()),original=await pixels(await out.locator('#other-photo img').screenshot());assert.notDeepEqual(adjusted,original);assert.ok(adjusted[0]!>original[0]!);assert.equal(await out.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

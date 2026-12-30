@@ -20,7 +20,7 @@ export const catalog = [
 ] satisfies Feature[];
 
 export const blockRequirements: Record<Block['type'], string[]> = {
-  shape:['core'],table:['core'],image:['core'],footer:['core'],feature:['core'],testimonial:['core'],faq:['core'],cta:['core'],heading:['core'],paragraph:['core'],section:['core'],header:['core'],logo:['core'],navItem:['core'],hero:['core'],dish:['core'],
+  shape:['core'],table:['core'],chart:['core'],image:['core'],footer:['core'],feature:['core'],testimonial:['core'],faq:['core'],cta:['core'],heading:['core'],paragraph:['core'],section:['core'],header:['core'],logo:['core'],navItem:['core'],hero:['core'],dish:['core'],
   projects:['portfolio'],menuList:['menu'],'contact':['contact.email'],
 };
 export const presets = {

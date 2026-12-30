@@ -1,4 +1,5 @@
 import {defaultImageEdit} from '../../../packages/media/index.ts';
+import {ChartPanel} from './ChartPanel.tsx';
 import {TablePanel} from './TablePanel.tsx';
 import {ShapePanel} from './ShapePanel.tsx';
 import {PhotoAdjustPanel} from './PhotoAdjustPanel.tsx';
@@ -45,13 +46,14 @@ function EditValue({id,value,mixed,disabled,apply}:{id:CommandId;value:string|nu
 }
 export function ToolboxInspector({children}:{children:ReactNode}){
  const {rows,selected,selectedId,apply,error,applyBox,data,commit}=useToolbox();const media=useContext(ChromeContext)?.media??[];
- const [additional,setAdditional]=useState<string[]>([]),[breakpoint,setBreakpoint]=useState<Breakpoint>('desktop'),[tableOpen,setTableOpen]=useState(false);
- useEffect(()=>{setAdditional([]);setTableOpen(false);},[selectedId]);
+ const [additional,setAdditional]=useState<string[]>([]),[breakpoint,setBreakpoint]=useState<Breakpoint>('desktop'),[tableOpen,setTableOpen]=useState(false),[chartOpen,setChartOpen]=useState(false);
+ useEffect(()=>{setAdditional([]);setTableOpen(false);setChartOpen(false);},[selectedId]);
  if(!selected)return <>{children}</>;
  const selectedRows=[selected,...rows.filter(r=>r.id!==selectedId&&additional.includes(r.id))],ids=selectedRows.map(r=>r.id),locked=selectedRows.some(r=>!editable(r));
  const visible=commandIds.filter(id=>selectedRows.every(row=>compatible(id,row)));
  return <div className="toolbox-inspector" {...newFeature("0.0.25","0.0.26","0.0.27","0.0.28","0.0.29","0.0.30","0.0.31","0.0.35")} role="region" aria-label="Advanced properties inspector">
  <div className="toolbox-heading"><strong>{selected.block.type} properties</strong><small>{selectedRows.length===1?'Selected element':selectedRows.length+' selected elements'}</small></div>
+ {selectedRows.length===1&&selected.block.type==='Chart'&&<details className="toolbox-section" open {...newFeature('0.0.36')}><summary>Chart properties</summary><button type="button" {...newFeature('0.0.36')} disabled={locked} onClick={()=>setChartOpen(true)}>Edit chart data</button>{chartOpen&&<ChartPanel key={selectedId} chart={selected.block.props.chart} onClose={()=>setChartOpen(false)} onSave={chart=>commit(d=>{const next=structuredClone(d),r=layerEntries(next).find(r=>r.id===selectedId);if(!r||r.block.type!=='Chart'||!editable(r))throw Error('Choose an unlocked chart');r.block.props.chart=chart;return next;})}/>}</details>}
  {selectedRows.length===1&&selected.block.type==='Table'&&<details className="toolbox-section" open {...newFeature('0.0.35')}><summary {...newFeature('0.0.35')}>Table properties</summary><button type="button" {...newFeature('0.0.35')} disabled={locked} onClick={()=>setTableOpen(true)}>Edit table data</button>{tableOpen&&<TablePanel key={selectedId} table={selected.block.props.table} onClose={()=>setTableOpen(false)} onSave={table=>commit(d=>{const next=structuredClone(d),r=layerEntries(next).find(r=>r.id===selectedId);if(!r||r.block.type!=='Table'||!editable(r))throw Error('Choose an unlocked table');r.block.props.table=table;return next;})}/>}</details>}
  {selectedRows.length===1&&selected.block.type==='Shape'&&<ShapePanel key={selectedId} shape={selected.block.props.shape} disabled={locked} targets={supportsFloat(rows,selected)?rows.filter(r=>r.parent===selected.parent&&r.id!==selected.id&&!r.ancestorHidden&&!r.block.props.hidden&&r.block.props.design?.placement?.mode==='free'&&!(r.block.type==='Shape'&&r.block.props.shape.kind==='connector')).map(r=>({id:r.id,label:r.block.type+' · '+r.id})):[]} onChange={shape=>commit(d=>applyShape(d,selectedId,shape))}/>}
  {selectedRows.length===1&&selected.block.type==='Image'&&<PhotoAdjustPanel key={selectedId+'-photo'} image={selected.block.props} media={media} disabled={locked} onChange={photo=>commit(d=>{const row=layerEntries(d).find(r=>r.id===selectedId);if(row?.block.type!=='Image')throw Error('Choose an image.');return applyImageEdit(d,selectedId,{imageEdit:{...defaultImageEdit,...row.block.props.imageEdit,photo}},media);})}/>}

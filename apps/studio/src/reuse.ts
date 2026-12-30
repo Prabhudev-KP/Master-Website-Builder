@@ -14,7 +14,7 @@ export const emptyLibrary:ReuseLibrary={revision:0,entries:[]};
 const key=(x:unknown):x is string=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,120}$/.test(x);
 const validName=(x:unknown):x is string=>typeof x==='string'&&!!x.trim()&&x.length<=80;
 const int=(x:unknown):x is number=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0;
-const topTypes=['Group','Header','Hero','Menu','Paragraph','Footer','Feature','Testimonial','FAQ','Image','CTA','Shape','Table'];
+const topTypes=['Group','Header','Hero','Menu','Paragraph','Footer','Feature','Testimonial','FAQ','Image','CTA','Shape','Table','Chart'];
 // Only known fields are carried over. IDs, destination links and image references are never copied.
 export function sectionSnapshot(block:Block,includeText=false,fresh=false):Block{
  const validated=validateTrial({root:{props:{}},content:[block]}).content[0]!;
@@ -43,6 +43,7 @@ export function sectionSnapshot(block:Block,includeText=false,fresh=false):Block
    case 'Testimonial':fields={quote:t('quote','Add an approved testimonial.'),author:t('author','Author')};break;
    case 'FAQ':fields={question:t('question','Frequently asked question'),answer:t('answer','Add your answer.')};break;
    case 'CTA':fields={title:t('title','Take the next step'),description:t('description','Add your invitation.'),label:t('label','Learn more'),target:'none'};break;
+   case 'Chart':{const chart=structuredClone(p.chart) as import('../../../packages/design/index.ts').ChartSettings;if(!includeText){chart.title='Chart title';chart.xLabel='Category';chart.yLabel='Value';chart.series.forEach((a,i)=>a.name='Series '+(i+1));chart.rows.forEach((a,i)=>{a.label='Category '+(i+1);a.x=i+1;a.values=a.values.map(()=>null);});}fields={chart};break;}
    case 'Table':{const table=structuredClone(p.table) as import('../../../packages/design/index.ts').TableSettings;if(!includeText){table.caption='';for(const a of table.cells)a.text='';}fields={table};break;}
    case 'Shape':{const a=structuredClone(p.shape) as import('../../../packages/design/index.ts').ShapeSettings;delete a.startAttachment;delete a.endAttachment;fields={shape:{...a,label:includeText?a.label:'',decorative:includeText?a.decorative:true}};break;}
    case 'Image':fields={...defaultImage,assetId:'',alt:'',caption:'',decorative:p.decorative,fit:p.fit,ratio:p.ratio};break;

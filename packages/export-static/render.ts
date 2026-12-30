@@ -1,5 +1,5 @@
 import {assetPath,bytesOf} from '../media/index.ts';
-import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,textSegments,textLines,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
+import {visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,textSegments,textLines,structuredText,paragraphCss,type StructuredLine,type StructuredList,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -105,7 +105,7 @@ export function renderStatic(input: Project) {
     return html;
   }
   function textContent(key:string,text:string,rich?:RichText,start=0,end=text.length){
-    const content=textSegments(text,rich,start,end).map((r,i)=>{if(!Object.keys(r.style).length)return esc(r.text);const cls=nodeClass(key)+'-range-'+start+'-'+i;designRules.set(cls,'.'+cls+'{'+cssDeclarations(rangeCss(r.style))+'}');return '<span class="'+cls+'">'+esc(r.text)+'</span>';}).join('');
+    const content=textSegments(text,rich,start,end).map((r,i)=>{if(!Object.keys(r.style).length)return esc(r.text);const cls=nodeClass(key)+'-range-'+start+'-'+i;designRules.set(cls,'.'+cls+'{'+cssDeclarations(rangeCss(r.style))+'}');return r.style.link?'<a class="'+cls+'" data-text-link="true" href="'+esc(r.style.link)+'">'+esc(r.text)+'</a>':'<span class="'+cls+'">'+esc(r.text)+'</span>';}).join('');
     const design=p.nodes[key]?.design??Object.values(p.collections).flatMap(c=>c.type==='menu'?c.items:[]).find(i=>i.id===key)?.design;
     return rich||design?.highlight||design?.tablet?.highlight||design?.mobile?.highlight?'<span class="mwb-text-content">'+content+'</span>':content;
   }
@@ -126,7 +126,15 @@ export function renderStatic(input: Project) {
       case 'faq':return `<details class="visual-extra"><summary>${textContent(key,b.question)}</summary><p>${textContent(key,b.answer)}</p></details>`;
       case 'cta':{const target=p.pages.find(q=>b.target==='page:'+q.id);const link=b.target==='none'?'':target?`<a href="${pathFor(target.path)}" data-page="${esc(target.id)}">${textContent(key,b.label)}</a>`:`<a href="#top">${textContent(key,b.label)}</a>`;return `<section class="visual-extra"><h2>${textContent(key,b.title)}</h2><p>${textContent(key,b.description)}</p>${link}</section>`;}
       case 'heading': return `<h${b.level}>${esc(b.text)}</h${b.level}>`;
-      case 'paragraph':{const role=b.design?.textRole??'paragraph',list=role==='bullet'||role==='number',tag=list?(role==='bullet'?'ul':'ol'):role==='paragraph'?'p':role;
+      case 'paragraph':{
+        if(b.rich?.source===b.text&&b.rich.paragraphs?.length){
+          const rich=b.rich,text=b.text;
+          const line=(l:StructuredLine,tag:string,children='')=>{const cls=nodeClass(key)+'-paragraph-'+l.format.line,css=cssDeclarations(paragraphCss(l.format));if(css)designRules.set(cls,'.'+cls+'{'+css+'}');return '<'+tag+' class="'+cls+'">'+textContent(key,text,rich,l.start,l.end)+children+'</'+tag+'>';};
+          const list=(n:StructuredList):string=>{const tag=n.role==='bullet'?'ul':'ol';return '<'+tag+'>'+n.items.map(i=>line(i.line,'li',i.children.map(list).join(''))).join('')+'</'+tag+'>';};
+          const body=structuredText(text,rich,b.design?.textRole??'paragraph').map(n=>n.kind==='list'?list(n):line(n,['h1','h2','h3'].includes(n.format.role)?n.format.role:'p')).join('');
+          const html='<div class="visual-paragraph mwb-text-object mwb-structured">'+body+'</div>';return themed?wrap(key,html):html;
+        }
+        const role=b.design?.textRole??'paragraph',list=role==='bullet'||role==='number',tag=list?(role==='bullet'?'ul':'ol'):role==='paragraph'?'p':role;
         const rich=b.rich?.source===b.text?b.rich:undefined,body=list?textLines(b.text).map(l=>'<li>'+textContent(key,b.text,rich,l.start,l.end)+'</li>').join(''):textContent(key,b.text,rich);
         const html='<'+tag+' class="visual-paragraph mwb-text-object">'+body+'</'+tag+'>';return themed?wrap(key,html):!b.design&&!b.rich?'<p>'+esc(b.text)+'</p>':html;}
       case 'section':{if(!b.layout)return `<section>${b.children.map(render).join('\n')}</section>`;const cls=nodeClass(key),container=cls+'-group';region('.'+container,b.children);const style=cssDeclarations(visualStyle('paragraph',undefined,b.design));designRules.set(cls,(style?'.'+cls+'{'+style+'}':'')+responsiveCss(cls,b.design)+groupCss(container,b.layout));return `<section class="${cls} visual-group"><div class="${container}">${b.children.map(render).join('\n')}</div></section>`;}

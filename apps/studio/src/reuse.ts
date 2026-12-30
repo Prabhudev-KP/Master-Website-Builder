@@ -2,7 +2,7 @@ import {validateBrand,type Brand} from './branding.ts';
 import {validateTrial,walkTrial,childSlots,type TrialData} from './trial.ts';
 import {pageData,setPageData,pageList} from './pages.ts';
 import type {WorkspaceProject} from './projects.ts';
-import {ComponentStyleSchema} from '../../../packages/design/index.ts';
+import {ComponentStyleSchema,RichTextSchema} from '../../../packages/design/index.ts';
 import {defaultImage} from '../../../packages/media/index.ts';
 type Block=TrialData['content'][number];
 export type SectionEntry={id:string;name:string;kind:'section';block:Block;includeText:boolean;revision:number};
@@ -25,6 +25,8 @@ export function sectionSnapshot(block:Block,includeText=false,fresh=false):Block
   const design=p.design?ComponentStyleSchema.parse(p.design):undefined;
   // A shape sampled from private source media is not a reusable style asset.
   if(design?.placement?.wrap?.contour){const {side,gap}=design.placement.wrap;design.placement={...design.placement,wrap:{mode:'square',side,gap}};}
+  const rich=p.rich&&includeText&&(p.rich as {source:string}).source===p.text?RichTextSchema.parse(p.rich):undefined;
+  if(rich)for(const range of rich.runs)delete range.style.link;
   const common={id:'section-'+(fresh?crypto.randomUUID():String(++seq)),...(design?{design}:{}),...(p.hidden!==undefined?{hidden:p.hidden}:{})};
   let fields:Record<string,unknown>;
   switch(b.type){
@@ -35,8 +37,8 @@ export function sectionSnapshot(block:Block,includeText=false,fresh=false):Block
    case 'Hero':fields={title:t('title','Section headline'),eyebrow:t('eyebrow','WELCOME'),description:t('description','Introduce your idea here.')};break;
    case 'Menu':fields={title:t('title','Our menu'),columns:p.columns,items:(p.items as Block[]).map(copy)};break;
    case 'Dish':fields={name:t('name','Menu item'),description:t('description','Item description'),price:includeText?p.price:0};break;
-   case 'Paragraph':fields={text:t('text','Add your text here.'),...(includeText&&p.rich&&(p.rich as {source:string}).source===p.text?{rich:p.rich}:{})};break;
-   case 'Footer':fields={text:t('text','Your brand'),...(includeText&&p.rich&&(p.rich as {source:string}).source===p.text?{rich:p.rich}:{})};break;
+   case 'Paragraph':fields={text:t('text','Add your text here.'),...(rich?{rich}:{})};break;
+   case 'Footer':fields={text:t('text','Your brand'),...(rich?{rich}:{})};break;
    case 'Feature':fields={title:t('title','Feature title'),description:t('description','Describe this feature.')};break;
    case 'Testimonial':fields={quote:t('quote','Add an approved testimonial.'),author:t('author','Author')};break;
    case 'FAQ':fields={question:t('question','Frequently asked question'),answer:t('answer','Add your answer.')};break;

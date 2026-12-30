@@ -1,0 +1,41 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {formatRange,editRichText,structuredText,setParagraphFormat,replaceTextMatches,RichTextSchema} from '../packages/design/index.ts';
+import {applyTextRange,applyParagraphFormat,findReplaceText,replaceText} from '../apps/studio/src/toolbox.ts';
+import {newProject} from '../apps/studio/src/projects.ts';
+import {defaultBrand} from '../apps/studio/src/branding.ts';
+import {toPortable,fromPortable,buildWebsite} from '../apps/studio/src/portable.ts';
+import {renderStatic} from '../packages/export-static/render.ts';
+import {auditBuild} from '../packages/quality/index.ts';
+import {layerEntries,toggleLayer} from '../apps/studio/src/layers.ts';
+
+test('grapheme ranges and text edits preserve unaffected formatting and structured lines',()=>{
+ const text='👩‍💻 ಕನ್ನಡ text\nchild';
+ let r=formatRange(text,undefined,1,2,{bold:'yes'});
+ assert.equal(r!.runs[0]!.start,0);
+ r=setParagraphFormat(text,r,1,{role:'bullet',depth:1});
+ const next='New '+text;
+ const edited=editRichText(text,next,r)!;
+ assert.equal(edited.runs[0]!.start,4);assert.equal(edited.paragraphs?.[0]?.line,1);
+ const result=replaceTextMatches(next,edited,'text','word',true);
+ assert.equal(result.count,1);assert.equal(result.rich?.runs[0]?.style.bold,'yes');
+ assert.throws(()=>formatRange(text,r,0,2,{link:'javascript:alert(1)'}));
+ assert.throws(()=>RichTextSchema.parse({source:text,runs:[],paragraphs:[{line:100,role:'paragraph'}]}));
+});
+test('mixed semantic headings and nested lists roundtrip and safe links export, audit and remain selected-only',async()=>{
+ const p=newProject('portfolio',defaultBrand);let d=replaceText(p.data,'intro','Heading\nParent\nChild\nLast <script>');
+ d=applyParagraphFormat(d,'intro',0,{role:'h2',after:12});
+ d=applyParagraphFormat(d,'intro',1,{role:'bullet'});
+ d=applyParagraphFormat(d,'intro',2,{role:'number',depth:1,before:6});
+ d=applyParagraphFormat(d,'intro',3,{role:'paragraph',tabSize:4});
+ d=applyTextRange(d,'intro',0,7,{link:'https://example.com/?a=1&b=2',bold:'yes'});
+ d=findReplaceText(d,'intro','Last','Final',true);
+ const row=layerEntries(d).find(r=>r.id==='intro')!;assert.equal(row.block.type,'Paragraph');if(row.block.type!=='Paragraph')throw Error();
+ const tree=structuredText(row.block.props.text,row.block.props.rich!);assert.equal(tree[1]?.kind,'list');if(tree[1]?.kind==='list')assert.equal(tree[1].items[0]?.children[0]?.role,'number');
+ p.data=d;const project=toPortable(p);assert.deepEqual(toPortable(fromPortable(project)).nodes,project.nodes);
+ const f=renderStatic(project),html=f.files.get('index.html')!;
+ assert.match(html,/<h2 class=/);assert.match(html,/<ul><li[^>]*>.*<ol><li/);assert.match(html,/https:\/\/example\.com\/\?a=1&amp;b=2/);assert.match(html,/Final &lt;script&gt;/);assert.doesNotMatch(html,/style="/);assert.equal(auditBuild(project,f).errors,0);
+ const tampered={...f,files:new Map(f.files)};tampered.files.set('index.html',html.replace('https://example.com/?a=1&amp;b=2','https://attacker.invalid/'));assert.ok(auditBuild(project,tampered).errors>0);
+ assert.ok((await buildWebsite(project)).manifest.quality.errors===0);
+ assert.throws(()=>applyParagraphFormat(toggleLayer(d,'intro','locked'),'intro',0,{role:'h1'}));
+});

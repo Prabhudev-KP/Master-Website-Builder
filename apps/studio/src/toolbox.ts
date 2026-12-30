@@ -1,5 +1,5 @@
 // Single, validated command contract for contextual toolbar, inspector and future shortcuts.
-import {ComponentStyleSchema,GroupLayoutSchema,defaultGroup,fonts,textRoles,formatRange,type RangeStyle,type ComponentStyle,type Breakpoint} from '../../../packages/design/index.ts';
+import {ComponentStyleSchema,GroupLayoutSchema,defaultGroup,fonts,textRoles,formatRange,editRichText,setParagraphFormat,replaceTextMatches,type ParagraphFormat,type RangeStyle,type ComponentStyle,type Breakpoint} from '../../../packages/design/index.ts';
 import {assertLocked,layerEntries,type LayerEntry} from './layers.ts';
 import {validateTrial,walkTrial,type TrialBlock,type TrialData} from './trial.ts';
 type Value=string|number|boolean|undefined;
@@ -88,5 +88,16 @@ export function applyTextRange(input:TrialData,id:string,start:number,end:number
 }
 export function replaceText(input:TrialData,id:string,text:string){
  const d=validateTrial(input),r=layerEntries(d).find(x=>x.id===id);if(!r||!editable(r)||r.block.type!=='Paragraph'&&r.block.type!=='Footer')throw Error('Select an unlocked paragraph or footer.');
- if(text!==r.block.props.text){r.block.props.text=text;delete r.block.props.rich;}const next=validateTrial(d);assertLocked(input,next);return next;
+ if(text!==r.block.props.text){const rich=editRichText(r.block.props.text,text,r.block.props.rich);r.block.props.text=text;if(rich)r.block.props.rich=rich;else delete r.block.props.rich;}const next=validateTrial(d);assertLocked(input,next);return next;
+}
+
+export function applyParagraphFormat(input:TrialData,id:string,line:number,patch:Partial<Omit<ParagraphFormat,'line'>>|null){
+ const d=validateTrial(input),r=layerEntries(d).find(x=>x.id===id);if(!r||!editable(r)||r.block.type!=='Paragraph')throw Error('Select an unlocked paragraph.');
+ const p=r.block.props,rich=setParagraphFormat(p.text,p.rich,line,patch,p.design?.textRole??'paragraph');if(rich)p.rich=rich;else delete p.rich;
+ const next=validateTrial(d);assertLocked(input,next);return next;
+}
+export function findReplaceText(input:TrialData,id:string,find:string,replacement:string,all:boolean,start=0){
+ const d=validateTrial(input),r=layerEntries(d).find(x=>x.id===id);if(!r||!editable(r)||r.block.type!=='Paragraph'&&r.block.type!=='Footer')throw Error('Select an unlocked text object.');
+ const p=r.block.props,result=replaceTextMatches(p.text,p.rich,find,replacement,all,start);p.text=result.text;if(result.rich)p.rich=result.rich;else delete p.rich;
+ const next=validateTrial(d);assertLocked(input,next);return next;
 }

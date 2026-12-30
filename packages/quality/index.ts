@@ -1,5 +1,5 @@
 import {gzipSync,strToU8} from 'fflate';
-import {resolvePalette} from '../design/index.ts';
+import {resolvePalette,safeTextLink} from '../design/index.ts';
 import {visibleProject,type Project} from '../schema/index.ts';
 export type AuditIssue={level:'error'|'warning';area:'Links & assets'|'Accessibility'|'Security'|'Performance';message:string;page?:string};
 export type BuildFiles={files:Map<string,string>;binaryFiles:Map<string,Uint8Array>};
@@ -11,6 +11,7 @@ export function colorContrast(a:string,b:string){const luminance=(s:string)=>[1,
 export function auditBuild(p:Project,build:BuildFiles){
  p=visibleProject(p);
  const issues:AuditIssue[]=[],add=(level:AuditIssue['level'],area:AuditIssue['area'],message:string,page?:string)=>issues.push({level,area,message,...(page?{page}:{})});
+ const approvedExternal=new Set(Object.values(p.nodes).flatMap(n=>n.type==='paragraph'||n.type==='footer'?(n.rich?.source===n.text?n.rich.runs.flatMap(r=>r.style.link?.startsWith('https://')?[r.style.link.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))]:[]):[]):[]));
  const all=new Set([...build.files.keys(),...build.binaryFiles.keys()]);
  const pages=p.pages.map(page=>({page,path:page.path==='/'?'index.html':page.path.slice(1)+'/index.html'}));
  const ids=new Map<string,Set<string>>();
@@ -39,6 +40,7 @@ export function auditBuild(p:Project,build:BuildFiles){
    const ref=tag==='img'||tag==='script'?attrs.src:tag==='a'||tag==='link'?attrs.href:undefined;
    if(ref===undefined)continue;
    if(!resource&&ref.startsWith('mailto:'))continue;
+   if(tag==='a'&&attrs['data-text-link']==='true'&&approvedExternal.has(ref)&&safeTextLink.safeParse(ref).success)continue;
    try{
     const url=new URL(ref,base+path);
     if(url.origin!==new URL(base).origin||!url.pathname.startsWith('/site/')||url.username||url.password){add('error','Security','Unexpected external or unsafe '+(resource?'resource':'link')+': '+ref,page.path);continue;}

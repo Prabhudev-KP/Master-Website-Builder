@@ -561,3 +561,26 @@ test('v0.0.25 text ribbon, selected ranges, semantic lists and exported styles w
   await page.getByRole('button',{name:'Review & export'}).click();const generated=page.frameLocator('iframe[title="Generated website preview"]');const out=generated.locator('#intro ol');await out.waitFor();assert.equal(await out.evaluate(e=>getComputedStyle(e).fontSize),'28px');assert.equal(await out.locator('.mwb-text-content > span').evaluate(e=>getComputedStyle(e).fontWeight),'700');assert.equal(await generated.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
  }finally{await browser.close();}
 });
+
+test('v0.0.26 paragraph structure, Unicode find/replace and safe links export as nested semantic HTML',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');
+  const draft=newProject('portfolio',{...defaultBrand,name:'Rich text acceptance'});const intro=draft.data.content.find(b=>b.props.id==='intro')!;if(intro.type!=='Paragraph')throw Error();intro.props.text='ಕನ್ನಡ heading\nParent\nChild';
+  await page.getByLabel('Import project JSON').setInputFiles({name:'rich.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
+  const frame=page.frameLocator('iframe'),canvas=frame.locator('.'+nodeClass('intro'));await canvas.click();
+  const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByText('Selected text formatting',{exact:true}).click();
+  const range=inspector.getByLabel('Range text editor');await range.focus();await range.press('Control+Home');
+  const structure=inspector.locator('summary').filter({hasText:'Paragraph structure'});await structure.click();assert.equal(await structure.getAttribute('data-release-new'),version);
+  await inspector.getByLabel('Paragraph role').selectOption('h2');
+  await range.focus();await range.press('Control+End');await range.press('Home');await inspector.getByLabel('Paragraph role').selectOption('number');
+  await range.focus();await range.press('Control+Home');await range.press('ArrowDown');await range.press('Home');await inspector.getByLabel('Paragraph role').selectOption('bullet');
+  await range.focus();await range.press('Control+End');await range.press('Home');await inspector.getByRole('button',{name:'Indent list level'}).click();
+  await canvas.locator('ul > li > ol > li').waitFor();
+  await inspector.getByText('Find & replace',{exact:true}).click();await inspector.getByLabel('Find text').fill('Child');await inspector.getByLabel('Replace with').fill('Nested');await inspector.getByRole('button',{name:'Replace all'}).click();await canvas.getByText('Nested',{exact:true}).waitFor();
+  await range.focus();await range.press('Control+Home');await range.press('Shift+End');await inspector.getByText('Selected text link',{exact:true}).click();await inspector.getByLabel('Text link destination').fill('#top');await inspector.getByRole('button',{name:'Apply link'}).click();await canvas.locator('h2 a[href="#top"]').waitFor();
+  await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]').locator('#intro');await out.locator('ul > li > ol > li').waitFor();assert.match(await out.textContent()??'',/Nested/);assert.equal(await out.locator('h2 a').getAttribute('href'),'#top');assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

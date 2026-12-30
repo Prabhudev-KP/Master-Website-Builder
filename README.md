@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.30 · 30 December 2026** · Visual workspace development underway
+**v0.0.31 · 30 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -109,7 +109,7 @@ In Free positioning, choose Text wrapping: Inline, Square, Behind text, In front
 
 ### Approved Advanced Editing Toolbox (M2-T, planned)
 
-The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.30; plan changes do not bump the application version.
+The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.39 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.31; plan changes do not bump the application version.
 
 
 [M2 extension acceptance evidence](docs/M2-EXTENSION-ACCEPTANCE.md). Next v0.0.22; user preview review welcome before proceeding.
@@ -140,3 +140,6 @@ The v0.0.21 visual-composition extension passed automated acceptance. Next build
 
 
 **v0.0.30 verified:** Seven editable vector shapes (rectangle, rounded rectangle, ellipse, triangle, polygon, line and arrow), direct Insert ribbon, solid/gradient/no fill, stroke width/colour/styles, corner radius, polygon sides, arrowheads, shadow, normalized endpoint controls with pointer handles and keyboard editing, decorative or accessible label. Existing Arrange tools handle object geometry and rotation. Validated SVG shared by editor/static export; group, layers, clipboard and reusable shapes supported. Line endpoints are edited in the inspector mini-preview, not on the main canvas; attached connectors and expanded library remain v0.0.31. See [Progress](docs/PROGRESS.md) for evidence. Next v0.0.31 advanced shape library and connectors. Multi-element marquee and group dragging explicitly scheduled v0.0.32.
+
+
+**v0.0.31 verified:** Twenty original editable vector types total: seven earlier types plus diamond, star, hexagon, chevron, burst, speech callout, badge, heart, check mark, plus, divider, document and connector. Insert library, existing fill/stroke/shadow/arrowhead and accessible label controls, straight/elbow/curved paths, start/end attachment to freely positioned sibling objects on page or canvas group surfaces, five anchor sides, responsive geometry resolution, saved endpoint fallback for absent/hidden/moved-out-of-surface or normal-flow targets. Portable IDs are mapped by page, clipboard remaps copied internal references and removes external references, reusable snapshots omit links. Original bounded SVG, no external SVG ingestion or new assets. Actual connector positioning is shown in Free positioning and generated website preview; main structural editor shows the independently editable shape, not a live attachment overlay. Connections use unrotated placement bounds, not rotated contours; large spans over 1600 px use fallback, no obstacle avoidance or prebuilt diagram templates. Mobile flow fallback remains intentional. See [Progress](docs/PROGRESS.md) for evidence. Next v0.0.32 multi-element marquee, collective movement and format painter.

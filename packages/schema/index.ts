@@ -1,4 +1,4 @@
-import {FontLibrarySchema,fontReferences,DrawingSchema,ChartSchema,TableSchema,PageSurfaceSchema,pageSurfaceAssetIds,ShapeSchema,DesignSelectionSchema,ComponentStyleSchema,RichTextSchema,GroupLayoutSchema,designStudioSchema,LayoutSchema,LightingSchema,MotionSchema} from '../design/index.ts';
+import {ParagraphStylesSchema,FontLibrarySchema,fontReferences,DrawingSchema,ChartSchema,TableSchema,PageSurfaceSchema,pageSurfaceAssetIds,ShapeSchema,DesignSelectionSchema,ComponentStyleSchema,RichTextSchema,GroupLayoutSchema,designStudioSchema,LayoutSchema,LightingSchema,MotionSchema} from '../design/index.ts';
 import { z } from 'zod';
 import {MediaSchema,imageFields} from '../media/index.ts';
 
@@ -59,6 +59,7 @@ export const ProjectSchema = z.strictObject({
   branding:z.strictObject({name,tagline:z.string().max(180),logo:png,logoSize:z.number().int().min(24).max(96),mode:z.enum(['light','dark']),designStudio:designStudioSchema.optional()}).optional(),
   media:MediaSchema.optional(),
   fonts:FontLibrarySchema.optional(),
+  paragraphStyles:ParagraphStylesSchema.optional(),
   pages: z.array(z.strictObject({ id, path: route, title: name, description:z.string().max(320).optional(), surface:PageSurfaceSchema.optional(), root: z.array(id).max(100) })).min(1).max(100),
   shared:z.strictObject({header:id.optional(),footer:id.optional()}).optional(),
   nodes: z.record(id, block),

@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {newProject,validateProject} from '../apps/studio/src/projects.ts';
+import {defaultBrand} from '../apps/studio/src/branding.ts';
+import {applyCanvasText,applyNamedParagraphStyle,replaceText} from '../apps/studio/src/toolbox.ts';
+import {saveParagraphStyle,formatRange,editRichText,ParagraphStylesSchema} from '../packages/design/index.ts';
+import {toPortable,fromPortable,buildWebsite} from '../apps/studio/src/portable.ts';
+import {makeBackup,parseBackup} from '../apps/studio/src/storage.ts';
+import {toggleLayer,layerEntries} from '../apps/studio/src/layers.ts';
+import {renderStatic} from '../packages/export-static/render.ts';
+test('canvas text commits as one validated transaction preserving formatted ranges and guarding locks/conflicts',()=>{
+ const p=newProject('portfolio',defaultBrand),d=replaceText(p.data,'intro','Alpha Beta'),original={text:'Alpha Beta',rich:undefined};
+ const source=formatRange(original.text,undefined,0,5,{bold:'yes'}),next='Alpha Beta\nNew';
+ const rich=editRichText(original.text,next,source);
+ const out=applyCanvasText(d,'intro',original,{text:next,rich});
+ const r=layerEntries(out).find(x=>x.id==='intro')!;assert.ok(r.block.type==='Paragraph'&&r.block.props.rich?.runs[0]?.style.bold==='yes');
+ assert.throws(()=>applyCanvasText(out,'intro',original,{text:'Stale'}),/changed elsewhere/);
+ assert.throws(()=>applyCanvasText(toggleLayer(d,'intro','locked'),'intro',original,{text:'Forbidden'}));
+ assert.throws(()=>applyCanvasText(d,'intro',original,{text:'Mismatch',rich}));
+ assert.throws(()=>applyCanvasText(d,'intro',original,{text:'x'.repeat(4001)}));
+});
+test('named paragraph templates persist across portable and backup formats, replace structure on selected lines and export no editor controls',async()=>{
+ const p=newProject('portfolio',defaultBrand);p.data=replaceText(p.data,'intro','Heading\nNext');
+ p.paragraphStyles=saveParagraphStyle([],'Section heading',{role:'h2',align:'center',before:8,after:12});
+ assert.throws(()=>saveParagraphStyle(p.paragraphStyles!,'section HEADING',{role:'h1'}));
+ assert.throws(()=>ParagraphStylesSchema.parse([{name:'Bad',format:{role:'h2',before:900}}]));
+ p.data=applyNamedParagraphStyle(p.data,'intro',0,1,p.paragraphStyles[0]!.format);
+ const v=toPortable(validateProject(p)),again=fromPortable(v);assert.deepEqual(again.paragraphStyles,p.paragraphStyles);assert.deepEqual(parseBackup(makeBackup([p]))[0]?.paragraphStyles,p.paragraphStyles);
+ const f=renderStatic(v);assert.match(f.files.get('index.html')!,/<h2[^>]*>.*Heading/);assert.match(f.files.get('index.html')!,/<h2[^>]*>.*Next/);
+ assert.doesNotMatch(f.files.get('index.html')!,/contenteditable|data-release-new|Canvas rich text|Named paragraph styles/);assert.equal((await buildWebsite(v)).manifest.quality.errors,0);
+});

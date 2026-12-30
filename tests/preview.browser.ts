@@ -547,7 +547,7 @@ test('v0.0.25 text ribbon, selected ranges, semantic lists and exported styles w
   const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');
   const project=newProject('portfolio',defaultBrand);
   await page.getByLabel('Import project JSON').setInputFiles({name:'text.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(project)))});
-  const ribbon=page.getByLabel('Main editing toolbox'),tab=ribbon.getByRole('tab',{name:'Text',exact:true});await tab.waitFor();assert.equal(await tab.getAttribute('data-release-new'),['0.0.25','0.0.26','0.0.27','0.0.37','0.0.38'].includes(version)?version:null);
+  const ribbon=page.getByLabel('Main editing toolbox'),tab=ribbon.getByRole('tab',{name:'Text',exact:true});await tab.waitFor();assert.equal(await tab.getAttribute('data-release-new'),['0.0.25','0.0.26','0.0.27','0.0.37','0.0.38','0.0.40'].includes(version)?version:null);
   const frame=page.frameLocator('iframe'),intro=frame.locator('.'+nodeClass('intro'));
   await intro.click();await tab.click();
   await ribbon.getByLabel('Ribbon Font family').selectOption('Georgia');
@@ -573,7 +573,7 @@ test('v0.0.26 paragraph structure, Unicode find/replace and safe links export as
   const frame=page.frameLocator('iframe'),canvas=frame.locator('.'+nodeClass('intro'));await canvas.click();
   const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByText('Selected text formatting',{exact:true}).click();
   const range=inspector.getByLabel('Range text editor');await range.focus();await range.press('Control+Home');
-  const structure=inspector.locator('summary').filter({hasText:'Paragraph structure'});await structure.click();assert.equal(await structure.getAttribute('data-release-new'),version==='0.0.26'?version:null);
+  const structure=inspector.locator('summary').filter({hasText:'Paragraph structure'});await structure.click();assert.equal(await structure.getAttribute('data-release-new'),['0.0.26','0.0.40'].includes(version)?version:null);
   await inspector.getByLabel('Paragraph role').selectOption('h2');
   await range.focus();await range.press('Control+End');await range.press('Home');await inspector.getByLabel('Paragraph role').selectOption('number');
   await range.focus();await range.press('Control+Home');await range.press('ArrowDown');await range.press('Home');await inspector.getByLabel('Paragraph role').selectOption('bullet');
@@ -594,7 +594,7 @@ test('v0.0.27 text effects preview, curve export, reset and release markers',asy
   const draft=newProject('portfolio',{...defaultBrand,name:'Text effects acceptance'});const intro=draft.data.content.find(b=>b.props.id==='intro')!;if(intro.type!=='Paragraph')throw Error();intro.props.text='Design with clarity';
   await page.getByLabel('Import project JSON').setInputFiles({name:'effects.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
   const canvas=page.frameLocator('iframe').locator('.'+nodeClass('intro'));await canvas.click();
-  const tab=page.getByRole('tab',{name:'Text',exact:true});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),['0.0.27','0.0.37','0.0.38'].includes(version)?version:null);
+  const tab=page.getByRole('tab',{name:'Text',exact:true});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),['0.0.27','0.0.37','0.0.38','0.0.40'].includes(version)?version:null);
   const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByText('Text effects',{exact:true}).click();const preset=inspector.getByLabel('Text effect preset');assert.equal(await preset.locator('..').getAttribute('data-release-new'),version==='0.0.27'?version:null);
   await preset.selectOption('shadow');assert.notEqual(await canvas.evaluate(e=>getComputedStyle(e).textShadow),'none');
   await preset.selectOption('glow');assert.match(await canvas.evaluate(e=>getComputedStyle(e).textShadow),/rgb/);
@@ -614,7 +614,7 @@ test('v0.0.28 crop rectangle, image-only transforms, replacement and static expo
   const draft=newProject('blank',defaultBrand);draft.media=[{id:'img-source',name:'Source',data:png,width:100,height:60,originalBytes:500},{id:'img-replace',name:'Replacement',data:png,width:100,height:60,originalBytes:500}];draft.data.content=[{type:'Image',props:{...defaultImage,id:'photo',assetId:'img-source',alt:'Original',ratio:'16x9',fit:'cover'}},{type:'Image',props:{...defaultImage,id:'other-photo',assetId:'img-source',alt:'Other placement'}}];
   await page.getByLabel('Import project JSON').setInputFiles({name:'crop.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
   const frame=page.frameLocator('iframe'),photo=frame.locator('.'+nodeClass('photo'));await photo.click();
-  const tab=page.getByRole('tab',{name:'Appearance'});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),['0.0.32','0.0.33','0.0.34','0.0.35','0.0.37','0.0.38'].includes(version)?null:version);
+  const tab=page.getByRole('tab',{name:'Appearance'});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),['0.0.32','0.0.33','0.0.34','0.0.35','0.0.37','0.0.38','0.0.40'].includes(version)?null:version);
   const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByText('Image crop & transform',{exact:true}).click();await inspector.getByRole('button',{name:'Start crop'}).click();
   const rect=inspector.getByLabel('Crop rectangle',{exact:true});await rect.scrollIntoViewIfNeeded();const box=await rect.boundingBox();assert.ok(box);await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+4,box.y+box.height/2+3);await page.mouse.up();
   await inspector.getByLabel('Lock crop aspect ratio').check();const width=inspector.getByLabel('Crop width (%)');await width.fill('60');await width.press('Tab');assert.equal(await width.inputValue(),'60');
@@ -635,7 +635,7 @@ test('v0.0.29 visual filter presets, real adjusted pixels, detail/shadow and cle
   const draft=newProject('blank',defaultBrand);draft.media=[{id:'img-source',name:'Source',data:png,width:100,height:60,originalBytes:500}];draft.data.content=[{type:'Image',props:{...defaultImage,id:'photo',assetId:'img-source',alt:'Photo'}},{type:'Image',props:{...defaultImage,id:'other-photo',assetId:'img-source',alt:'Other'}}];
   await page.getByLabel('Import project JSON').setInputFiles({name:'photo.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
   const frame=page.frameLocator('iframe'),photo=frame.locator('.'+nodeClass('photo')),img=photo.locator('img');await photo.click();
-  const tab=page.getByRole('tab',{name:'Appearance'});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),['0.0.32','0.0.33','0.0.34','0.0.35','0.0.37','0.0.38'].includes(version)?null:version);
+  const tab=page.getByRole('tab',{name:'Appearance'});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),['0.0.32','0.0.33','0.0.34','0.0.35','0.0.37','0.0.38','0.0.40'].includes(version)?null:version);
   const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByText('Photo adjustments & filters',{exact:true}).click();
   await inspector.getByRole('button',{name:'Filter warm',exact:true}).click();assert.equal(await inspector.getByRole('button',{name:'Filter warm'}).getAttribute('aria-pressed'),'true');
   await inspector.getByText('Light, colour & detail',{exact:true}).click();const brightness=inspector.getByLabel('Brightness',{exact:true});await brightness.focus();await brightness.press('End');assert.match(await img.evaluate(e=>getComputedStyle(e).filter),/brightness\(2\)/);
@@ -656,7 +656,7 @@ test('v0.0.30 inserts typed shapes, gradients, keyboard and pointer endpoints, a
   const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
   const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const draft=newProject('blank',defaultBrand);
   await page.getByLabel('Import project JSON').setInputFiles({name:'shapes.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
-  const ribbon=page.getByLabel('Main editing toolbox'),tab=ribbon.getByRole('tab',{name:'Insert'});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),['0.0.32','0.0.33','0.0.34'].includes(version)?null:version);
+  const ribbon=page.getByLabel('Main editing toolbox'),tab=ribbon.getByRole('tab',{name:'Insert'});await tab.click();assert.equal(await tab.getAttribute('data-release-new'),['0.0.32','0.0.33','0.0.34','0.0.40'].includes(version)?null:version);
   await ribbon.getByRole('button',{name:'Rectangle',exact:true}).click();const frame=page.frameLocator('iframe'),shapes=frame.locator('.mwb-shape');await shapes.first().waitFor();await shapes.first().click();
   const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByLabel('Shape fill mode').selectOption('gradient');await inspector.getByLabel('Border style').selectOption('dashed');await inspector.getByLabel('Decorative shape').uncheck();await inspector.getByLabel('Shape accessible label').fill('Gradient badge');await inspector.getByLabel('Shape accessible label').press('Tab');await shapes.first().locator('svg[aria-label="Gradient badge"] rect').waitFor();
   assert.equal(await shapes.first().locator('linearGradient').count(),1);assert.ok(await shapes.first().evaluate(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0));
@@ -816,5 +816,24 @@ test('v0.0.39 inserts and fills image frames, custom masks, and exports visual c
   const focal=inspector.getByLabel('Frame focal X');const before=await crop.evaluate(e=>getComputedStyle(e.querySelector('.mwb-crop-content')!).left);await focal.focus();await focal.press('End');assert.notEqual(await crop.evaluate(e=>getComputedStyle(e.querySelector('.mwb-crop-content')!).left),before);
   const access=inspector.getByText('Accessibility',{exact:true});await access.click();const alt=inspector.getByLabel('Toolbox Alternative text');await alt.fill('Two-color source');await alt.press('Tab');
   await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');const img=out.getByRole('img',{name:'Two-color source'});await img.waitFor();assert.match(await out.locator('.mwb-crop-frame').evaluate(e=>getComputedStyle(e).clipPath),/90% 100%/);assert.equal(await out.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+test('v0.0.40 direct canvas text editing and named paragraph styles integrate with export and project undo',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {nodeClass}=await import('../packages/design/index.ts');
+  const p=newProject('blank',defaultBrand);p.data.content=[{type:'Paragraph',props:{id:'canvas-rich',text:'Alpha Beta'}},{type:'Paragraph',props:{id:'second-line',text:'Another heading'}}];
+  await page.getByLabel('Import project JSON').setInputFiles({name:'canvas-rich.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(p)))});
+  const frame=page.frameLocator('iframe'),target=frame.locator('.'+nodeClass('canvas-rich'));await target.click();
+  const ribbon=page.getByLabel('Main editing toolbox');await ribbon.getByRole('tab',{name:'Text'}).click();const edit=ribbon.getByRole('button',{name:'Edit text on canvas'});assert.equal(await edit.getAttribute('data-release-new'),version==='0.0.40'?version:null);await edit.click();
+  const field=frame.getByRole('textbox',{name:'Canvas rich text'});await field.waitFor();await field.press('End');await field.press('Space');await field.press('N');await field.press('e');await field.press('w');assert.equal(await field.textContent(),'Alpha Beta New');
+  await field.press('Control+a');await frame.getByRole('button',{name:'Canvas Bold'}).click();assert.equal(await field.locator('span').first().evaluate(e=>getComputedStyle(e).fontWeight),'700');await frame.getByRole('button',{name:'Apply canvas text'}).click();await field.waitFor({state:'detached'});assert.match(await target.textContent()??'',/Alpha Beta New/);
+  await target.click();const inspector=page.getByRole('region',{name:'Advanced properties inspector'});await inspector.getByText('Selected text formatting',{exact:true}).click();await inspector.getByText('Paragraph structure',{exact:true}).click();
+  await inspector.getByLabel('Paragraph role').selectOption('h2');await inspector.getByLabel('Paragraph alignment').selectOption('center');await inspector.getByLabel('Paragraph style name').fill('Centered heading');await inspector.getByRole('button',{name:'Save paragraph style'}).click();
+  const another=frame.locator('.'+nodeClass('second-line'));await another.click();await inspector.getByText('Selected text formatting',{exact:true}).click();await inspector.getByText('Paragraph structure',{exact:true}).click();await inspector.getByLabel('Saved paragraph style').selectOption('Centered heading');await inspector.getByRole('button',{name:'Apply paragraph style'}).click();await another.locator('h2').waitFor();
+  await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');const first=out.locator('#canvas-rich h2');await first.waitFor();assert.match(await first.textContent()??'',/Alpha Beta New/);assert.equal(await out.locator('#second-line h2').evaluate(e=>getComputedStyle(e).textAlign),'center');assert.equal(await out.locator('[data-release-new],[contenteditable]').count(),0);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

@@ -1,3 +1,4 @@
+import {RichTextSchema,ParagraphTemplateSchema,type RichText,type ParagraphTemplate} from '../../../packages/design/index.ts';
 // Single, validated command contract for contextual toolbar, inspector and future shortcuts.
 import {isCustomFont,TextEffectSchema,curveGeometry,type TextEffect,ComponentStyleSchema,GroupLayoutSchema,defaultGroup,fonts,textRoles,formatRange,editRichText,setParagraphFormat,replaceTextMatches,type ParagraphFormat,type RangeStyle,type ComponentStyle,type Breakpoint} from '../../../packages/design/index.ts';
 import {assertLocked,layerEntries,type LayerEntry} from './layers.ts';
@@ -122,4 +123,17 @@ export function applyImageEdit(input:TrialData,id:string,patch:{imageEdit?:impor
 export function applyShape(input:TrialData,id:string,shape:import('../../../packages/design/index.ts').ShapeSettings){
  const data=validateTrial(input),row=layerEntries(data).find(r=>r.id===id);if(!row||!editable(row)||row.block.type!=='Shape')throw Error('Select an unlocked shape.');
  row.block.props.shape=shape;if(shape.kind==='connector'&&!row.block.props.design?.placement){row.block.props.design={...row.block.props.design,placement:{mode:'free',x:10,y:32,width:40,height:80,z:1}};}const next=validateTrial(data);assertLocked(input,next);return next;
+}
+
+export function applyCanvasText(input:TrialData,id:string,original:{text:string;rich?:RichText},draft:{text:string;rich?:RichText}){
+ const d=validateTrial(input),r=layerEntries(d).find(x=>x.id===id);if(!r||!editable(r)||r.block.type!=='Paragraph'&&r.block.type!=='Footer')throw Error('Choose an unlocked text object.');
+ const p=r.block.props;if(p.text!==original.text||JSON.stringify(p.rich)!==JSON.stringify(original.rich))throw Error('Text changed elsewhere. Cancel and reopen the canvas editor.');
+ if(draft.text.length>4000||draft.rich&&draft.rich.source!==draft.text)throw Error('Invalid text draft.');
+ p.text=draft.text;if(draft.rich)p.rich=RichTextSchema.parse(draft.rich);else delete p.rich;
+ const next=validateTrial(d);assertLocked(input,next);return next;
+}
+export function applyNamedParagraphStyle(input:TrialData,id:string,start:number,end:number,format:ParagraphTemplate){
+ if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<start||end>4000)throw Error('Invalid paragraph selection.');const template=ParagraphTemplateSchema.parse(format);let d=input;
+ for(let line=start;line<=end;line++){d=applyParagraphFormat(d,id,line,null);d=applyParagraphFormat(d,id,line,template);}
+ return d;
 }

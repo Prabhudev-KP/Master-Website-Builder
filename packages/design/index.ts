@@ -97,3 +97,4 @@ export function headingWeight(selection?:DesignSelection){return selection?Math.
 export function headingStyle(selection?:DesignSelection):Styles{if(!selection)return {};const p=designTokens(selection),t=selection.intensity/100;return {fontWeight:headingWeight(selection),letterSpacing:(p.tracking*t).toFixed(3)+'em',textTransform:t>=.5&&p.caps?'uppercase':'none'};}
 
 export function responsiveCss(cls:string,override?:ComponentStyle){if(!override)return '';const o=ComponentStyleSchema.parse(override);const rule=(width:number,b?:z.infer<typeof BreakpointStyleSchema>)=>{if(!b||!Object.keys(b).length)return '';const style=visualStyle('paragraph',undefined,b);return '@media(max-width:'+width+'px){.'+cls+'.'+cls+'.'+cls+'{'+cssDeclarations(style).split(';').filter(Boolean).map(d=>d+'!important').join(';')+'}}';};return rule(1023,o.tablet)+rule(767,o.mobile);}
+export * from './paragraphStyles.ts';

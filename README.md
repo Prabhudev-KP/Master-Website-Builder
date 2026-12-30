@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.0.38 · 30 December 2026** · Visual workspace development underway
+**v0.0.39 · 30 December 2026** · Visual workspace development underway
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -109,7 +109,7 @@ In Free positioning, choose Text wrapping: Inline, Square, Behind text, In front
 
 ### Approved Advanced Editing Toolbox (M2-T, planned)
 
-The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.40 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.38; plan changes do not bump the application version.
+The v0.0.21 visual-composition extension passed automated acceptance. Next build [A24 / Advanced Editing Toolbox](docs/ADVANCED-TOOLBOX.md) in v0.0.22–v0.0.40 before M3. This is core editor functionality, not an optional plugin. Follow the documented original interface, compatibility and acceptance gates. Current verified app is v0.0.39; plan changes do not bump the application version.
 
 
 [M2 extension acceptance evidence](docs/M2-EXTENSION-ACCEPTANCE.md). Next v0.0.22; user preview review welcome before proceeding.
@@ -167,3 +167,6 @@ The v0.0.21 visual-composition extension passed automated acceptance. Next build
 
 
 **v0.0.38 verified:** Project-local custom font library with original upload icon, TTF/OTF/WOFF/WOFF2 support, file signature and size validation, browser-native decoding on upload, license confirmation, deduplicated IDs, display names, editable sample, usage counts and deletion protection. Font family selectors in the ribbon, inspector and independent text box; existing 8–160 px sizing and responsive overrides retained. Portable JSON and backups preserve assets; structure-only reuse omits custom fonts and resets affected families. Static export includes only referenced visible fonts as local assets with safe @font-face and font-src 'self'; generated preview uses data URLs. Limits: 1 MiB per font, 4 MiB total, 12 fonts; one uploaded file per family, no remote downloads or automatic weight grouping. Font data in imported projects receives structural validation; browser parsing provides native runtime validation. See [Progress](docs/PROGRESS.md). Next v0.0.39 advanced image masking and frames.
+
+
+**v0.0.39 verified:** Non-destructive visual image masks with eight icon-based presets (rectangle, rounded rectangle, circle, ellipse, triangle, diamond, hexagon and star) plus editable custom polygons (3–24 distinct normalized X/Y points, bounded area). Insert empty image frames from the ribbon; fill or replace from the project media library, choose cover/contain and original/square/4:3/16:9 aspect ratios, set horizontal/vertical focal point and center, adjust rounding, toggle or remove mask. Uses a validated data-only mask on the existing image edit schema and CSS clipping of the crop frame, keeping caption, alt text, original source bytes, image filters and rotation/crop geometry independent. Portable JSON and project backups retain masks. Reusable structure keeps mask geometry but drops source media, crop and photo adjustments. Existing sampled wrap contour is distinct from visual mask; active masks use the existing edited-image wrap fallback rather than tracing the visible mask. Empty frames require an image and accessible text/decorative setting before export. Custom masks use straight polygon edges; arbitrary SVG/path import, Bezier curves, alpha masks and automatic subject segmentation are not included. See [Progress](docs/PROGRESS.md). Next v0.0.40 toolbox integration and acceptance.

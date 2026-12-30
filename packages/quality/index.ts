@@ -1,5 +1,6 @@
 import {gzipSync,strToU8} from 'fflate';
-import {resolvePalette,safeTextLink} from '../design/index.ts';
+import {assetPath} from '../media/index.ts';
+import {pageSurfaceAssetIds,resolvePalette,safeTextLink} from '../design/index.ts';
 import {visibleProject,type Project} from '../schema/index.ts';
 export type AuditIssue={level:'error'|'warning';area:'Links & assets'|'Accessibility'|'Security'|'Performance';message:string;page?:string};
 export type BuildFiles={files:Map<string,string>;binaryFiles:Map<string,Uint8Array>};
@@ -54,6 +55,7 @@ export function auditBuild(p:Project,build:BuildFiles){
  for(const policy of ["default-src 'none'","script-src 'self'","style-src 'self'","img-src 'self'","form-action 'none'","frame-ancestors 'none'","X-Content-Type-Options: nosniff","Referrer-Policy: no-referrer"])if(!header.includes(policy))add('error','Security','Missing generated header policy: '+policy);
  const palette=resolvePalette({...p.theme,secondary:p.theme.secondary??p.theme.accent},p.theme.lighting);
  for(const [label,color] of [['Body text',palette.foreground],['Accent',palette.accent],['Secondary',palette.secondary]] as const){const ratio=colorContrast(color,palette.background);if(ratio<4.5)add('warning','Accessibility',label+' contrast against the page background is '+ratio.toFixed(2)+':1 (target 4.5:1).');}
+ for(const page of p.pages){for(const id of pageSurfaceAssetIds(page.surface)){const asset=p.media?.find(a=>a.id===id);if(!asset||!build.binaryFiles.has(assetPath(asset)))add('error','Links & assets','Missing page background image '+id,page.path);}for(const a of [page.surface?.base,page.surface?.tablet,page.surface?.mobile])if(a&&a.mode!=='inherit'){if(a.mode==='image')add('warning','Accessibility','Manually review text contrast against the page image and overlay.',page.path);else if([a.color,...(a.mode==='gradient'||a.mode==='pattern'?[a.color2]:[])].some(c=>colorContrast(palette.foreground,c)<4.5))add('warning','Accessibility','Review page background contrast against brand text.',page.path);}}
  for(const [key,b] of Object.entries(p.nodes))for(const override of [b.design,b.design?.tablet,b.design?.mobile])if(override&&(override.foreground||override.background)&&colorContrast(override.foreground??b.design?.foreground??palette.foreground,override.background??b.design?.background??palette.background)<4.5){add('warning','Accessibility','Review text contrast for component '+key+' and its responsive overrides.');break;}
  const compressed=(suffix:string)=>[...build.files].filter(([k])=>k.endsWith(suffix)).reduce((n,[,c])=>n+gzipSync(strToU8(c),{level:6,mtime:0}).length,0);
  const metrics={files:all.size,htmlPages:pages.length,jsGzipBytes:compressed('.js'),cssGzipBytes:compressed('.css'),mediaBytes:[...build.binaryFiles.values()].reduce((n,b)=>n+b.byteLength,0),totalBytes:[...build.files.values()].reduce((n,c)=>n+textBytes(c),0)+[...build.binaryFiles.values()].reduce((n,b)=>n+b.byteLength,0)};

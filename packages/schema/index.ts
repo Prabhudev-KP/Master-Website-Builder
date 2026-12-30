@@ -1,4 +1,4 @@
-import {ShapeSchema,DesignSelectionSchema,ComponentStyleSchema,RichTextSchema,GroupLayoutSchema,designStudioSchema,LayoutSchema,LightingSchema,MotionSchema} from '../design/index.ts';
+import {PageSurfaceSchema,pageSurfaceAssetIds,ShapeSchema,DesignSelectionSchema,ComponentStyleSchema,RichTextSchema,GroupLayoutSchema,designStudioSchema,LayoutSchema,LightingSchema,MotionSchema} from '../design/index.ts';
 import { z } from 'zod';
 import {MediaSchema,imageFields} from '../media/index.ts';
 
@@ -55,7 +55,7 @@ export const ProjectSchema = z.strictObject({
   theme: z.strictObject({ motion:MotionSchema.optional(),layout:LayoutSchema.optional(),lighting:LightingSchema.optional(),design:DesignSelectionSchema.optional(), accent: color, background: color, foreground: color, secondary:color.optional(), font:z.enum(['modern','classic']).optional() }),
   branding:z.strictObject({name,tagline:z.string().max(180),logo:png,logoSize:z.number().int().min(24).max(96),mode:z.enum(['light','dark']),designStudio:designStudioSchema.optional()}).optional(),
   media:MediaSchema.optional(),
-  pages: z.array(z.strictObject({ id, path: route, title: name, description:z.string().max(320).optional(), root: z.array(id).max(100) })).min(1).max(100),
+  pages: z.array(z.strictObject({ id, path: route, title: name, description:z.string().max(320).optional(), surface:PageSurfaceSchema.optional(), root: z.array(id).max(100) })).min(1).max(100),
   shared:z.strictObject({header:id.optional(),footer:id.optional()}).optional(),
   nodes: z.record(id, block),
   collections: z.record(id, collection),
@@ -94,6 +94,7 @@ export const ProjectSchema = z.strictObject({
   for(const type of ['header','footer'] as const){const key=p.shared?.[type];if(key){if(p.nodes[key]?.type!==type)issue('Invalid shared layout type',['shared',type]);visit(key,0);}}
   for(const [key,b] of Object.entries(p.nodes))if((b.type==='navItem'||b.type==='cta')&&b.target.startsWith('page:')&&!p.pages.some(page=>page.id===b.target.slice(5)))issue('Missing navigation page',['nodes',key,'target']);
   const assetIds=new Set((p.media??[]).map(a=>a.id));
+  for(const page of p.pages)for(const id of pageSurfaceAssetIds(page.surface))if(!assetIds.has(id))issue('Missing page background image',['pages',page.id,'surface']);
   for(const [key,b] of Object.entries(p.nodes))if(b.type==='image'&&b.assetId&&!assetIds.has(b.assetId))issue('Missing image asset',['nodes',key,'assetId']);
   for (const key of Object.keys(p.nodes)) if (!seen.has(key)) issue('Unreachable block', ['nodes',key]);
 });

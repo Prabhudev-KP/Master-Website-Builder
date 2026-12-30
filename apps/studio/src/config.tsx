@@ -1,4 +1,4 @@
-import {makeShape,shapeCss,shapeSvg,visualStyle,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,nodeClass,responsiveCss,typographyCss,boxCss,groupCss,defaultGroup,groupModes,type GroupLayout,type VisualKind,type ComponentStyle,type Breakpoint} from '../../../packages/design/index.ts';
+import {pageSurfaceCss,type PageSurface,makeShape,shapeCss,shapeSvg,visualStyle,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,nodeClass,responsiveCss,typographyCss,boxCss,groupCss,defaultGroup,groupModes,type GroupLayout,type VisualKind,type ComponentStyle,type Breakpoint} from '../../../packages/design/index.ts';
 import {defaultImage,ratios,hasImageEdit,imageEditCss,photoCss,photoSpec,type MediaAsset} from '../../../packages/media/index.ts';
 import {PhotoFilterDefs} from './PhotoFilterDefs.tsx';
 import {TextContent,TextObject} from './TextContent.tsx';
@@ -8,7 +8,7 @@ import type {TrialProps} from './trial.ts';
 import type {Brand} from './branding.ts';
 import {mix} from './branding.ts';
 import type {PageMeta} from './pages.ts';
-export function makeConfig(brand:Brand,pages:PageMeta[]=[],media:MediaAsset[]=[],layerRules='',placementPreview?:Breakpoint):Config<TrialProps>{
+export function makeConfig(brand:Brand,pages:PageMeta[]=[],media:MediaAsset[]=[],layerRules='',placementPreview?:Breakpoint,surface?:PageSurface):Config<TrialProps>{
 const palette=resolvePalette(brand.palette,brand.lighting);
 const colors={canvas:palette.background,ink:palette.foreground,accent:palette.accent,line:mix(palette.background,palette.foreground,.18)};
 const rules=(id:string,design?:ComponentStyle,image=false,compound=false,shape=false)=>design?<style>{responsiveCss(nodeClass(id),design)+boxCss(nodeClass(id),design,placementPreview,false,image,shape)+typographyCss(nodeClass(id),design,compound)}</style>:null;
@@ -22,7 +22,7 @@ return {
     content:{title:'Content',components:['Logo','NavItem','Dish','Paragraph','Feature','Testimonial','FAQ','CTA','Image']},
     shapes:{title:'Shapes & lines',components:['Shape']},
   },
-  root:{render:({children})=><div className="mwb-site" style={{...frame,minHeight:'100vh'}}><style>{layoutCss(brand.layout)+lightingCss(brand.lighting)+motionCss(brand.motion)+layerRules}</style>{children}</div>},
+  root:{render:({children})=><div className="mwb-site" style={{...frame,minHeight:'100vh'}}><style>{layoutCss(brand.layout)+lightingCss(brand.lighting)+motionCss(brand.motion)+layerRules+pageSurfaceCss('.mwb-site',surface,id=>media.find(a=>a.id===id)?.data,palette.background,placementPreview)}</style>{children}</div>},
   components:{
     Group:{label:'Layout container',fields:{layout:groupField,design:designField,children:{type:'slot',allow:['Group','Hero','Menu','Paragraph','Feature','Testimonial','FAQ','CTA','Image','Shape']}},defaultProps:{layout:defaultGroup,children:[]},render:({id,layout,children:Children,design})=>{const cls=nodeClass(id);return <section className={'mwb-group '+cls} style={{minWidth:0,border:'1px dashed '+colors.line,padding:12,...style('paragraph',design)}}>{rules(id,design)}<style>{groupCss(cls+'-group',layout)}</style><Children className={cls+'-group'} /></section>;}},
     Header:{

@@ -1,3 +1,4 @@
+import {pageSurfaceAssetIds} from '../../../packages/design/index.ts';
 import {validateLinks,type SectionLink} from './reuse.ts';
 import {MediaSchema,type MediaAsset} from '../../../packages/media/index.ts';
 import {defaultBrand,validateBrand} from './branding.ts';
@@ -36,7 +37,7 @@ export function validateProject(input:unknown):WorkspaceProject{
   if(p.projectName!==undefined&&(typeof p.projectName!=='string'||!p.projectName.trim()||p.projectName.length>100))throw new Error('Invalid project name');
   if(p.archived!==undefined&&typeof p.archived!=='boolean')throw new Error('Invalid archive status');
   const data=validateTrial(p.data);const result:WorkspaceProject={id:p.id,preset:p.preset,brand:validateBrand(p.brand),data,updated:p.updated,...(p.projectName!==undefined?{projectName:p.projectName.trim()}:{}),...(p.archived!==undefined?{archived:p.archived}:{}),exportOptions:validateOptions(p.exportOptions),...(p.site!==undefined?{site:validateSite(p.site,data)}:{}),...(p.media!==undefined?{media:MediaSchema.parse(p.media)}:{})};
-  const ids=new Set((result.media??[]).map(a=>a.id));for(const d of [...pageList(result).map(p=>p.data),siteOf(result).layout])for(const b of walkTrial(d.content))if(b.type==='Image'&&b.props.assetId&&!ids.has(b.props.assetId))throw new Error('Image references missing media');if(p.sectionLinks!==undefined)result.sectionLinks=validateLinks(p.sectionLinks,result);return result;
+  const ids=new Set((result.media??[]).map(a=>a.id));for(const d of [...pageList(result).map(p=>p.data),siteOf(result).layout])for(const b of walkTrial(d.content))if(b.type==='Image'&&b.props.assetId&&!ids.has(b.props.assetId))throw new Error('Image references missing media');for(const page of pageList(result))for(const id of pageSurfaceAssetIds(page.surface))if(!ids.has(id))throw new Error('Page background references missing media');if(p.sectionLinks!==undefined)result.sectionLinks=validateLinks(p.sectionLinks,result);return result;
 }
 export function validateProjects(input:unknown):WorkspaceProject[]{
   if(!Array.isArray(input)||input.length>500)throw new Error('Invalid project list (maximum 500 projects)');

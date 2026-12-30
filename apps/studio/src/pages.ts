@@ -1,7 +1,8 @@
+import {PageSurfaceSchema,type PageSurface} from '../../../packages/design/index.ts';
 import {validateTrial,walkTrial} from './trial.ts';
 import type {TrialData} from './trial.ts';
 import type {WorkspaceProject} from './projects.ts';
-export type PageMeta={id:string;path:string;title:string;description:string};
+export type PageMeta={id:string;path:string;title:string;description:string;surface?:PageSurface};
 export type WorkspacePage=PageMeta & {data:TrialData};
 export type SitePages={home:PageMeta;pages:WorkspacePage[];layout:TrialData};
 export const emptyData=():TrialData=>({root:{props:{title:'Page'}},content:[]});
@@ -16,7 +17,7 @@ export function validateSite(value:unknown,homeData:TrialData):SitePages{
   const s=value as SitePages;
   function meta(m:PageMeta,home=false):PageMeta{
     if(!m||typeof m.id!=='string'||!/^[a-z][a-z0-9_-]{0,63}$/.test(m.id)||typeof m.path!=='string'||!routeValid(m.path)||(home?m.id!=='home'||m.path!=='/':m.id==='home'||m.id==='layout'||m.path==='/')||typeof m.title!=='string'||!m.title.trim()||m.title.length>120||typeof m.description!=='string'||m.description.length>320)throw new Error('Invalid page name, URL or SEO description');
-    return {id:m.id,path:m.path,title:m.title,description:m.description};
+    return {id:m.id,path:m.path,title:m.title,description:m.description,...(m.surface!==undefined?{surface:PageSurfaceSchema.parse(m.surface)}:{})};
   }
   if(!Array.isArray(s.pages)||s.pages.length>49)throw new Error('Maximum 50 pages per project.');
   const home=meta(s.home,true),pages=s.pages.map(p=>({...meta(p),data:validateTrial(p.data)}));

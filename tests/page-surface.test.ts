@@ -1,0 +1,36 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {defaultPageAppearance,PageSurfaceSchema,pageSurfaceCss,pageAppearance,pageSurfaceAssetIds} from '../packages/design/index.ts';
+import {newProject,validateProject} from '../apps/studio/src/projects.ts';
+import {defaultBrand} from '../apps/studio/src/branding.ts';
+import {emptyData,siteOf,useSharedLayout} from '../apps/studio/src/pages.ts';
+import {toPortable,fromPortable,previewHTML} from '../apps/studio/src/portable.ts';
+import {duplicatePage,cloneStructure} from '../apps/studio/src/transactions.ts';
+import {renderStatic} from '../packages/export-static/render.ts';
+import {parseProject} from '../packages/schema/index.ts';
+import {auditBuild} from '../packages/quality/index.ts';
+const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aN1sAAAAASUVORK5CYII=';
+test('page background validation, responsive columns and safe CSS',()=>{
+ const s=PageSurfaceSchema.parse({base:{...defaultPageAppearance,mode:'gradient',columns:3,padding:20},tablet:{...defaultPageAppearance,mode:'pattern',columns:2}});
+ assert.equal(pageAppearance(s,'mobile').columns,1);
+ assert.match(pageSurfaceCss('.page',s,()=>undefined,'#ffffff'),/linear-gradient\(135deg,#ffffff,#e0e7ff\)/);
+ assert.throws(()=>PageSurfaceSchema.parse({base:{...defaultPageAppearance,mode:'image'}}));
+ assert.throws(()=>PageSurfaceSchema.parse({base:{...defaultPageAppearance,color:'red;display:none'}}));
+ assert.doesNotMatch(pageSurfaceCss('.page',{base:{...defaultPageAppearance,mode:'image',assetId:'img-test'}},()=>('https://invalid.test'),'#fff'),/invalid.test/);
+});
+test('independent page styling, selective image export, shared layout and portable round trip',()=>{
+ const project=useSharedLayout(newProject('cafe',defaultBrand)),site=siteOf(project);
+ const asset={id:'img-page',name:'Page background',data:png,width:1,height:1,originalBytes:100};
+ project.media=[asset,{...asset,id:'img-unused'}];
+ site.home.surface={base:{...defaultPageAppearance,mode:'solid',color:'#f5f4ed',width:90,padding:12},mobile:{...defaultPageAppearance,mode:'pattern'}};
+ site.pages.push({id:'page-about',path:'/nested/about',title:'About',description:'',data:emptyData(),surface:{base:{...defaultPageAppearance,mode:'image',assetId:asset.id}}});
+ const valid=validateProject({...project,site}),p=toPortable(valid),r=renderStatic(p),css=r.files.get('assets/site.css')!;
+ assert.match(css,/\.mwb-page-home\{background-color:#f5f4ed/);assert.match(css,/\.mwb-page-page-about\{[^}]*url\("media\/img-page.png"\)/);
+ assert.ok(r.binaryFiles.has('assets/media/img-page.png'));assert.ok(!r.binaryFiles.has('assets/media/img-unused.png'));
+ assert.match(r.files.get('nested/about/index.html')!,/href="\.\.\/\.\.\/assets\/site.css"/);
+ assert.match(previewHTML(p,'page-about'),/url\("data:image\/png;base64,/);assert.ok(p.shared?.header);assert.equal(auditBuild(p,r).errors,0);
+ assert.deepEqual(toPortable(fromPortable(p)).pages.map(x=>x.surface),p.pages.map(x=>x.surface));
+ assert.deepEqual(duplicatePage(valid,'home','/copy','Copy').project.site?.pages.at(-1)?.surface,site.home.surface);
+ assert.deepEqual(pageSurfaceAssetIds(cloneStructure(valid).site?.pages[0]?.surface),[]);
+ assert.throws(()=>validateProject({...valid,media:[]}));assert.throws(()=>parseProject({...p,media:[]}));
+});

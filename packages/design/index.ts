@@ -1,5 +1,6 @@
 import {z} from 'zod';
 export * from './dimensions.ts';
+export * from './pageSurface.ts';
 export * from './groups.ts';
 export * from './motion.ts';
 export * from './placement.ts';

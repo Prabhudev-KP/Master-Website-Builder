@@ -50,7 +50,7 @@ export function PlacementPanel({project,data,scope,onApply,onClose,initialId='',
   measure();const observer=new ResizeObserver(measure);observer.observe(root);observer.observe(target);return ()=>observer.disconnect();
  },[id,data,viewport,scale,baseWidth]);
  const drag=useRef<{element:HTMLElement;pointer:number;x:number;y:number;left:number;top:number;width:number;initial:Geometry;next:Geometry;parent:HTMLElement}|null>(null);
- const config=useMemo(()=>makeConfig(project.brand,pageList(project),project.media??[],editorPlacementCss(data,viewport),viewport),[data,project,viewport]);
+ const config=useMemo(()=>makeConfig(project.brand,pageList(project),project.media??[],editorPlacementCss(data,viewport),viewport,pageList(project).find(p=>p.id===scope)?.surface),[data,project,viewport,scope]);
  const apply=(fn:()=>TrialData)=>{setError('');try{onApply(fn());}catch(e){setError(e instanceof Error?e.message:'Unable to position layer');}};
  const patch=(change:Partial<Placement>)=>apply(()=>updatePlacement(data,id,{...p,...change}));
  const setGeometry=(change:Partial<Geometry>)=>{const next={...geometry,...change};if(desktop)patch({...next,...(change.mode&&change.mode!==geometry.mode?{wrap:undefined,z:next.mode==='free'?p.z||1:p.z}:{})});else patch({[viewport]:next,z:next.mode==='free'?p.z||1:p.z});};
@@ -106,10 +106,11 @@ export function PlacementPanel({project,data,scope,onApply,onClose,initialId='',
    e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);batchDrag.current={kind:'move',pointer:e.pointerId,startX:e.clientX,startY:e.clientY,left:0,top:0,base:ids,additive:false,items,elements,width:parent.clientWidth,dx:0,dy:0};
   }else{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);if(!additive)chooseBatch([]);batchDrag.current={kind:'marquee',pointer:e.pointerId,startX:e.clientX,startY:e.clientY,left:rect.left,top:rect.top,base,additive,items:[],elements:[],width:0,dx:0,dy:0};setMarquee({left:unzoom(e.clientX-rect.left,scale),top:unzoom(e.clientY-rect.top,scale),width:0,height:0});}
  }
+ function snapPageGuides(x:number,y:number,g:Geometry,width:number,parent:HTMLElement|null){const root=canvas.current?.getBoundingClientRect(),r=parent?.getBoundingClientRect();return snapToCanvasGuides(x,y,g,view,width,canvasHeight,scale,root&&r?{x:unzoom(r.left-root.left,scale),y:unzoom(r.top-root.top,scale),width:baseWidth}:undefined);}
  function batchMove(e:PointerEvent<HTMLDivElement>){
   const d=batchDrag.current;if(!d||d.pointer!==e.pointerId)return;
   if(d.kind==='marquee'){const left=Math.min(d.startX,e.clientX)-d.left,top=Math.min(d.startY,e.clientY)-d.top;setMarquee({left:unzoom(left,scale),top:unzoom(top,scale),width:unzoom(Math.abs(e.clientX-d.startX),scale),height:unzoom(Math.abs(e.clientY-d.startY),scale)});return;}
-  let dx=unzoom(e.clientX-d.startX,scale)*100/d.width,dy=unzoom(e.clientY-d.startY,scale);if(surface==='root'&&view.snap){const g=d.items[0]!.geometry,point=snapToCanvasGuides(g.x+dx,g.y+dy,g,view,d.width,canvasHeight,scale);dx=point.x-g.x;dy=point.y-g.y;}const delta=translation(d.items,dx,dy);d.dx=delta.x;d.dy=delta.y;
+  let dx=unzoom(e.clientX-d.startX,scale)*100/d.width,dy=unzoom(e.clientY-d.startY,scale);if(surface==='root'&&view.snap){const parent=d.elements[0]?.offsetParent as HTMLElement|null;const g=d.items[0]!.geometry,point=snapPageGuides(g.x+dx,g.y+dy,g,d.width,parent);dx=point.x-g.x;dy=point.y-g.y;}const delta=translation(d.items,dx,dy);d.dx=delta.x;d.dy=delta.y;
   d.elements.forEach((el,i)=>{const g=d.items[i]!.geometry;el.style.setProperty('left',g.x+delta.x+'%','important');el.style.setProperty('top',g.y+delta.y+'px','important');});
  }
  function batchEnd(e:PointerEvent<HTMLDivElement>,cancel=false){
@@ -138,7 +139,7 @@ export function PlacementPanel({project,data,scope,onApply,onClose,initialId='',
  function move(e:PointerEvent<HTMLDivElement>){if(multi){batchMove(e);return;}
   const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
   const peers=rows.filter(r=>r.id!==id&&r.parent===entry?.parent&&!r.ancestorHidden&&!r.block.props.hidden).flatMap(r=>r.block.props.design?.placement?[geometryAt(r.block.props.design.placement,viewport)]:[]);
-  let next=snapGeometry(d.left+unzoom(e.clientX-d.x,scale)*100/d.width,d.top+unzoom(e.clientY-d.y,scale),d.initial,peers,snap);if(entry?.parent==='root')next=snapToCanvasGuides(next.x,next.y,d.initial,view,d.width,canvasHeight,scale);d.next={...d.initial,...next};
+  let next=snapGeometry(d.left+unzoom(e.clientX-d.x,scale)*100/d.width,d.top+unzoom(e.clientY-d.y,scale),d.initial,peers,snap);if(entry?.parent==='root')next=snapPageGuides(next.x,next.y,d.initial,d.width,d.parent);d.next={...d.initial,...next};
   if(snap&&canvas.current){const surface=d.parent.getBoundingClientRect(),c=canvas.current.getBoundingClientRect();const left=unzoom(surface.left-c.left,scale),top=unzoom(surface.top-c.top,scale),width=unzoom(surface.width,scale),height=unzoom(surface.height,scale);setGuide({left,top,width,height,x:left+next.x*width/100,y:top+next.y});}
   d.element.style.setProperty('left',d.next.x+'%','important');d.element.style.setProperty('top',d.next.y+'px','important');
  }

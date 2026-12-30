@@ -2,6 +2,7 @@ import {walkTrial} from './trial.ts';
 import {useEffect,useRef,useState} from 'react';
 import {MediaSchema,maxMediaCount,maxMediaData,bytesOf,type MediaAsset} from '../../../packages/media/index.ts';
 import {readMedia} from './media.ts';
+import {pageSurfaceAssetIds} from '../../../packages/design/index.ts';
 import {pageList,siteOf} from './pages.ts';
 import type {WorkspaceProject} from './projects.ts';
 export function MediaPanel({project,activePage,onChange,onInsert,onClose}:{project:WorkspaceProject;activePage:string;onChange:(assets:MediaAsset[],deleted?:boolean)=>void;onInsert:(pageId:string,id:string,alt:string,decorative:boolean)=>void;onClose:()=>void}){
@@ -9,7 +10,7 @@ export function MediaPanel({project,activePage,onChange,onInsert,onClose}:{proje
  const [query,setQuery]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[selected,setSelected]=useState(''),[name,setName]=useState(''),[alt,setAlt]=useState(''),[decorative,setDecorative]=useState(false),[confirm,setConfirm]=useState(false);
  const active=assets.find(a=>a.id===selected),dialog=useRef<HTMLDivElement>(null),live=useRef(true);
  useEffect(()=>{live.current=true;const prior=document.activeElement as HTMLElement|null;dialog.current?.querySelector('button')?.focus();return ()=>{live.current=false;prior?.focus();};},[]);
- const usages=new Map<string,number>();for(const d of [...pageList(project).map(p=>p.data),siteOf(project).layout])for(const b of walkTrial(d.content))if(b.type==='Image'&&b.props.assetId)usages.set(b.props.assetId,(usages.get(b.props.assetId)??0)+1);
+ const usages=new Map<string,number>();for(const page of pages)for(const id of pageSurfaceAssetIds(page.surface))usages.set(id,(usages.get(id)??0)+1);for(const d of [...pageList(project).map(p=>p.data),siteOf(project).layout])for(const b of walkTrial(d.content))if(b.type==='Image'&&b.props.assetId)usages.set(b.props.assetId,(usages.get(b.props.assetId)??0)+1);
  const budget=assets.reduce((n,a)=>n+a.data.length,0);
  const select=(a:MediaAsset)=>{setSelected(a.id);setName(a.name);setAlt('');setDecorative(false);setConfirm(false);setError('');};
  function apply(next:MediaAsset[],deleted=false){try{onChange(MediaSchema.parse(next),deleted);setError('');return true;}catch(e){setError(e instanceof Error?e.message:'Unable to update media');return false;}}

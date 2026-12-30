@@ -18,9 +18,9 @@ export function columnBounds(settings:GuideSettings,width:number){
 function nearEdge(value:number,size:number,targets:number[],radius:number){
  const ds=targets.flatMap(n=>[n-value,n-value-size/2,n-value-size]).filter(d=>Math.abs(d)<=radius).sort((a,b)=>Math.abs(a)-Math.abs(b));return ds[0]??0;
 }
-export function snapToCanvasGuides(x:number,y:number,g:Geometry,settings:GuideSettings,width:number,height:number,scale=1){
+export function snapToCanvasGuides(x:number,y:number,g:Geometry,settings:GuideSettings,width:number,height:number,scale=1,offset?:{x:number;y:number;width:number}){
  if(!settings.snap||!settings.visible||width<=0)return {x,y};
- const targets=guideTargets(settings,width,height),radius=8/Math.max(.25,scale);
- return {x:Math.max(0,Math.min(100-g.width,Math.round(x+nearEdge(x*width/100,g.width*width/100,targets.x,radius)*100/width))),y:Math.max(0,Math.min(6000,Math.round(y+nearEdge(y,g.height,targets.y,radius))))};
+ const targets=guideTargets(settings,offset?.width??width,height),radius=8/Math.max(.25,scale);
+ return {x:Math.max(0,Math.min(100-g.width,Math.round(x+nearEdge((offset?.x??0)+x*width/100,g.width*width/100,targets.x,radius)*100/width))),y:Math.max(0,Math.min(6000,Math.round(y+nearEdge((offset?.y??0)+y,g.height,targets.y,radius))))};
 }
 export function unzoom(value:number,scale:number){return value/Math.max(.25,scale);}

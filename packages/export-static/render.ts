@@ -1,5 +1,5 @@
 import {assetPath,bytesOf,hasImageEdit,imageEditCss,photoCss,photoSpec,photoFilterMarkup} from '../media/index.ts';
-import {connectorLayout,shapeCss,shapeSvg,visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,curveGeometry,textSegments,textLines,structuredText,paragraphCss,type StructuredLine,type StructuredList,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
+import {pageSurfaceCss,pageSurfaceAssetIds,connectorLayout,shapeCss,shapeSvg,visualStyle,cssDeclarations,nodeClass,headingStyle,resolvePalette,layoutCss,lightingCss,motionCss,responsiveCss,typographyCss,curveGeometry,textSegments,textLines,structuredText,paragraphCss,type StructuredLine,type StructuredList,rangeCss,type RichText,boxCss,groupCss,placementCss,placementRegion,effectivePlacement,type Placement,type VisualKind} from '../design/index.ts';
 import type { Project } from '../schema/index.ts';
 import { validatePublishable } from '../resolver/index.ts';
 import { catalog } from '../catalog/index.ts';
@@ -178,6 +178,7 @@ export function renderStatic(input: Project) {
     const depth=page.path==='/'?0:page.path.slice(1).split('/').length;
     const base=depth?'../'.repeat(depth):'./';
     assetBase=base;pageRootKeys=page.root;pageNodeKeys=flatten(page.root);currentPageId=page.id;const surface='mwb-page-'+page.id;region('.'+surface,page.root);
+    if(page.surface){for(const id of pageSurfaceAssetIds(page.surface)){const a=p.media!.find(x=>x.id===id)!;binaryFiles.set(assetPath(a),bytesOf(a.data));}designRules.set(surface+'-appearance',pageSurfaceCss('.'+surface,page.surface,id=>{const a=p.media?.find(x=>x.id===id);return a?assetPath(a).slice(7):undefined;},palette.background));}
     const url=(path:string)=>path==='/'?base:base+path.slice(1)+'/';
     const basket=has('basket')&&pageHasMenu(page.root);
     const order=basket&&has('order.message');
@@ -185,7 +186,7 @@ export function renderStatic(input: Project) {
     const panel=basket?`<section class="basket" data-basket data-locale="${p.locale}" data-currency="${p.currency}"><h2>Your basket</h2><ul aria-live="polite"></ul><p>Total <strong data-total>${esc(money(0))}</strong></p>${order?`<p>Enquiry only. Final availability and price need confirmation.</p><a data-enquiry="${p.order!.destination}" aria-disabled="true" rel="noopener noreferrer">Prepare WhatsApp enquiry</a>`:''}</section>`:'';
     const html=`<!doctype html>
 <html lang="${p.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(page.title)} | ${esc(p.title)}</title>${page.description?`<meta name="description" content="${esc(page.description)}">`:''}<link rel="stylesheet" href="${base}assets/site.css">${basket?`<link rel="stylesheet" href="${base}assets/basket.css">`:''}</head>
-<body id="top"${p.theme.layout||p.theme.lighting||p.theme.motion?' class="mwb-site"':''}><a class="mwb-skip" href="#__mwb-main">Skip to content</a>${p.shared?.header?render(p.shared.header):themed?'':`<header><strong>${esc(p.title)}</strong><nav aria-label="Primary">${nav}</nav></header>`}<main id="__mwb-main" tabindex="-1"${themed?' class="visual-main '+surface+'"':''}>${page.root.map(render).join('\n')}${panel}</main>${p.shared?.footer?render(p.shared.footer):themed?'':`<footer>${esc(p.title)}</footer>`}${order?`<script defer src="${base}assets/message.js"></script>`:''}${basket?`<script defer src="${base}assets/basket.js"></script>`:''}</body></html>\n`;
+<body id="top"${p.theme.layout||p.theme.lighting||p.theme.motion?' class="mwb-site"':''}><a class="mwb-skip" href="#__mwb-main">Skip to content</a>${p.shared?.header?render(p.shared.header):themed?'':`<header><strong>${esc(p.title)}</strong><nav aria-label="Primary">${nav}</nav></header>`}<main id="__mwb-main" tabindex="-1"${themed||page.surface?' class="'+(themed?'visual-main ':'')+surface+'"':''}>${page.root.map(render).join('\n')}${panel}</main>${p.shared?.footer?render(p.shared.footer):themed?'':`<footer>${esc(p.title)}</footer>`}${order?`<script defer src="${base}assets/message.js"></script>`:''}${basket?`<script defer src="${base}assets/basket.js"></script>`:''}</body></html>\n`;
     files.set(page.path==='/'?'index.html':page.path.slice(1)+'/index.html',html);
   }
   let extraCss='.mwb-text-object{white-space:pre-wrap;overflow-wrap:anywhere}'+(Object.values(p.nodes).some(b=>['feature','testimonial','faq','cta'].includes(b.type))?'.visual-extra{margin:16px;padding:24px;border:1px solid #8885;border-radius:14px;overflow-wrap:anywhere}.visual-extra summary{cursor:pointer}':'');

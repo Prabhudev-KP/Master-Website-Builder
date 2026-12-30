@@ -1,3 +1,6 @@
+import {PageSurfacePanel} from './PageSurfacePanel.tsx';
+import {defaultGroup,type PageSurface} from '../../../packages/design/index.ts';
+import {newFeature} from './releasePreview.ts';
 import {detachSharedLayout,duplicatePage} from './transactions.ts';
 import {useEffect,useRef,useState} from 'react';
 import type {WorkspaceProject} from './projects.ts';
@@ -8,15 +11,16 @@ const slug=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$
 export function PagePanel({project,onApply,onClose}:{project:WorkspaceProject;onApply:(p:WorkspaceProject,scope:string)=>void;onClose:()=>void}){
  const dialog=useRef<HTMLDivElement>(null);useEffect(()=>{const prior=document.activeElement as HTMLElement|null;dialog.current?.querySelector('button')?.focus();return ()=>prior?.focus();},[]);
  const pages=pageList(project),site=siteOf(project);
+ const [surface,setSurface]=useState<PageSurface|undefined>();const [section,setSection]=useState('none');
  const [editing,setEditing]=useState<string>('new');
  const [title,setTitle]=useState(''),[path,setPath]=useState(''),[description,setDescription]=useState(''),[error,setError]=useState(''),[confirm,setConfirm]=useState(false),[detachConfirm,setDetachConfirm]=useState(false);
  const layoutEnabled=site.layout.content.length>0;
- function select(id:string){setEditing(id);setConfirm(false);setError('');const p=pages.find(x=>x.id===id);setTitle(p?.title??'');setPath(p?.path??'');setDescription(p?.description??'');}
- function apply(next:WorkspaceProject,scope:string){try{onApply(validateProject(next),scope);onClose();}catch(e){setError(e instanceof Error?e.message:'Unable to save pages');}}
+ function select(id:string){setEditing(id);setConfirm(false);setError('');const p=pages.find(x=>x.id===id);setTitle(p?.title??'');setPath(p?.path??'');setDescription(p?.description??'');setSurface(p?.surface);setSection('none');}
+ function apply(next:WorkspaceProject,scope:string,addSection=false){try{if(addSection&&section!=='none'){const group={type:'Group' as const,props:{id:'section-'+crypto.randomUUID(),layout:{...defaultGroup,mode:section==='stack'?'stack' as const:'grid' as const,columns:section==='stack'?2:Number(section)},children:[]}};if(scope==='home')next={...next,data:{...next.data,content:[...next.data.content,group]}};else if(next.site)next={...next,site:{...next.site,pages:next.site.pages.map(p=>p.id===scope?{...p,data:{...p.data,content:[...p.data.content,group]}}:p)}};}onApply(validateProject(next),scope);onClose();}catch(e){setError(e instanceof Error?e.message:'Unable to save pages');}}
  function submit(){
-   if(editing==='new'){const id=pageId();const meta:PageMeta={id,title:title.trim(),path:path.trim()||'/'+slug(title),description};apply({...project,site:{...site,pages:[...site.pages,{...meta,data:{...emptyData(),content:[{type:'Hero',props:{id:'hero',eyebrow:project.brand.name,title:meta.title,description:'Add your page content.'}}]}}]}},id);}
-   else if(editing==='home')apply({...project,site:{...site,home:{...site.home,title:title.trim(),description}}},'home');
-   else apply({...project,site:{...site,pages:site.pages.map(p=>p.id===editing?{...p,title:title.trim(),path:path.trim(),description}:p)}},editing);
+   if(editing==='new'){const id=pageId();const meta:PageMeta={id,title:title.trim(),path:path.trim()||'/'+slug(title),description,surface};apply({...project,site:{...site,pages:[...site.pages,{...meta,data:{...emptyData(),content:[{type:'Hero',props:{id:'hero',eyebrow:project.brand.name,title:meta.title,description:'Add your page content.'}}]}}]}},id,true);}
+   else if(editing==='home')apply({...project,site:{...site,home:{...site.home,title:title.trim(),description,surface}}},'home',true);
+   else apply({...project,site:{...site,pages:site.pages.map(p=>p.id===editing?{...p,title:title.trim(),path:path.trim(),description,surface}:p)}},editing,true);
  }
  function duplicate(){const p=pages.find(x=>x.id===editing);if(!p)return;let i=1;let url='/'+slug(p.title)+'-copy';while(pages.some(x=>x.path===url))url='/'+slug(p.title)+'-copy-'+(++i);try{const next=duplicatePage(project,p.id,url,p.title.slice(0,110)+' copy');apply(next.project,next.id);}catch(e){setError(e instanceof Error?e.message:'Page duplication failed');}}
  function detach(){try{apply(detachSharedLayout(project),'home');}catch(e){setError(e instanceof Error?e.message:'Could not detach shared layout');}}
@@ -41,6 +45,7 @@ export function PagePanel({project,onApply,onClose}:{project:WorkspaceProject;on
    <form className="page-form" onSubmit={e=>{e.preventDefault();submit();}}><h3>{editing==='new'?'Create a page':'Page settings'}</h3><label>Page title<input required maxLength={120} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();submit();}}} value={title} onChange={e=>{setTitle(e.target.value);if(editing==='new')setPath('/'+slug(e.target.value));}} placeholder="About us"/></label>
    <label>Page URL<input required maxLength={180} disabled={editing==='home'} value={path} onChange={e=>setPath(e.target.value)} placeholder="/about"/></label><small>Use lowercase letters, numbers, hyphens and optional nested paths.</small>
    <label>SEO description<textarea maxLength={320} rows={3} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Short description for search engines"/></label>
+   <PageSurfacePanel key={editing} project={project} value={surface} onChange={setSurface}/><label {...newFeature('0.0.34')}>Append section on save<select aria-label="Append section on save" value={section} onChange={e=>setSection(e.target.value)}><option value="none">No new section</option><option value="stack">Stack section</option>{[2,3,4].map(n=><option key={n} value={n}>{n} column section</option>)}</select></label>
    {error&&<p role="alert" className="warning">{error}</p>}
    <div className="page-form-actions"><button className="primary" type="button" onClick={submit} disabled={!title.trim()}>{editing==='new'?'Create page':'Save page settings'}</button>{editing!=='new'&&<button type="button" className="secondary" onClick={duplicate}>Duplicate page</button>}{editing!=='new'&&editing!=='home'&&<button type="button" className="danger" onClick={()=>setConfirm(true)}>Delete page</button>}</div>
    {confirm&&<div className="delete-confirm">Delete this page and unlink navigation pointing to it? <button type="button" className="danger" onClick={()=>apply(deletePage(project,editing),'home')}>Confirm page deletion</button><button type="button" className="secondary" onClick={()=>setConfirm(false)}>Cancel</button></div>}

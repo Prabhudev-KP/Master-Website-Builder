@@ -49,7 +49,7 @@ export function toPortable(workspace:WorkspaceProject,options:ExportOptions=vali
     }
     nodes[id]={...node,...(item.props.design?{design:item.props.design}:{}),...(item.props.hidden!==undefined?{hidden:item.props.hidden}:{}),...(item.props.locked!==undefined?{locked:item.props.locked}:{})};return id;
   }
-  const pages=pageList(workspace).map(page=>{scope=page.id;return {id:page.id,path:page.path,title:page.title,...(page.description?{description:page.description}:{}),root:page.data.content.map(convert)};});
+  const pages=pageList(workspace).map(page=>{scope=page.id;return {id:page.id,path:page.path,title:page.title,...(page.description?{description:page.description}:{}),...(page.surface?{surface:page.surface}:{}),root:page.data.content.map(convert)};});
   scope='layout';const shared:NonNullable<Project['shared']>={};
   for(const item of siteOf(workspace).layout.content){const id=convert(item);if(item.type==='Header')shared.header=id;else if(item.type==='Footer')shared.footer=id;}
 
@@ -88,10 +88,10 @@ export function fromPortable(input:unknown):WorkspaceProject{
   if(home.id!=='home')throw new Error('Unsupported visual home page ID');
   const dataFor=(page:Project['pages'][number])=>validateTrial({root:{props:{title:page.title}},content:page.root.map(convert)});
   const data=dataFor(home);
-  const meta=(page:Project['pages'][number])=>({id:page.id,path:page.path,title:page.title,description:page.description??''});
+  const meta=(page:Project['pages'][number])=>({id:page.id,path:page.path,title:page.title,description:page.description??'',...(page.surface?{surface:page.surface}:{})});
   const layout=validateTrial({root:{props:{title:'Shared layout'}},content:[p.shared?.header,p.shared?.footer].filter((id):id is string=>!!id).map(convert)});
   const draft:WorkspaceProject={id:crypto.randomUUID(),preset,brand,data,...(p.media?{media:p.media}:{}),updated:Date.now(),exportOptions:{basket:p.requested.includes('basket')||p.requested.includes('order.message'),message:p.requested.includes('order.message'),destination:p.order?.destination??''}};
-  if(p.pages.length>1||p.shared||home.description||home.title!==brand.name)draft.site=validateSite({home:meta(home),pages:p.pages.filter(x=>x!==home).map(x=>({...meta(x),data:dataFor(x)})),layout},data);
+  if(p.pages.length>1||p.shared||home.surface||home.description||home.title!==brand.name)draft.site=validateSite({home:meta(home),pages:p.pages.filter(x=>x!==home).map(x=>({...meta(x),data:dataFor(x)})),layout},data);
   return draft;
 }
 export async function buildWebsite(p:Project){
@@ -110,7 +110,7 @@ export function previewHTML(p:Project,pageId='home',anchor='',r=renderStatic(p),
   html=html.replace(/<link rel="stylesheet" href="([^"]+)">/g,(_,name:string)=>'<style>'+r.files.get(name.slice(base.length))+'</style>');
   html=html.replace(/<script defer src="([^"]+)"><\/script>/g,(_,name:string)=>'<script>'+r.files.get(name.slice(base.length))+'</script>');
   html=html.replaceAll('src="'+base+'assets/logo.png"','src="'+(p.branding?.logo??'')+'"');
-  for(const a of p.media??[])html=html.replaceAll('src="'+base+assetPath(a)+'"','src="'+a.data+'"');
+  for(const a of p.media??[])html=html.replaceAll('src="'+base+assetPath(a)+'"','src="'+a.data+'"').replaceAll('url("'+assetPath(a).slice(7)+'")','url("'+a.data+'")');
   const csp='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data:; base-uri \'none\'; form-action \'none\'">';
   const probe=probeKey?";(()=>{let last='';const send=()=>{const data={type:'mwb-preview-quality',key:"+JSON.stringify(probeKey).replaceAll('<','\\u003c')+",width:document.documentElement.clientWidth,scroll:Math.max(document.documentElement.clientWidth,document.documentElement.scrollWidth)};const next=JSON.stringify(data);if(last!==next){last=next;parent.postMessage(data,'*')}};window.addEventListener('load',send);window.addEventListener('resize',send);if(typeof ResizeObserver!=='undefined')new ResizeObserver(send).observe(document.documentElement);requestAnimationFrame(send)})();":"";
   return html.replace('<head>','<head>'+csp).replace('</body>',"<script>document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;const h=a.getAttribute('href')||'';if(a.dataset.page){e.preventDefault();parent.postMessage({type:'mwb-preview-page',id:a.dataset.page,anchor:a.dataset.anchor||''},'*')}else if(!h.startsWith('#'))e.preventDefault()});"+(anchor&&/^[a-z][a-z0-9_-]{0,63}$/.test(anchor)?"document.getElementById("+JSON.stringify(anchor)+")?.scrollIntoView();":"")+probe+"</script></body>");

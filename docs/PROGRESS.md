@@ -1,6 +1,6 @@
-# Development progress · 29 December 2026
+# Development progress · 31 December 2026
 
-Version 0.0.24 core verified; M2 extension automated acceptance passed and M2-T is in progress. Foundation, portable export, IndexedDB storage, multi-page editing and scoped M2 visual studio verified. M3 pilot not started.
+Version 0.1.0 verified; M3 pilot in progress (1/7). Foundation, portable export, IndexedDB storage, multi-page editing, scoped M2, extension and M2-T verified.
 
 | Task | State | Evidence |
 |---|---|---|
@@ -339,3 +339,10 @@ Direct canvas text editing for selected unlocked Paragraph and Footer objects vi
 91 unit tests (2 new), 37 browser journeys across seven suites, 252 responsive checks, typecheck/lint, production and standalone builds, pinned rollback/re-upgrade and demo passed. [Application commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/db7424bf5b4eae299191759c8ad7386cca7dfc0d) · [Full CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52851696288) · [Marked preview](https://chatgpt.com/library?file_id=libfile_d23ecc4619608191bb917b0419f7e229&account_id=personal), 1,964,471 bytes, SHA-256 3aa64e084bcd16fb82cb9fe8acc548ae88fa47ed31d90aa36704cffa6b3b3e4a. M2-T 19/19, M2 family 39/39 verified release implementations (counts, not effort). User acceptance pending; M3 v0.1.0 remains gated.
 
 Initial browser failures exposed Puck drag hit testing and native click propagation intercepting the formatting toolbar; fixed using a scoped interactive edit surface, selection preservation and capture-phase commands. The final complete run passed. See [M2-T acceptance](M2-T-ACCEPTANCE.md) for the scope matrix, residual limits and user review steps.
+
+
+## v0.1.0 · M3 first pilot release · 31 December 2026
+
+Six starting paths: café, portfolio, landing, blank, static blog and custom mix. Guided café/portfolio/landing expose optional editable starter sections; blank remains empty. Custom mix composes the checked header, hero, introduction, menu/prices, feature/project, FAQ, CTA, footer and/or blog; the setup lists the actual initial content. Blog starts with an index CTA linked to /blog/welcome and shared header/footer; mix can combine menu with article pages and shares selected header/footer, without adding unselected commerce or paid services. Pages & layout > Page type > Static article creates a validated nested /blog/ route, editable article hero/body, home link and linked index card atomically. Existing page controls edit, duplicate and delete routes; deletion unlinks links, but index cards can be edited/removed manually. Post titles/index card labels are independent editable content, not automatically synchronized. Portable JSON and backup retain the new starter IDs and page records without a portable schema version change; older visual studio cannot import new preset IDs. Static output requires no CMS/backend and remains selected-only. Scheduling, comments, feeds, tags, dynamic publishing, automatic index synchronization, and full feature-store/preset editing are not included; v0.1.1 is next.
+
+93 unit tests, 38 browser journeys, 260 responsive checks, typecheck/lint, production and standalone builds, pinned rollback/re-upgrade and demo passed. [Application commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/a4c0151da7823a3fd3a3392841ca28adb09c2311) · [Full CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/52889082875) · [Marked preview](https://chatgpt.com/library?file_id=libfile_ab64e47cc3f8819187e1cc91d56f8a06&account_id=personal), 1,971,130 bytes, SHA-256 `5f8899a07f6ac5c9db8757d7455c5e598f1984e56ab92ce8cc2a778c26482db1`. M3 1/7 verified release implementations (count, not effort); no hosted deployment. Dev authorized proceeding from M2-T; separate manual acceptance was not recorded. Next v0.1.1 feature store and local preset editor.

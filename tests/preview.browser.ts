@@ -895,7 +895,7 @@ test('release review filters findings and creates real responsive media candidat
  await media.getByLabel('Alternative text').fill('Responsive illustration');await media.getByRole('button',{name:'Add image to page'}).click();
  await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');
  await page.getByRole('button',{name:'Narrow',exact:true}).click();const image=out.getByAltText('Responsive illustration');await image.waitFor();assert.match((await image.getAttribute('srcset'))??'',/480w/);assert.equal(await image.getAttribute('sizes'),'100vw');
- const skip=out.getByRole('link',{name:'Skip to content'});await skip.focus();await page.keyboard.press('Enter');assert.equal(await out.locator('main').evaluate(el=>el.ownerDocument.activeElement===el),true);
+ const skip=out.getByRole('link',{name:'Skip to content'});await skip.focus();await skip.press('Enter');await out.locator('main:focus').waitFor();
  await page.getByLabel('Filter review findings').selectOption('Blocking only');await page.getByText('No findings in this filter.').waitFor();
  await page.getByText('Page performance & responsive images',{exact:true}).click();await page.getByText(/exported smaller image variants/).waitFor();
  const d=page.waitForEvent('download');await page.getByRole('button',{name:'Download quality report'}).click();const downloaded=await d;const report=JSON.parse(await readFile((await downloaded.path())!,'utf8'));assert.ok(report.metrics.responsiveVariants>0);assert.ok(Array.isArray(report.draftFindings));

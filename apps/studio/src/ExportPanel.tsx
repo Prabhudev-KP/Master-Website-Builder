@@ -1,6 +1,7 @@
 import {FeatureOptions,FeaturePlan} from './FeatureStore.tsx';
 import {newFeature} from './releasePreview.ts';
 import {walkTrial} from './trial.ts';
+import {reviewDraft} from './review.ts';
 import {auditBuild} from '../../../packages/quality/index.ts';
 import {QualityPanel,type PreviewMeasurement} from './QualityPanel.tsx';
 import {useMemo,useState,useRef,useEffect} from 'react';
@@ -33,6 +34,7 @@ export function ExportPanel({project,options,onChange,onClose}:{project:Workspac
   },[project,options]);
   const probeKey=pageId+':'+project.updated+':'+Number(options.basket)+':'+Number(options.message)+':'+options.destination;
   const html=useMemo(()=>result.p&&result.rendered?previewHTML(result.p,pageId,anchor,result.rendered,probeKey):undefined,[result,pageId,anchor,probeKey]);
+  const draft=useMemo(()=>reviewDraft(project),[project]);
   const blocking=!!result.error||!!result.audit?.errors;
   useEffect(()=>{const listener=(e:MessageEvent)=>{
     if(e.source!==iframe.current?.contentWindow||e.origin!=='null')return;
@@ -57,7 +59,7 @@ export function ExportPanel({project,options,onChange,onClose}:{project:Workspac
   {!hasMenu&&<p className="muted">No visible menu; ordering is omitted from this export.</p>}
   {result.features&&<div className="feature-tags">{result.features.map(f=><span key={f}>{f}</span>)}</div>}
   {result.error&&<p className="warning" role="alert">{result.error}</p>}
-  </section>{result.audit&&<QualityPanel audit={result.audit} measurement={measurement?.key===probeKey?measurement:undefined} onDownload={()=>download(slug(project.brand.name)+'-quality.json',JSON.stringify(result.audit,null,2),'application/json')}/>}<section className="export-card"><h2>Export files</h2><ul className="file-list">{files.map(([path,content])=><li key={path}><code>{path}</code><small>{Math.ceil((typeof content==='string'?new TextEncoder().encode(content).length:content.byteLength)/102.4)/10} KB</small></li>)}</ul>
+  </section><QualityPanel audit={result.audit} draft={draft} measurement={measurement?.key===probeKey?measurement:undefined} onDownload={()=>download(slug(project.brand.name)+'-quality.json',JSON.stringify({...(result.audit??{}),draftFindings:draft,buildError:result.error,previewMeasurement:measurement?.key===probeKey?measurement:undefined},null,2),'application/json')}/><section className="export-card"><h2>Export files</h2><ul className="file-list">{files.map(([path,content])=><li key={path}><code>{path}</code><small>{Math.ceil((typeof content==='string'?new TextEncoder().encode(content).length:content.byteLength)/102.4)/10} KB</small></li>)}</ul>
   <button className="primary full" disabled={busy||blocking} onClick={()=>void handleExport('zip')}>Download website ZIP <span>↓</span></button>
   <button className="secondary full" disabled={!result.p} onClick={()=>result.p&&download(slug(project.brand.name)+'-project.json',JSON.stringify(result.p,null,2),'application/json')}>Save editable project JSON <span>↓</span></button>
   <button className="secondary full" disabled={busy||blocking} onClick={()=>void handleExport('manifest')}>Download build report <span>↓</span></button>

@@ -30,14 +30,20 @@ export function rasterDimensions(data:string):{width:number;height:number}|undef
   if(kind==='VP8 '&&b[23]===0x9d&&b[24]===1&&b[25]===0x2a)return {width:v.getUint16(26,true)&0x3fff,height:v.getUint16(28,true)&0x3fff};
  }catch{/* rejected by schema */}
 }
-export const MediaAssetSchema=z.strictObject({id:mediaId,name:z.string().trim().min(1).max(100),data:z.string().max(maxAssetData).regex(/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+={0,2}$/),width:z.number().int().min(1).max(maxMediaDimension),height:z.number().int().min(1).max(maxMediaDimension),originalBytes:z.number().int().min(1).max(maxUploadBytes)}).superRefine((a,ctx)=>{
+const VariantSchema=z.strictObject({width:z.union([z.literal(480),z.literal(960)]),height:z.number().int().min(1).max(maxMediaDimension),data:z.string().max(maxAssetData).regex(/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+={0,2}$/)});
+export type MediaVariant=z.infer<typeof VariantSchema>;
+export const MediaAssetSchema=z.strictObject({id:mediaId,name:z.string().trim().min(1).max(100),data:z.string().max(maxAssetData).regex(/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+={0,2}$/),width:z.number().int().min(1).max(maxMediaDimension),height:z.number().int().min(1).max(maxMediaDimension),originalBytes:z.number().int().min(1).max(maxUploadBytes),variants:z.array(VariantSchema).max(2).optional()}).superRefine((a,ctx)=>{
  const dimensions=rasterDimensions(a.data);
  if(!dimensions||dimensions.width!==a.width||dimensions.height!==a.height)ctx.addIssue({code:'custom',message:'Invalid raster header or dimensions',path:['data']});
+ const widths=new Set<number>();
+ for(const v of a.variants??[]){const d=rasterDimensions(v.data);if(widths.has(v.width)||v.width>=a.width||v.height!==Math.max(1,Math.round(a.height*v.width/a.width))||!d||d.width!==v.width||d.height!==v.height||v.data.length>=a.data.length)ctx.addIssue({code:'custom',message:'Invalid responsive image variant',path:['variants']});widths.add(v.width);}
 });
 export type MediaAsset=z.infer<typeof MediaAssetSchema>;
+export const mediaEncodedSize=(a:MediaAsset)=>a.data.length+(a.variants??[]).reduce((n,v)=>n+v.data.length,0);
+export function variantPath(a:MediaAsset,v:MediaVariant){return 'assets/media/variants/'+a.id+'/'+v.width+(v.data.startsWith('data:image/webp;')?'.webp':'.png');}
 export const MediaSchema=z.array(MediaAssetSchema).max(maxMediaCount).superRefine((assets,ctx)=>{
  if(new Set(assets.map(a=>a.id)).size!==assets.length)ctx.addIssue({code:'custom',message:'Duplicate media ID'});
- if(assets.reduce((n,a)=>n+a.data.length,0)>maxMediaData)ctx.addIssue({code:'custom',message:'Media library exceeds the 6 MB encoded budget'});
+ if(assets.reduce((n,a)=>n+mediaEncodedSize(a),0)>maxMediaData)ctx.addIssue({code:'custom',message:'Media library exceeds the 6 MB encoded budget'});
 });
 export function assetPath(a:MediaAsset){return 'assets/media/'+a.id+(a.data.startsWith('data:image/webp;')?'.webp':'.png');}
 export const ratios={auto:undefined,'16x9':'16 / 9','4x3':'4 / 3','1x1':'1 / 1'} as const;

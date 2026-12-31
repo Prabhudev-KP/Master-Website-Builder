@@ -46,3 +46,21 @@ test('image crop validates bounds, preserves source and other placements, and ex
  draft.data=applyImageEdit(draft.data,'first',{assetId:unused.id},draft.media);const first=toPortable(draft).nodes.first;assert.ok(first?.type==='image'&&first.assetId===unused.id&&first.alt===''&&first.imageEdit?.rotation===90);
  draft.data=applyImageEdit(draft.data,'first',{imageEdit:undefined},draft.media);const reset=toPortable(draft).nodes.first;assert.ok(reset?.type==='image'&&!reset.imageEdit);
 });
+
+test('responsive variants are validated, counted and exported with local fallback and offline preview',async()=>{
+ const {variantPath,mediaEncodedSize}=await import('../packages/media/index.ts');const {auditBuild}=await import('../packages/quality/index.ts');
+ const {deflateSync}=await import('node:zlib');
+ // Real RGB PNGs, including CRCs and compressed scanlines.
+ function raster(w:number,h:number){
+  const chunk=(tag:string,body:Buffer)=>{const n=Buffer.alloc(4);n.writeUInt32BE(body.length);const b=Buffer.concat([Buffer.from(tag),body]);let crc=0xffffffff;for(const v of b){crc^=v;for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}const c=Buffer.alloc(4);c.writeUInt32BE((crc^0xffffffff)>>>0);return Buffer.concat([n,b,c]);};
+  const head=Buffer.alloc(13);head.writeUInt32BE(w);head.writeUInt32BE(h,4);head[8]=8;head[9]=2;const raw=Buffer.alloc((w*3+1)*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)raw[(w*3+1)*y+1+x*3]=(x+y)%255;
+  return 'data:image/png;base64,'+Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]).toString('base64');
+ }
+ const variant={width:480 as const,height:240,data:raster(480,240)};
+ const asset:MediaAsset={id:'img-responsive',name:'Responsive',width:1200,height:600,data:raster(1200,600),originalBytes:10000,variants:[variant]};
+ assert.deepEqual(MediaSchema.parse([asset]),[asset]);assert.equal(mediaEncodedSize(asset),asset.data.length+variant.data.length);assert.throws(()=>MediaSchema.parse([{...asset,variants:[variant,variant]}]));assert.throws(()=>MediaSchema.parse([{...asset,variants:[{...variant,height:241}]}]));
+ const draft=newProject('blank',defaultBrand);draft.media=[asset];draft.data.content=[{type:'Image',props:{id:'photo',...defaultImage,assetId:asset.id,alt:'Responsive photo'}}];
+ const p=toPortable(draft),r=renderStatic(p),html=r.files.get('index.html')!;
+ assert.ok(html.includes(variantPath(asset,variant)+' 480w'));assert.ok(html.includes(assetPath(asset)+' 1200w'));assert.ok(r.binaryFiles.has(variantPath(asset,variant)));assert.ok(previewHTML(p,'home').includes(variant.data+' 480w'));assert.deepEqual(fromPortable(p).media,[asset]);
+ const audit=auditBuild(p,r);assert.equal(audit.errors,0,JSON.stringify(audit.issues));assert.equal(audit.metrics.responsiveVariants,1);assert.equal(audit.metrics.pages[0]?.responsiveImages,1);r.binaryFiles.delete(variantPath(asset,variant));assert.ok(auditBuild(p,r).errors>0);
+});

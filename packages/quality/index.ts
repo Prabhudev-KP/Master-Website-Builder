@@ -1,9 +1,9 @@
 import {canonicalUrl,sitemapXml} from '../schema/seo.ts';
 import {gzipSync,strToU8} from 'fflate';
-import {assetPath} from '../media/index.ts';
+import {assetPath,variantPath} from '../media/index.ts';
 import {fontReferences,fontPath,pageSurfaceAssetIds,resolvePalette,safeTextLink} from '../design/index.ts';
 import {visibleProject,type Project} from '../schema/index.ts';
-export type AuditIssue={level:'error'|'warning';area:'Links & assets'|'Accessibility'|'Security'|'Performance'|'SEO';message:string;page?:string};
+export type AuditIssue={level:'error'|'warning';area:'Links & assets'|'Accessibility'|'Security'|'Performance'|'SEO'|'Content';message:string;page?:string};
 export type BuildFiles={files:Map<string,string>;binaryFiles:Map<string,Uint8Array>};
 export const budgets={compressedJs:100*1024,compressedCss:100*1024,pageHtml:200*1024,siteMedia:5*1024*1024} as const;
 const base='https://mwb.invalid/site/';
@@ -16,6 +16,8 @@ export function auditBuild(p:Project,build:BuildFiles){
  const approvedExternal=new Set(Object.values(p.nodes).flatMap(n=>n.type==='paragraph'||n.type==='footer'?(n.rich?.source===n.text?n.rich.runs.flatMap(r=>r.style.link?.startsWith('https://')?[r.style.link.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))]:[]):[]):[]));
  const all=new Set([...build.files.keys(),...build.binaryFiles.keys()]);
  const pages=p.pages.map(page=>({page,path:page.path==='/'?'index.html':page.path.slice(1)+'/index.html'}));
+ const candidates=new Map<string,number>();for(const a of p.media??[]){candidates.set(assetPath(a),a.width);for(const v of a.variants??[])candidates.set(variantPath(a,v),v.width);}
+ const pageMetrics:{page:string;htmlBytes:number;images:number;links:number;responsiveImages:number}[]=[];
  const ids=new Map<string,Set<string>>();
  const titleCounts=new Map<string,number>(),descriptionCounts=new Map<string,number>();
  const normalized=(s:string)=>s.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
@@ -26,6 +28,11 @@ export function auditBuild(p:Project,build:BuildFiles){
   const elements=tags(html),seen=new Set<string>();
   for(const {attrs} of elements)if(attrs.id){if(seen.has(attrs.id))add('error','Links & assets','Duplicate HTML id: '+attrs.id,page.path);seen.add(attrs.id);}
   ids.set(path,seen);
+  pageMetrics.push({page:page.path,htmlBytes:textBytes(html),images:elements.filter(x=>x.tag==='img').length,links:elements.filter(x=>x.tag==='a'&&x.attrs.href).length,responsiveImages:elements.filter(x=>x.tag==='img'&&x.attrs.srcset).length});
+  if(!elements.some(x=>x.tag==='a'&&x.attrs.href==='#__mwb-main')||!elements.some(x=>x.tag==='main'&&x.attrs.id==='__mwb-main'&&x.attrs.tabindex==='-1'))add('warning','Accessibility','Missing keyboard skip-to-content target.',page.path);
+  for(const {tag,attrs} of elements){if(tag==='nav'&&!attrs['aria-label']?.trim())add('warning','Accessibility','Navigation landmark needs an accessible label.',page.path);
+   if(tag==='img'&&attrs.srcset){if(!attrs.sizes?.trim())add('error','Links & assets','Responsive image has no sizes attribute.',page.path);for(const candidate of attrs.srcset.split(',')){const match=candidate.trim().match(/^([^\s]+) (\d+)w$/);try{if(!match)throw new Error();const u=new URL(match[1]!,base+path),target=u.pathname.slice('/site/'.length);if(u.origin!==new URL(base).origin||!u.pathname.startsWith('/site/')||u.search||u.hash||!build.binaryFiles.has(target)||candidates.get(target)!==Number(match[2]))throw new Error();}catch{add('error','Links & assets','Invalid or missing responsive image candidate: '+candidate.trim(),page.path);}}}
+  }
   const h1=elements.filter(x=>x.tag==='h1').length;
   if(h1!==1)add('warning','Accessibility','Expected one main heading; found '+h1+'.',page.path);
   if(elements.filter(x=>x.tag==='main').length!==1)add('warning','Accessibility','Expected one main landmark.',page.path);
@@ -72,7 +79,7 @@ export function auditBuild(p:Project,build:BuildFiles){
  for(const [key,b] of Object.entries(p.nodes))if(b.type==='table'){if(!b.table.caption.trim())add('warning','Accessibility','Consider a descriptive caption for table '+key+'.');if(!b.table.headerRow&&!b.table.headerColumn)add('warning','Accessibility','Consider row or column headers for table '+key+'.');if(b.table.cells.some(a=>{const header=b.table.headerRow&&a.r===0||b.table.headerColumn&&a.c===0;return colorContrast(a.style.color??(header?'#172033':palette.foreground),a.style.fill??(header?'#e2e8f0':palette.background))<4.5;}))add('warning','Accessibility','Review cell text contrast for table '+key+'.');}
  for(const [key,b] of Object.entries(p.nodes))for(const override of [b.design,b.design?.tablet,b.design?.mobile])if(override&&(override.foreground||override.background)&&colorContrast(override.foreground??b.design?.foreground??palette.foreground,override.background??b.design?.background??palette.background)<4.5){add('warning','Accessibility','Review text contrast for component '+key+' and its responsive overrides.');break;}
  const compressed=(suffix:string)=>[...build.files].filter(([k])=>k.endsWith(suffix)).reduce((n,[,c])=>n+gzipSync(strToU8(c),{level:6,mtime:0}).length,0);
- const metrics={files:all.size,htmlPages:pages.length,jsGzipBytes:compressed('.js'),cssGzipBytes:compressed('.css'),mediaBytes:[...build.binaryFiles.values()].reduce((n,b)=>n+b.byteLength,0),totalBytes:[...build.files.values()].reduce((n,c)=>n+textBytes(c),0)+[...build.binaryFiles.values()].reduce((n,b)=>n+b.byteLength,0)};
+ const metrics={responsiveVariants:[...build.binaryFiles.keys()].filter(k=>k.startsWith('assets/media/variants/')).length,pages:pageMetrics,files:all.size,htmlPages:pages.length,jsGzipBytes:compressed('.js'),cssGzipBytes:compressed('.css'),mediaBytes:[...build.binaryFiles.values()].reduce((n,b)=>n+b.byteLength,0),totalBytes:[...build.files.values()].reduce((n,c)=>n+textBytes(c),0)+[...build.binaryFiles.values()].reduce((n,b)=>n+b.byteLength,0)};
  if(metrics.jsGzipBytes>budgets.compressedJs)add('warning','Performance','Generated JavaScript exceeds the 100 KiB compressed site budget.');
  if(metrics.cssGzipBytes>budgets.compressedCss)add('warning','Performance','Generated CSS exceeds the 100 KiB compressed site budget.');
  if(metrics.mediaBytes>budgets.siteMedia)add('warning','Performance','Generated media exceeds the 5 MiB site budget.');

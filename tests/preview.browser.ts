@@ -882,3 +882,22 @@ test('M3 SEO and Kannada page routes export canonical metadata and remain narrow
  for(const name of ['Narrow','Mobile','Tablet','Desktop']){await page.getByRole('button',{name,exact:true}).click();assert.equal(await out.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth),true,name+' Kannada page overflow');}assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('release review filters findings and creates real responsive media candidates',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.setDefaultTimeout(12000);
+ await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:/New blank project/}).click();await page.getByPlaceholder('e.g. Copperleaf Café').fill('Responsive test');await page.getByRole('button',{name:/Create & open editor/}).click();
+ await page.getByRole('button',{name:'Media library'}).click();const media=page.getByRole('dialog',{name:'Media library'});
+ const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=1400;c.height=700;const x=c.getContext('2d')!;for(let i=0;i<1400;i+=5){x.fillStyle='hsl('+i%360+' 80% 46%)';x.fillRect(i,0,5,700);}return c.toDataURL('image/png').split(',')[1]!;}),'base64');
+ await media.getByLabel('Upload image').setInputFiles({name:'responsive.png',mimeType:'image/png',buffer:png});
+ await media.getByRole('button',{name:'Generate responsive variants'}).click();await media.getByText('Responsive variants saved.').waitFor();
+ await media.getByLabel('Alternative text').fill('Responsive illustration');await media.getByRole('button',{name:'Add image to page'}).click();
+ await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');
+ await page.getByRole('button',{name:'Narrow',exact:true}).click();const image=out.getByAltText('Responsive illustration');await image.waitFor();assert.match((await image.getAttribute('srcset'))??'',/480w/);assert.equal(await image.getAttribute('sizes'),'100vw');
+ const skip=out.getByRole('link',{name:'Skip to content'});await skip.focus();await page.keyboard.press('Enter');assert.equal(await out.locator('main').evaluate(el=>el.ownerDocument.activeElement===el),true);
+ await page.getByLabel('Filter review findings').selectOption('Blocking only');await page.getByText('No findings in this filter.').waitFor();
+ await page.getByText('Page performance & responsive images',{exact:true}).click();await page.getByText(/exported smaller image variants/).waitFor();
+ const d=page.waitForEvent('download');await page.getByRole('button',{name:'Download quality report'}).click();const downloaded=await d;const report=JSON.parse(await readFile((await downloaded.path())!,'utf8'));assert.ok(report.metrics.responsiveVariants>0);assert.ok(Array.isArray(report.draftFindings));
+ }finally{await browser.close();}
+});

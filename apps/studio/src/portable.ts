@@ -1,6 +1,6 @@
 import {fontPath} from '../../../packages/design/index.ts';
 import {auditBuild} from '../../../packages/quality/index.ts';
-import {assetPath} from '../../../packages/media/index.ts';
+import {assetPath,variantPath} from '../../../packages/media/index.ts';
 import {parseProject} from '../../../packages/schema/index.ts';
 import type {Project,Block} from '../../../packages/schema/index.ts';
 import {renderStatic} from '../../../packages/export-static/render.ts';
@@ -117,8 +117,10 @@ export function previewHTML(p:Project,pageId='home',anchor='',r=renderStatic(p),
   html=html.replace(/<link rel="stylesheet" href="([^"]+)">/g,(_,name:string)=>'<style>'+r.files.get(name.slice(base.length))+'</style>');
   html=html.replace(/<script defer src="([^"]+)"><\/script>/g,(_,name:string)=>'<script>'+r.files.get(name.slice(base.length))+'</script>');
   html=html.replaceAll('src="'+base+'assets/logo.png"','src="'+(p.branding?.logo??'')+'"');
-  for(const a of p.media??[])html=html.replaceAll('src="'+base+assetPath(a)+'"','src="'+a.data+'"').replaceAll('url("'+assetPath(a).slice(7)+'")','url("'+a.data+'")');
+  for(const a of p.media??[]){html=html.replaceAll('src="'+base+assetPath(a)+'"','src="'+a.data+'"').replaceAll('url("'+assetPath(a).slice(7)+'")','url("'+a.data+'")');
+    for(const v of a.variants??[])html=html.replaceAll(base+variantPath(a,v)+' '+v.width+'w',v.data+' '+v.width+'w');html=html.replaceAll(base+assetPath(a)+' '+a.width+'w',a.data+' '+a.width+'w');}
   for(const a of p.fonts??[])html=html.replaceAll('url("'+fontPath(a).slice(7)+'")','url("'+a.data+'")');
+
   const csp='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data:; font-src data:; base-uri \'none\'; form-action \'none\'">';
   const probe=probeKey?";(()=>{let last='';const send=()=>{const data={type:'mwb-preview-quality',key:"+JSON.stringify(probeKey).replaceAll('<','\\u003c')+",width:document.documentElement.clientWidth,scroll:Math.max(document.documentElement.clientWidth,document.documentElement.scrollWidth)};const next=JSON.stringify(data);if(last!==next){last=next;parent.postMessage(data,'*')}};window.addEventListener('load',send);window.addEventListener('resize',send);if(typeof ResizeObserver!=='undefined')new ResizeObserver(send).observe(document.documentElement);requestAnimationFrame(send)})();":"";
   return html.replace('<head>','<head>'+csp).replace('</body>',"<script>document.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;const h=a.getAttribute('href')||'';if(a.dataset.page){e.preventDefault();parent.postMessage({type:'mwb-preview-page',id:a.dataset.page,anchor:a.dataset.anchor||''},'*')}else if(!h.startsWith('#'))e.preventDefault()});"+(anchor&&/^[a-z][a-z0-9_-]{0,63}$/.test(anchor)?"document.getElementById("+JSON.stringify(anchor)+")?.scrollIntoView();":"")+probe+"</script></body>");

@@ -44,3 +44,15 @@ test('100-block document benchmark preserves ordering and measures build work',(
  assert.equal(moved.content[98]?.props.id,'block-99');assert.equal(p.pages[0]?.root.length,100);assert.equal(a.errors,0);
  console.log('100-block move + portable conversion + render + audit: '+elapsed.toFixed(1)+' ms (Node, not browser input latency)');
 });
+
+test('draft review locates visible missing media, sample content and unavailable links even before rendering',async()=>{
+ const {reviewDraft}=await import('../apps/studio/src/review.ts');const {defaultImage}=await import('../packages/media/index.ts');
+ const draft=newProject('blank',defaultBrand);
+ draft.data.content=[{type:'Image',props:{id:'missing-image',...defaultImage}},{type:'Paragraph',props:{id:'sample',text:'Add your text.'}},{type:'Image',props:{id:'hidden',...defaultImage,hidden:true}},{type:'CTA',props:{id:'cta',title:'Action',description:'Description',label:'',target:'none'}}];
+ const issues=reviewDraft(draft);assert.ok(issues.some(i=>i.level==='error'&&i.message.includes('missing-image')));assert.ok(issues.some(i=>i.area==='Content'&&i.message.includes('sample')));assert.ok(issues.some(i=>i.area==='Links & assets'&&i.message.includes('cta')));assert.ok(!issues.some(i=>i.message.includes('hidden')));
+});
+test('audit reports page metrics and rejects untrusted responsive candidates',()=>{
+ const r=renderStatic(cafe);const report=auditBuild(cafe,r);assert.equal(report.metrics.pages.length,cafe.pages.length);assert.equal(report.metrics.responsiveVariants,0);
+ r.files.set('index.html',r.files.get('index.html')!.replace('</main>','<img src="./missing.png" srcset="https://example.test/a.png 480w" sizes="100vw" width="480" height="240" alt="Image"></main>'));
+ assert.ok(auditBuild(cafe,r).issues.some(i=>i.level==='error'&&i.message.includes('responsive image candidate')));
+});

@@ -51,3 +51,17 @@ export function useSharedLayout(p:WorkspaceProject):WorkspaceProject{
   if(!s.layout.content.some(n=>n.type==='Footer')){if(footer){s.layout.content.push(footer);data.content=data.content.filter(n=>n!==footer);}else s.layout.content.push({type:'Footer',props:{id:'shared-footer',text:p.brand.name}});}
   return {...p,data,site:s};
 }
+
+// Static posts are ordinary editable pages, with an explicit linked index card.
+// No database, runtime CMS, or new portable document format is required.
+export function addStaticPost(p:WorkspaceProject,title:string,path:string,description:string,id=pageId()){
+  title=title.trim();path=path.trim();
+  if(!path.startsWith('/blog/')||!routeValid(path)||!title||title.length>120||description.length>320)throw Error('Use an article title and a unique /blog/… route.');
+  const site=structuredClone(siteOf(p)),data=structuredClone(p.data);
+  if(site.pages.some(x=>x.path===path||x.id===id))throw Error('Article URL or ID already exists.');
+  const post:WorkspacePage={id,path,title,description,data:{root:{props:{title}},content:[{type:'Hero',props:{id:'post-title',eyebrow:p.brand.name,title,description}},{type:'Paragraph',props:{id:'post-body',text:'Write your article here.'}},{type:'CTA',props:{id:'post-back',title:'More articles',description:'Return to the website index.',label:'Back to home',target:'page:home'}}]}};
+  site.pages.push(post);
+  data.content.push({type:'CTA',props:{id:'article-'+id,title,description,label:'Read article: '+title,target:'page:'+id}});
+  const checked=validateSite(site,validateTrial(data));
+  return {project:{...p,data,site:checked},id};
+}

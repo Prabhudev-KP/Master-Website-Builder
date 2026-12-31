@@ -29,7 +29,7 @@ test('M2 responsive acceptance: every supported aesthetic, layout, lighting, sta
   const requests:string[]=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
   const scenarios:{name:string;project:WorkspaceProject}[]=[];
   const add=(name:string,project:WorkspaceProject)=>scenarios.push({name,project});
-  for(const starter of ['cafe','portfolio','landing','blank'] as Preset[])add('starter '+starter,newProject(starter,defaultBrand));
+  for(const starter of ['cafe','portfolio','landing','blank','blog','mix'] as Preset[])add('starter '+starter,newProject(starter,defaultBrand));
   for(const aesthetic of presetIds)add('aesthetic '+aesthetic,newProject('cafe',{...defaultBrand,design:{version:1,aesthetic,intensity:100}}));
   for(const layout of layoutIds){const p=newProject('cafe',{...defaultBrand,layout});add('layout '+layout,p);if(layout==='sidebar')add('shared sidebar',useSharedLayout(p));}
   for(const lighting of lightingIds)add('lighting '+lighting,newProject('cafe',{...defaultBrand,lighting}));

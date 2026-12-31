@@ -5,14 +5,20 @@ import {defaultBrand,validateBrand} from './branding.ts';
 import type {Brand} from './branding.ts';
 import {sample,validateTrial,walkTrial,childSlots} from './trial.ts';
 import type {TrialData} from './trial.ts';
-import {validateSite,siteOf,pageList} from './pages.ts';
+import {validateSite,siteOf,pageList,addStaticPost} from './pages.ts';
 import type {SitePages} from './pages.ts';
-export type Preset='cafe'|'portfolio'|'landing'|'blank';
+export const presetIds=['cafe','portfolio','landing','blank','blog','mix'] as const;
+export type Preset=typeof presetIds[number];
+export const mixSections=['header','hero','intro','menu','feature','faq','cta','footer','blog'] as const;
+export type MixSection=typeof mixSections[number];
+export const mixLabels:Record<MixSection,string>={header:'Header & navigation',hero:'Hero',intro:'Introduction',menu:'Menu & prices',feature:'Feature / project',faq:'FAQ',cta:'Call to action',footer:'Footer',blog:'Static blog & article'};
+export function starterChoices(preset:Preset):MixSection[]{return preset==='mix'?['header','hero','intro','feature','footer']:preset==='cafe'?['intro','footer']:preset==='portfolio'?['feature','footer']:preset==='landing'?['feature','faq','cta','footer']:[];}
 export type ExportOptions={basket:boolean;message:boolean;destination:string};
 export const defaultExportOptions:ExportOptions={basket:false,message:false,destination:''};
 export type WorkspaceProject={id:string;preset:Preset;brand:Brand;data:TrialData;updated:number;exportOptions?:ExportOptions;site?:SitePages;media?:MediaAsset[];fonts?:FontAsset[];paragraphStyles?:NamedParagraphStyle[];sectionLinks?:SectionLink[];projectName?:string;archived?:boolean};
 export const projectKey='mwb-workspace-v2';
-export function starter(preset:Preset,brand:Brand):TrialData{
+export function starter(preset:Preset,brand:Brand,sections?:readonly MixSection[]):TrialData{
+  if(sections&&(!Array.isArray(sections)||sections.some(s=>!mixSections.includes(s))||new Set(sections).size!==sections.length))throw Error("Invalid starter sections");
   const data=structuredClone(sample);
   data.root={props:{title:brand.name}};
   const header=data.content[0]!;
@@ -24,16 +30,41 @@ export function starter(preset:Preset,brand:Brand):TrialData{
   if(hero.type==='Hero'){hero.props.eyebrow=brand.name;hero.props.title=brand.tagline||'Welcome to '+brand.name;hero.props.description=preset==='cafe'?'Discover our menu and visit us.':preset==='portfolio'?'Explore my work, ideas and experience.':'Discover what we do.';}
   if(preset==='blank')data.content=[];
   else if(preset!=='cafe')data.content=[header,hero,{type:'Paragraph',props:{id:'intro',text:preset==='portfolio'?'Add your featured projects and experience here.':'Tell visitors about your product or service here.'}}];
+  if(preset==='blog'){
+    if(header.type==='Header')header.props.navigation=[{type:'NavItem',props:{id:'nav-home',label:'Home',target:'page:home'}}];
+    if(hero.type==='Hero'){hero.props.title=brand.tagline||brand.name+' Journal';hero.props.description='Articles, ideas and updates.';}
+    data.content=[header,hero,{type:'Footer',props:{id:'footer',text:brand.name}}];
+  }
+  const chosen=sections??(preset==='mix'?starterChoices('mix'):[]);
+  if(preset==='mix'){
+    if(header.type==='Header')header.props.navigation=[{type:'NavItem',props:{id:'nav-home',label:'Home',target:'page:home'}},...(chosen.includes('menu')?[{type:'NavItem' as const,props:{id:'nav-menu',label:'Menu',target:'menu' as const}}]:[])];
+    data.content=[];
+    if(chosen.includes('header'))data.content.push(header);
+    if(chosen.includes('hero'))data.content.push(hero);
+  }
+  if((preset==='mix'||preset==='cafe')&&chosen.includes('intro'))data.content.push({type:'Paragraph',props:{id:'intro',text:'Introduce your story, service or business.'}});
+  if(preset==='mix'&&chosen.includes('menu'))data.content.push(structuredClone(sample.content[2]!));
+  if(chosen.includes('feature')&&preset!=='blog'&&preset!=='blank')data.content.push({type:'Feature',props:{id:'starter-feature',title:preset==='portfolio'?'Featured project':'What we offer',description:'Replace this sample with your own details.'}});
+  if(chosen.includes('faq')&&preset!=='blog'&&preset!=='blank')data.content.push({type:'FAQ',props:{id:'starter-faq',question:'Frequently asked question',answer:'Add your answer here.'}});
+  if(chosen.includes('cta')&&preset!=='blog'&&preset!=='blank')data.content.push({type:'CTA',props:{id:'starter-cta',title:'Learn more',description:'Invite visitors to take the next step.',label:'Back to top',target:'home'}});
+  if(chosen.includes('footer')&&preset!=='blog'&&preset!=='blank')data.content.push({type:'Footer',props:{id:'footer',text:brand.name}});
   return validateTrial(data);
 }
-export function newProject(preset:Preset,brand:Brand):WorkspaceProject{
-  return {id:crypto.randomUUID(),preset,brand:validateBrand(brand),data:starter(preset,brand),updated:Date.now()};
+export function newProject(preset:Preset,brand:Brand,sections?:readonly MixSection[]):WorkspaceProject{
+  let project:WorkspaceProject={id:crypto.randomUUID(),preset,brand:validateBrand(brand),data:starter(preset,brand,sections),updated:Date.now()};
+  if(preset==='blog'||preset==='mix'&&sections?.includes('blog')){
+    const site=siteOf(project),layout=site.layout;
+    layout.content=project.data.content.filter(b=>b.type==='Header'||b.type==='Footer');
+    project={...project,data:{...project.data,content:project.data.content.filter(b=>b.type!=='Header'&&b.type!=='Footer')},site};
+    project=addStaticPost(project,'Welcome to our journal','/blog/welcome','Introduce your first article here.','post-welcome').project;
+  }
+  return validateProject(project);
 }
 export function validateOptions(o:unknown):ExportOptions{if(!o)return {...defaultExportOptions};const v=o as ExportOptions;if(typeof v.basket!=='boolean'||typeof v.message!=='boolean'||typeof v.destination!=='string'||v.destination.length>15||!/^[0-9]*$/.test(v.destination)||v.message&&!v.basket)throw new Error('Invalid export preferences');return {...v};}
 export function validateProject(input:unknown):WorkspaceProject{
   if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Invalid project');
   const p=input as WorkspaceProject;
-  if(!['cafe','portfolio','landing','blank'].includes(p.preset)||typeof p.id!=='string'||!p.id||p.id.length>120||!Number.isSafeInteger(p.updated)||p.updated<0)throw new Error('Invalid project metadata');
+  if(!presetIds.includes(p.preset)||typeof p.id!=='string'||!p.id||p.id.length>120||!Number.isSafeInteger(p.updated)||p.updated<0)throw new Error('Invalid project metadata');
   if(p.projectName!==undefined&&(typeof p.projectName!=='string'||!p.projectName.trim()||p.projectName.length>100))throw new Error('Invalid project name');
   if(p.archived!==undefined&&typeof p.archived!=='boolean')throw new Error('Invalid archive status');
   const data=validateTrial(p.data);const result:WorkspaceProject={id:p.id,preset:p.preset,brand:validateBrand(p.brand),data,updated:p.updated,...(p.projectName!==undefined?{projectName:p.projectName.trim()}:{}),...(p.archived!==undefined?{archived:p.archived}:{}),exportOptions:validateOptions(p.exportOptions),...(p.site!==undefined?{site:validateSite(p.site,data)}:{}),...(p.media!==undefined?{media:MediaSchema.parse(p.media)}:{}),...(p.fonts!==undefined?{fonts:FontLibrarySchema.parse(p.fonts)}:{}),...(p.paragraphStyles!==undefined?{paragraphStyles:ParagraphStylesSchema.parse(p.paragraphStyles)}:{})};

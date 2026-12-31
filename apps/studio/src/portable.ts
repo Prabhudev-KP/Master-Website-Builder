@@ -12,7 +12,7 @@ import {validateOptions,validateProject} from './projects.ts';
 import type {WorkspaceProject,ExportOptions,Preset} from './projects.ts';
 import {zipSync,strToU8} from 'fflate';
 
-const presets:Record<Preset,string>={cafe:'food.cafe',portfolio:'personal.portfolio',landing:'marketing.landing',blank:'custom.blank'};
+const presets:Record<Preset,string>={cafe:'food.cafe',portfolio:'personal.portfolio',landing:'marketing.landing',blank:'custom.blank',blog:'content.blog',mix:'custom.mix'};
 const stable=(raw:string)=>{
   if(/^[a-z][a-z0-9_-]{0,63}$/.test(raw))return raw;
   let h=2166136261;for(const c of raw)h=Math.imul(h^c.charCodeAt(0),16777619);

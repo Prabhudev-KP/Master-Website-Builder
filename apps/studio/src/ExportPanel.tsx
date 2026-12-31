@@ -1,3 +1,5 @@
+import {FeatureOptions,FeaturePlan} from './FeatureStore.tsx';
+import {newFeature} from './releasePreview.ts';
 import {walkTrial} from './trial.ts';
 import {auditBuild} from '../../../packages/quality/index.ts';
 import {QualityPanel,type PreviewMeasurement} from './QualityPanel.tsx';
@@ -48,9 +50,9 @@ export function ExportPanel({project,options,onChange,onClose}:{project:Workspac
     }catch(e){setNotice(e instanceof Error?e.message:'Export failed');}finally{setBusy(false);}
   }
   return <div ref={dialog} className="export-overlay" onKeyDown={e=>{if(e.key==='Escape')onClose();}} role="dialog" aria-modal="true" aria-label="Website export"><div className="export-head"><div><button className="back" onClick={onClose}>← Back to editor</button><h1>Review & export</h1><p className="muted">Generate a standalone website from your current draft.</p></div><span className="pill">Static HTML / CSS / JS</span></div>
-  <div className="export-grid"><aside className="export-side"><section className="export-card"><h2>Optional functionality</h2><p className="muted">Only selected features and their required dependencies are exported.</p>
-  <label className="feature-option"><input type="checkbox" checked={options.basket} disabled={!hasMenu&&!options.basket} onChange={e=>onChange({...options,basket:e.target.checked,message:e.target.checked&&options.message})}/><span><b>Shopping basket</b><small>Local quantities and totals. Requires a menu.</small></span></label>
-  <label className="feature-option"><input type="checkbox" checked={options.message} disabled={!hasMenu&&!options.message} onChange={e=>onChange({...options,message:e.target.checked,basket:e.target.checked||options.basket})}/><span><b>WhatsApp enquiry</b><small>Prepare a message from the basket; no payment or confirmed order.</small></span></label>
+  <div className="export-grid"><aside className="export-side"><section className="export-card" {...newFeature('0.1.1')}><h2>Optional functionality</h2><p className="muted">Only selected features and their required dependencies are exported.</p>
+  <FeatureOptions options={options} hasMenu={hasMenu} onChange={onChange}/>
+  <FeaturePlan project={project} options={options}/>
   {options.message&&<label className="destination">Destination number<input aria-label="WhatsApp destination" placeholder="919876543210" inputMode="numeric" maxLength={15} value={options.destination} onChange={e=>onChange({...options,destination:e.target.value.replace(/\D/g,'')})}/><small>International country code and number, digits only. Published in site source.</small></label>}
   {!hasMenu&&<p className="muted">No visible menu; ordering is omitted from this export.</p>}
   {result.features&&<div className="feature-tags">{result.features.map(f=><span key={f}>{f}</span>)}</div>}

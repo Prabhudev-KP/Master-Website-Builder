@@ -850,3 +850,19 @@ test('M3 pilot blog and custom mix build real selected content and route links',
   await page.frameLocator('iframe').getByRole('heading',{name:'Second article'}).waitFor();await page.getByRole('button',{name:'Review & export'}).click();await page.getByLabel('Preview page').selectOption('home');await out.getByRole('link',{name:'Read article: Second article'}).click();await out.getByRole('heading',{name:'Second article',exact:true}).waitFor();assert.equal(await out.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('M3 feature store persists local presets, resolves dependencies and prunes exported assets',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8')),file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+ const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+ const store=page.getByRole('region',{name:'Feature Store and local presets'});await store.waitFor();assert.equal(await store.getAttribute('data-release-new'),version==='0.1.1'?version:null);
+ await store.getByLabel('Preset name').fill('Food enquiry');assert.ok(await store.getByLabel('WhatsApp enquiry').isDisabled());await store.getByLabel('Menu & prices',{exact:true}).check();await store.getByLabel('WhatsApp enquiry').check();assert.ok(await store.getByLabel('Shopping basket').isChecked());
+ await store.getByRole('button',{name:'Capability details'}).click();assert.match(await store.getByText('Payments (planned)',{exact:true}).locator('..').textContent()??'',/Unavailable/);
+ await store.getByRole('button',{name:'Save preset'}).click();await store.getByRole('button',{name:'Use Food enquiry'}).waitFor();await page.reload();await store.getByRole('button',{name:'Use Food enquiry'}).waitFor();
+ await store.getByRole('button',{name:'Edit Food enquiry'}).click();await store.getByLabel('Preset name').fill('Food enquiry 2');await store.getByRole('button',{name:'Save preset'}).click();
+ await store.getByRole('button',{name:'Use Food enquiry 2'}).click();await page.getByPlaceholder('e.g. Copperleaf Café').fill('Local preset site');assert.ok(await page.getByLabel('Menu & prices',{exact:true}).isChecked());assert.ok(await page.getByLabel('WhatsApp enquiry').isChecked());
+ await page.getByRole('button',{name:/Create & open editor/}).click();await page.getByRole('button',{name:'Review & export'}).click();await page.getByLabel('WhatsApp destination').fill('919876543210');await page.getByText('assets/message.js',{exact:true}).waitFor();await page.getByLabel('Shopping basket').uncheck();assert.equal(await page.getByText('assets/message.js',{exact:true}).count(),0);assert.equal(await page.getByText('assets/basket.js',{exact:true}).count(),0);
+ assert.equal(await page.frameLocator('iframe[title="Generated website preview"]').locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

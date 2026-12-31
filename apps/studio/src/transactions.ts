@@ -48,7 +48,7 @@ export function cloneStructure(input:WorkspaceProject):WorkspaceProject{
 export function duplicatePage(p:WorkspaceProject,sourceId:string,path:string,title:string){
  const source=pageList(p).find(x=>x.id===sourceId);if(!source)throw new Error('Page not found');
  const id=pageId(),site=siteOf(p),data=freshPage(source.data,sourceId==='home'?new Map():new Map([[sourceId,id]]));
- return {project:validateProject({...p,site:{...site,pages:[...site.pages,{id,path,title,description:source.description,...(source.surface?{surface:source.surface}:{}),data}]}}),id};
+ return {project:validateProject({...p,site:{...site,pages:[...site.pages,{id,path,title,description:source.description,...(source.locale?{locale:source.locale}:{}),...(source.surface?{surface:source.surface}:{}),data}]}}),id};
 }
 export function detachSharedLayout(input:WorkspaceProject):WorkspaceProject{
  const p=validateProject(input),s=siteOf(p);if(!s.layout.content.length)return p;

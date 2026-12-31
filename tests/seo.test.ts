@@ -1,0 +1,30 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeSiteOrigin,canonicalUrl,sitemapXml} from '../packages/schema/seo.ts';
+import {newProject,validateProject} from '../apps/studio/src/projects.ts';
+import {defaultBrand} from '../apps/studio/src/branding.ts';
+import {siteOf} from '../apps/studio/src/pages.ts';
+import {toPortable,fromPortable,buildWebsite} from '../apps/studio/src/portable.ts';
+import {renderStatic} from '../packages/export-static/render.ts';
+import {auditBuild} from '../packages/quality/index.ts';
+import {duplicatePage,cloneStructure} from '../apps/studio/src/transactions.ts';
+import {makeBackup,parseBackup} from '../apps/studio/src/storage.ts';
+test('SEO origin is optional, strictly HTTPS and origin-only; canonical URLs follow deployed directory routes',()=>{
+ assert.equal(normalizeSiteOrigin(' https://example.com/ '),'https://example.com');
+ assert.equal(normalizeSiteOrigin(' '),undefined);
+ for(const v of ['/','http://example.com','https://user:pass@example.com','https://example.com/path','https://example.com?q=x','javascript:alert(1)','https://example.com/#x','https://example.com\\evil'])assert.throws(()=>normalizeSiteOrigin(v));
+ assert.equal(canonicalUrl('https://example.com','/kn/about'),'https://example.com/kn/about/');
+});
+test('localized page metadata, semantic headings and sitemap round-trip through workspace and portable project',async()=>{
+ const p=newProject('mix',defaultBrand,['hero']);const site=siteOf(p);site.origin='https://example.com';site.home.description='English home description';
+ site.pages.push({id:'page-kn',path:'/kn/about',title:'ನಮ್ಮ ಬಗ್ಗೆ',description:'ನಮ್ಮ ಸಂಸ್ಥೆಯ ಮಾಹಿತಿ',locale:'kn-IN',data:{root:{props:{title:'ನಮ್ಮ ಬಗ್ಗೆ'}},content:[{type:'Hero',props:{id:'hero-kn',eyebrow:'ಸ್ವಾಗತ',title:'ನಮ್ಮ ಬಗ್ಗೆ',description:'ನಮ್ಮ ಸಂಸ್ಥೆಯ ಮಾಹಿತಿ'}}]}});
+ const draft=validateProject({...p,site}),portable=toPortable(draft),out=renderStatic(portable),kn=out.files.get('kn/about/index.html')!;
+ assert.match(kn,/<html lang="kn-IN">/);assert.match(kn,/<h1>[^]*ನಮ್ಮ ಬಗ್ಗೆ[^]*<\/h1>/);assert.match(kn,/rel="canonical" href="https:\/\/example.com\/kn\/about\/"/);assert.match(kn,/name="description" content="ನಮ್ಮ ಸಂಸ್ಥೆಯ ಮಾಹಿತಿ"/);
+ assert.match(out.files.get('index.html')!,/<html lang="en-IN">/);assert.equal(out.files.get('sitemap.xml'),sitemapXml('https://example.com',portable.pages));assert.match(out.files.get('robots.txt')!,/Sitemap: https:\/\/example.com\/sitemap.xml/);
+ assert.equal(auditBuild(portable,out).errors,0);assert.equal((await buildWebsite(portable)).manifest.quality.errors,0);
+ const imported=fromPortable(portable);assert.equal(imported.site?.origin,site.origin);assert.equal(imported.site?.pages[0]?.locale,'kn-IN');assert.equal(parseBackup(makeBackup([draft]))[0]?.site?.origin,site.origin);
+ const copy=duplicatePage(draft,'page-kn','/kn/about-copy','Copy').project;assert.equal(copy.site?.pages.at(-1)?.locale,'kn-IN');assert.equal(cloneStructure(draft).site?.origin,undefined);
+ const offline=renderStatic(toPortable({...draft,site:{...site,origin:undefined}}));assert.equal(offline.files.has('sitemap.xml'),false);assert.doesNotMatch(offline.files.get('index.html')!,/rel="canonical"/);
+ const duplicate=renderStatic({...portable,pages:portable.pages.map(q=>({...q,title:'Same',description:'Same description'}))});assert.ok(auditBuild({...portable,pages:portable.pages.map(q=>({...q,title:'Same',description:'Same description'}))},duplicate).issues.some(i=>i.message.includes('Duplicate page title')));
+ const wrong={...out,files:new Map(out.files)};wrong.files.set('kn/about/index.html',kn.replace('https://example.com/kn/about/','https://other.example/'));assert.ok(auditBuild(portable,wrong).errors>0);
+});

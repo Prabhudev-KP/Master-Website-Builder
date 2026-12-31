@@ -1,3 +1,4 @@
+import {PageLocaleSchema,type PageLocale} from '../../../packages/schema/seo.ts';
 import {ParagraphStylesSchema,type NamedParagraphStyle,FontLibrarySchema,fontReferences,type FontAsset,pageSurfaceAssetIds} from '../../../packages/design/index.ts';
 import {validateLinks,type SectionLink} from './reuse.ts';
 import {MediaSchema,type MediaAsset} from '../../../packages/media/index.ts';
@@ -15,7 +16,7 @@ export const mixLabels:Record<MixSection,string>={header:'Header & navigation',h
 export function starterChoices(preset:Preset):MixSection[]{return preset==='mix'?['header','hero','intro','feature','footer']:preset==='cafe'?['intro','footer']:preset==='portfolio'?['feature','footer']:preset==='landing'?['feature','faq','cta','footer']:[];}
 export type ExportOptions={basket:boolean;message:boolean;destination:string};
 export const defaultExportOptions:ExportOptions={basket:false,message:false,destination:''};
-export type WorkspaceProject={id:string;preset:Preset;brand:Brand;data:TrialData;updated:number;exportOptions?:ExportOptions;site?:SitePages;media?:MediaAsset[];fonts?:FontAsset[];paragraphStyles?:NamedParagraphStyle[];sectionLinks?:SectionLink[];projectName?:string;archived?:boolean};
+export type WorkspaceProject={id:string;preset:Preset;brand:Brand;data:TrialData;updated:number;locale?:PageLocale;exportOptions?:ExportOptions;site?:SitePages;media?:MediaAsset[];fonts?:FontAsset[];paragraphStyles?:NamedParagraphStyle[];sectionLinks?:SectionLink[];projectName?:string;archived?:boolean};
 export const projectKey='mwb-workspace-v2';
 export function starter(preset:Preset,brand:Brand,sections?:readonly MixSection[]):TrialData{
   if(sections&&(!Array.isArray(sections)||sections.some(s=>!mixSections.includes(s))||new Set(sections).size!==sections.length))throw Error("Invalid starter sections");
@@ -67,7 +68,7 @@ export function validateProject(input:unknown):WorkspaceProject{
   if(!presetIds.includes(p.preset)||typeof p.id!=='string'||!p.id||p.id.length>120||!Number.isSafeInteger(p.updated)||p.updated<0)throw new Error('Invalid project metadata');
   if(p.projectName!==undefined&&(typeof p.projectName!=='string'||!p.projectName.trim()||p.projectName.length>100))throw new Error('Invalid project name');
   if(p.archived!==undefined&&typeof p.archived!=='boolean')throw new Error('Invalid archive status');
-  const data=validateTrial(p.data);const result:WorkspaceProject={id:p.id,preset:p.preset,brand:validateBrand(p.brand),data,updated:p.updated,...(p.projectName!==undefined?{projectName:p.projectName.trim()}:{}),...(p.archived!==undefined?{archived:p.archived}:{}),exportOptions:validateOptions(p.exportOptions),...(p.site!==undefined?{site:validateSite(p.site,data)}:{}),...(p.media!==undefined?{media:MediaSchema.parse(p.media)}:{}),...(p.fonts!==undefined?{fonts:FontLibrarySchema.parse(p.fonts)}:{}),...(p.paragraphStyles!==undefined?{paragraphStyles:ParagraphStylesSchema.parse(p.paragraphStyles)}:{})};
+  const data=validateTrial(p.data);const result:WorkspaceProject={id:p.id,preset:p.preset,brand:validateBrand(p.brand),data,updated:p.updated,...(p.locale!==undefined?{locale:PageLocaleSchema.parse(p.locale)}:{}),...(p.projectName!==undefined?{projectName:p.projectName.trim()}:{}),...(p.archived!==undefined?{archived:p.archived}:{}),exportOptions:validateOptions(p.exportOptions),...(p.site!==undefined?{site:validateSite(p.site,data)}:{}),...(p.media!==undefined?{media:MediaSchema.parse(p.media)}:{}),...(p.fonts!==undefined?{fonts:FontLibrarySchema.parse(p.fonts)}:{}),...(p.paragraphStyles!==undefined?{paragraphStyles:ParagraphStylesSchema.parse(p.paragraphStyles)}:{})};
   const ids=new Set((result.media??[]).map(a=>a.id));for(const d of [...pageList(result).map(p=>p.data),siteOf(result).layout])for(const b of walkTrial(d.content))if(b.type==='Image'&&b.props.assetId&&!ids.has(b.props.assetId))throw new Error('Image references missing media');for(const page of pageList(result))for(const id of pageSurfaceAssetIds(page.surface))if(!ids.has(id))throw new Error('Page background references missing media');const fontIds=new Set((result.fonts??[]).map(a=>a.id));for(const d of [...pageList(result).map(p=>p.data),siteOf(result).layout])for(const b of walkTrial(d.content))for(const id of fontReferences(b.props.design))if(!fontIds.has(id))throw Error("Text references missing custom font");if(p.sectionLinks!==undefined)result.sectionLinks=validateLinks(p.sectionLinks,result);return result;
 }
 export function validateProjects(input:unknown):WorkspaceProject[]{

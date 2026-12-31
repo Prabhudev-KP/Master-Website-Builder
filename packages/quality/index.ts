@@ -1,8 +1,9 @@
+import {canonicalUrl,sitemapXml} from '../schema/seo.ts';
 import {gzipSync,strToU8} from 'fflate';
 import {assetPath} from '../media/index.ts';
 import {fontReferences,fontPath,pageSurfaceAssetIds,resolvePalette,safeTextLink} from '../design/index.ts';
 import {visibleProject,type Project} from '../schema/index.ts';
-export type AuditIssue={level:'error'|'warning';area:'Links & assets'|'Accessibility'|'Security'|'Performance';message:string;page?:string};
+export type AuditIssue={level:'error'|'warning';area:'Links & assets'|'Accessibility'|'Security'|'Performance'|'SEO';message:string;page?:string};
 export type BuildFiles={files:Map<string,string>;binaryFiles:Map<string,Uint8Array>};
 export const budgets={compressedJs:100*1024,compressedCss:100*1024,pageHtml:200*1024,siteMedia:5*1024*1024} as const;
 const base='https://mwb.invalid/site/';
@@ -16,6 +17,10 @@ export function auditBuild(p:Project,build:BuildFiles){
  const all=new Set([...build.files.keys(),...build.binaryFiles.keys()]);
  const pages=p.pages.map(page=>({page,path:page.path==='/'?'index.html':page.path.slice(1)+'/index.html'}));
  const ids=new Map<string,Set<string>>();
+ const titleCounts=new Map<string,number>(),descriptionCounts=new Map<string,number>();
+ const normalized=(s:string)=>s.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+ for(const {page} of pages){const t=normalized(page.title),d=normalized(page.description??'');titleCounts.set(t,(titleCounts.get(t)??0)+1);if(d)descriptionCounts.set(d,(descriptionCounts.get(d)??0)+1);}
+ if(p.siteOrigin){if(build.files.get('sitemap.xml')!==sitemapXml(p.siteOrigin,p.pages))add('error','SEO','Missing or incorrect sitemap.xml.');if(build.files.get('robots.txt')!=='User-agent: *\nSitemap: '+p.siteOrigin+'/sitemap.xml\n')add('error','SEO','Missing or incorrect robots sitemap pointer.');}else if(build.files.has('sitemap.xml')||build.files.has('robots.txt'))add('error','SEO','Unexpected sitemap files without a configured origin.');
  for(const {page,path} of pages){
   const html=build.files.get(path);if(html===undefined){add('error','Links & assets','Missing generated page file.',page.path);continue;}
   const elements=tags(html),seen=new Set<string>();
@@ -26,7 +31,12 @@ export function auditBuild(p:Project,build:BuildFiles){
   if(elements.filter(x=>x.tag==='main').length!==1)add('warning','Accessibility','Expected one main landmark.',page.path);
   const headingLevels=elements.filter(x=>/^h[1-6]$/.test(x.tag)).map(x=>Number(x.tag.slice(1)));
   if(headingLevels.some((v,i)=>i>0&&v>headingLevels[i-1]!+1))add('warning','Accessibility','Review skipped heading levels.',page.path);
-  if(!page.description?.trim())add('warning','Accessibility','Add a page description in Pages & layout (also useful for search).',page.path);
+  if(!page.description?.trim())add('warning','SEO','Add a page description in Pages & layout.',page.path);
+  if((titleCounts.get(normalized(page.title))??0)>1)add('warning','SEO','Duplicate page title. Write a distinct title.',page.path);
+  if((descriptionCounts.get(normalized(page.description??''))??0)>1)add('warning','SEO','Duplicate page description. Write a distinct description.',page.path);
+  if(elements.find(x=>x.tag==='html')?.attrs.lang!==(page.locale??p.locale))add('error','SEO','Incorrect HTML language attribute.',page.path);
+  const canonicals=elements.filter(x=>x.tag==='link'&&x.attrs.rel==='canonical');
+  if(p.siteOrigin?canonicals.length!==1||canonicals[0]?.attrs.href!==canonicalUrl(p.siteOrigin,page.path):canonicals.length>0)add('error','SEO','Incorrect canonical URL.',page.path);
   for(const {tag,attrs} of elements){
    if(tag==='img'&&(!Object.hasOwn(attrs,'alt')||!attrs.width||!attrs.height))add('warning','Accessibility','Image lacks alternative text attribute or intrinsic dimensions.',page.path);
    if(Object.keys(attrs).some(k=>k.startsWith('on'))||Object.hasOwn(attrs,'style')||['iframe','object','embed'].includes(tag))add('error','Security','Unexpected inline handler, style or embedded resource.',page.path);
@@ -40,6 +50,7 @@ export function auditBuild(p:Project,build:BuildFiles){
    const resource=tag==='img'||tag==='script'||tag==='link';
    const ref=tag==='img'||tag==='script'?attrs.src:tag==='a'||tag==='link'?attrs.href:undefined;
    if(ref===undefined)continue;
+   if(tag==='link'&&attrs.rel==='canonical'&&p.siteOrigin&&ref===canonicalUrl(p.siteOrigin,page.path))continue;
    if(!resource&&ref.startsWith('mailto:'))continue;
    if(tag==='a'&&attrs['data-text-link']==='true'&&approvedExternal.has(ref)&&safeTextLink.safeParse(ref).success)continue;
    try{

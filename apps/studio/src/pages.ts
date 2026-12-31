@@ -1,10 +1,11 @@
+import {PageLocaleSchema,SiteOriginSchema,type PageLocale} from '../../../packages/schema/seo.ts';
 import {PageSurfaceSchema,type PageSurface} from '../../../packages/design/index.ts';
 import {validateTrial,walkTrial} from './trial.ts';
 import type {TrialData} from './trial.ts';
 import type {WorkspaceProject} from './projects.ts';
-export type PageMeta={id:string;path:string;title:string;description:string;surface?:PageSurface};
+export type PageMeta={id:string;path:string;title:string;description:string;locale?:PageLocale;surface?:PageSurface};
 export type WorkspacePage=PageMeta & {data:TrialData};
-export type SitePages={home:PageMeta;pages:WorkspacePage[];layout:TrialData};
+export type SitePages={home:PageMeta;pages:WorkspacePage[];layout:TrialData;origin?:string};
 export const emptyData=():TrialData=>({root:{props:{title:'Page'}},content:[]});
 export const pageId=()=> 'page-'+crypto.randomUUID();
 export const routeValid=(s:string)=>s.length<=180&&/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/.test(s)&&!s.startsWith('/assets/')&&s!=='/assets';
@@ -17,7 +18,7 @@ export function validateSite(value:unknown,homeData:TrialData):SitePages{
   const s=value as SitePages;
   function meta(m:PageMeta,home=false):PageMeta{
     if(!m||typeof m.id!=='string'||!/^[a-z][a-z0-9_-]{0,63}$/.test(m.id)||typeof m.path!=='string'||!routeValid(m.path)||(home?m.id!=='home'||m.path!=='/':m.id==='home'||m.id==='layout'||m.path==='/')||typeof m.title!=='string'||!m.title.trim()||m.title.length>120||typeof m.description!=='string'||m.description.length>320)throw new Error('Invalid page name, URL or SEO description');
-    return {id:m.id,path:m.path,title:m.title,description:m.description,...(m.surface!==undefined?{surface:PageSurfaceSchema.parse(m.surface)}:{})};
+    return {id:m.id,path:m.path,title:m.title,description:m.description,...(m.locale!==undefined?{locale:PageLocaleSchema.parse(m.locale)}:{}),...(m.surface!==undefined?{surface:PageSurfaceSchema.parse(m.surface)}:{})};
   }
   if(!Array.isArray(s.pages)||s.pages.length>49)throw new Error('Maximum 50 pages per project.');
   const home=meta(s.home,true),pages=s.pages.map(p=>({...meta(p),data:validateTrial(p.data)}));
@@ -27,7 +28,7 @@ export function validateSite(value:unknown,homeData:TrialData):SitePages{
   const ids=new Set([home,...pages].map(p=>p.id));
   function check(data:TrialData){for(const n of walkTrial(data.content)){if((n.type==='NavItem'||n.type==='CTA')&&n.props.target?.startsWith('page:')&&!ids.has(n.props.target.slice(5)))throw new Error('Navigation points to a missing page.');}}
   [homeData,...pages.map(p=>p.data),layout].forEach(check);
-  return {home,pages,layout};
+  return {home,pages,layout,...(s.origin!==undefined?{origin:SiteOriginSchema.parse(s.origin)}:{})};
 }
 export function setPageData(p:WorkspaceProject,id:string,data:TrialData):WorkspaceProject{
   const s=siteOf(p);

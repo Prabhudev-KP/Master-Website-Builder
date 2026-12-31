@@ -728,7 +728,7 @@ test('v0.0.34 individual backgrounds and responsive layout reach generated websi
  const {newProject}=await import('../apps/studio/src/projects.ts');const {defaultBrand}=await import('../apps/studio/src/branding.ts');const {toPortable}=await import('../apps/studio/src/portable.ts');const {siteOf,emptyData}=await import('../apps/studio/src/pages.ts');
  const draft=newProject('blank',defaultBrand);draft.data.content=[{type:'Paragraph',props:{id:'intro',text:'Page text'}}];const site=siteOf(draft);site.pages.push({id:'page-other',path:'/other',title:'Other page',description:'',data:emptyData()});draft.site=site;
  await page.getByLabel('Import project JSON').setInputFiles({name:'surface.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(toPortable(draft)))});
- const launch=page.getByRole('button',{name:'Pages & layout',exact:true});assert.equal(await launch.getAttribute('data-release-new'),['0.0.34','0.1.0'].includes(version)?version:null);await launch.click();
+ const launch=page.getByRole('button',{name:'Pages & layout',exact:true});assert.equal(await launch.getAttribute('data-release-new'),['0.0.34','0.1.0','0.1.2'].includes(version)?version:null);await launch.click();
  const panel=page.getByRole('dialog',{name:'Pages and shared layout'});await panel.locator('.page-tree button').filter({hasText:draft.brand.name}).click();
  await panel.getByText('Page background & web layout',{exact:true}).click();await panel.getByLabel('Enable individual page styling').check();await panel.getByLabel('Background mode').selectOption('solid');await panel.getByLabel('Background color',{exact:true}).fill('#dbeafe');await panel.getByLabel('Page padding (px)').fill('24');await panel.getByLabel('Page columns',{exact:true}).fill('2');
  await panel.getByLabel('Style viewport').selectOption('mobile');await panel.getByLabel('Override this viewport').check();await panel.getByLabel('Background color',{exact:true}).fill('#fef3c7');await panel.getByLabel('Page padding (px)').fill('8');await panel.getByRole('button',{name:'Save page settings'}).click();
@@ -864,5 +864,21 @@ test('M3 feature store persists local presets, resolves dependencies and prunes 
  await store.getByRole('button',{name:'Use Food enquiry 2'}).click();await page.getByPlaceholder('e.g. Copperleaf Café').fill('Local preset site');assert.ok(await page.getByLabel('Menu & prices',{exact:true}).isChecked());assert.ok(await page.getByLabel('WhatsApp enquiry').isChecked());
  await page.getByRole('button',{name:/Create & open editor/}).click();await page.getByRole('button',{name:'Review & export'}).click();await page.getByLabel('WhatsApp destination').fill('919876543210');await page.getByText('assets/message.js',{exact:true}).waitFor();await page.getByLabel('Shopping basket').uncheck();await page.getByText('assets/message.js',{exact:true}).waitFor({state:'detached'});assert.equal(await page.getByText('assets/message.js',{exact:true}).count(),0);assert.equal(await page.getByText('assets/basket.js',{exact:true}).count(),0);
  assert.equal(await page.frameLocator('iframe[title="Generated website preview"]').locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+test('M3 SEO and Kannada page routes export canonical metadata and remain narrow-width friendly',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8')),file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+ const page=await browser.newPage({viewport:{width:1600,height:1000}});page.setDefaultTimeout(15000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+ await page.getByRole('button',{name:'+ New blank project'}).click();await page.getByPlaceholder('e.g. Copperleaf Café').fill('Language site');await page.getByRole('button',{name:/Create & open editor/}).click();
+ const open=page.getByRole('button',{name:'Pages & layout',exact:true});assert.equal(await open.getAttribute('data-release-new'),version==='0.1.2'?version:null);await open.click();
+ await page.getByLabel('Page title',{exact:true}).fill('ನಮ್ಮ ಸಂಸ್ಥೆಯ ಕುರಿತು');await page.getByLabel('Page language').selectOption('kn-IN');await page.getByRole('button',{name:'Use language route'}).click();assert.match(await page.getByLabel('Page URL',{exact:true}).inputValue(),/^\/kn\//);await page.getByLabel('Page URL',{exact:true}).fill('/kn/about');
+ await page.getByLabel('SEO description').fill('ನಮ್ಮ ಸಂಸ್ಥೆಯ ಮಾಹಿತಿ');await page.getByLabel('Canonical website origin').fill('http://example.com');await page.getByRole('button',{name:'Create page',exact:true}).click();await page.getByRole('dialog',{name:'Pages and shared layout'}).getByRole('alert').waitFor();
+ await page.getByLabel('Canonical website origin').fill('https://example.com');await page.getByRole('button',{name:'Create page',exact:true}).click();await page.getByRole('dialog',{name:'Pages and shared layout'}).waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'Review & export'}).click();await page.getByLabel('Preview page').selectOption({label:'ನಮ್ಮ ಸಂಸ್ಥೆಯ ಕುರಿತು'});await page.getByText('sitemap.xml',{exact:true}).waitFor();
+ const out=page.frameLocator('iframe[title="Generated website preview"]');await out.getByRole('heading',{name:'ನಮ್ಮ ಸಂಸ್ಥೆಯ ಕುರಿತು'}).waitFor();assert.equal(await out.locator('html').getAttribute('lang'),'kn-IN');assert.equal(await out.locator('link[rel=canonical]').getAttribute('href'),'https://example.com/kn/about/');assert.equal(await out.locator('meta[name=description]').getAttribute('content'),'ನಮ್ಮ ಸಂಸ್ಥೆಯ ಮಾಹಿತಿ');
+ for(const name of ['Narrow','Mobile','Tablet','Desktop']){await page.getByRole('button',{name,exact:true}).click();assert.equal(await out.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth),true,name+' Kannada page overflow');}assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

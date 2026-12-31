@@ -1,3 +1,4 @@
+import {PageLocaleSchema,SiteOriginSchema} from './seo.ts';
 import {ParagraphStylesSchema,FontLibrarySchema,fontReferences,DrawingSchema,ChartSchema,TableSchema,PageSurfaceSchema,pageSurfaceAssetIds,ShapeSchema,DesignSelectionSchema,ComponentStyleSchema,RichTextSchema,GroupLayoutSchema,designStudioSchema,LayoutSchema,LightingSchema,MotionSchema} from '../design/index.ts';
 import { z } from 'zod';
 import {MediaSchema,imageFields} from '../media/index.ts';
@@ -49,7 +50,8 @@ export const ProjectSchema = z.strictObject({
   preset: featureId,
   catalogVersion: z.literal('1'),
   title: name,
-  locale: z.enum(['en-IN', 'en-US', 'kn-IN']),
+  locale: PageLocaleSchema,
+  siteOrigin: SiteOriginSchema.optional(),
   currency: z.enum(['INR', 'USD']),
   target: z.strictObject({ delivery: z.enum(['static','dynamic']), navigation: z.enum(['mpa','spa']), pwa: z.boolean() }),
   requested: z.array(featureId).max(100),
@@ -60,7 +62,7 @@ export const ProjectSchema = z.strictObject({
   media:MediaSchema.optional(),
   fonts:FontLibrarySchema.optional(),
   paragraphStyles:ParagraphStylesSchema.optional(),
-  pages: z.array(z.strictObject({ id, path: route, title: name, description:z.string().max(320).optional(), surface:PageSurfaceSchema.optional(), root: z.array(id).max(100) })).min(1).max(100),
+  pages: z.array(z.strictObject({ id, path: route, title: name, description:z.string().max(320).optional(), locale:PageLocaleSchema.optional(), surface:PageSurfaceSchema.optional(), root: z.array(id).max(100) })).min(1).max(100),
   shared:z.strictObject({header:id.optional(),footer:id.optional()}).optional(),
   nodes: z.record(id, block),
   collections: z.record(id, collection),

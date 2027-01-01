@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {DesignSelectionSchema} from '../../../packages/design/index.ts';
 import {catalogue} from './catalogue.ts';
 import {mixSections} from './projects.ts';
 import type {LocalPreset} from './featureStore.ts';
@@ -9,6 +10,7 @@ const id=z.string().regex(/^[a-zA-Z0-9-]{1,80}$/);
 const revisionSchema=z.strictObject({
  id,version:z.number().int().min(1).max(100),category:label,subtype:label,preset:label,
  sections:z.array(z.enum(mixSections)).max(mixSections.length),
+ theme:DesignSelectionSchema.optional(),
  options:z.strictObject({basket:z.boolean(),message:z.boolean()})
 }).superRefine((v,ctx)=>{
  if(new Set(v.sections).size!==v.sections.length||v.options.message&&!v.options.basket||v.options.basket&&!v.sections.includes('menu'))ctx.addIssue({code:'custom',message:'Invalid sections or ordering dependencies'});
@@ -49,5 +51,5 @@ export function saveCatalogueRevision(storage:Pick<Storage,'getItem'|'setItem'>,
 }
 export function cataloguePreset(row:CatalogueRevision):LocalPreset{
  const v=revisionSchema.parse(row);
- return {id:v.id+'-v'+v.version,name:v.preset,sections:[...v.sections],options:{...v.options}};
+ return {id:v.id+'-v'+v.version,name:v.preset,sections:[...v.sections],options:{...v.options},...(v.theme?{theme:structuredClone(v.theme)}:{})};
 }

@@ -1240,7 +1240,7 @@ test('catalogue admin adds a bakery subtype, opens its starter and preserves rev
   const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(12000);
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(pathToFileURL(file).href);
-  const admin=page.getByRole('button',{name:/Catalogue admin/});await admin.waitFor();assert.equal(await admin.getAttribute('data-release-new'),version==='0.3.0'?version:null);await admin.click();
+  const admin=page.getByRole('button',{name:/Catalogue admin/});await admin.waitFor();assert.equal(await admin.getAttribute('data-release-new'),['0.3.0','0.3.1'].includes(version)?version:null);await admin.click();
   await page.getByLabel('Subtype name').fill('Bakery');
   await page.getByLabel('Starter preset name').fill('Bakery storefront');
   await page.getByLabel('Menu & prices',{exact:true}).check();
@@ -1267,5 +1267,42 @@ test('catalogue admin adds a bakery subtype, opens its starter and preserves rev
   await page.getByRole('button',{name:'Review & export'}).click();
   const out=page.frameLocator('iframe[title="Generated website preview"]');await out.getByText('Masala dosa',{exact:true}).waitFor();
   assert.equal(await out.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+test('reviewed plugin registration validates manifest then creates a themed catalogue starter',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(12000);
+  const errors:string[]=[],requests:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+  await page.goto(pathToFileURL(file).href);
+  const admin=page.getByRole('button',{name:/Catalogue admin/});await admin.click();
+  const registry=page.locator('.plugin-registry');assert.equal(await registry.getAttribute('data-release-new'),version==='0.3.1'?version:null);
+  await registry.getByText('Plugin & capability registry',{exact:true}).click();
+  await registry.getByRole('button',{name:'Load example manifest'}).click();
+  const input=registry.getByLabel('Plugin manifest JSON');const example=await input.inputValue();
+  await input.fill(JSON.stringify({...JSON.parse(example),permissions:[]}));
+  await registry.getByRole('button',{name:'Validate manifest'}).click();await registry.getByRole('alert').filter({hasText:'Permissions must exactly match'}).waitFor();
+  await input.fill(example);await registry.getByRole('button',{name:'Validate manifest'}).click();
+  const register=registry.getByRole('button',{name:'Register reviewed manifest'});assert.equal(await register.isEnabled(),false);
+  await registry.getByLabel('Approve this exact manifest').check();await register.click();
+  await registry.getByText('Manifest reviewed and registered locally.').waitFor();
+  await page.reload();await admin.click();await registry.getByText('Plugin & capability registry',{exact:true}).click();
+  await registry.getByRole('button',{name:'Use Bakery starter configuration'}).click();
+  await page.getByLabel('Subtype name').fill('Plugin Bakery');await page.getByLabel('Starter preset name').fill('Plugin preset');
+  await page.getByText('Registered theme: Cozy / Warm / Snug Simple',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Add catalogue subtype'}).click();
+  await page.getByRole('button',{name:/Website catalogue/}).click();await page.getByRole('button',{name:'Use Plugin Bakery starter'}).click();
+  // Cozy is not in the initial six choices; reveal it and verify the applied theme.
+  await page.getByRole('button',{name:'Show all 29 aesthetics'}).click();
+  assert.equal(await page.getByRole('button',{name:'Cozy / Warm / Snug Simple',exact:true}).getAttribute('aria-pressed'),'true');
+  await page.getByPlaceholder('e.g. Copperleaf Café').fill('Plugin Bakery Test');
+  await page.getByRole('button',{name:/Create & open editor/}).click();
+  await page.frameLocator('iframe').getByText('Masala dosa',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Review & export'}).click();
+  const out=page.frameLocator('iframe[title="Generated website preview"]');await out.getByText('Masala dosa',{exact:true}).waitFor();
+  assert.equal(await out.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
  }finally{await browser.close();}
 });

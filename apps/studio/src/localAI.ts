@@ -23,8 +23,11 @@ async function boundedBody(response:Response,signal:AbortSignal){
  if(len!==null&&(!/^\d+$/.test(len)||Number(len)>localAIResponseLimit))throw Error('Local AI response exceeds the 256 KB limit.');
  if(!response.body)throw Error('Local AI returned no response body.');
  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let bytes=0,body='';
- try{for(;;){signal.throwIfAborted();const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>localAIResponseLimit)throw Error('Local AI response exceeds the 256 KB limit.');body+=decoder.decode(value,{stream:true});}return body+decoder.decode();}
- finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+ // Cancel the reader itself as well as fetch, so a stalled response body cannot keep the UI waiting.
+ const cancel=()=>{void reader.cancel().catch(()=>{});};
+ signal.addEventListener('abort',cancel,{once:true});
+ try{for(;;){signal.throwIfAborted();const {done,value}=await reader.read();signal.throwIfAborted();if(done)break;bytes+=value.byteLength;if(bytes>localAIResponseLimit)throw Error('Local AI response exceeds the 256 KB limit.');body+=decoder.decode(value,{stream:true});}return body+decoder.decode();}
+ finally{signal.removeEventListener('abort',cancel);cancel();reader.releaseLock();}
 }
 export type LocalAIRequest={project:WorkspaceProject;context:ReturnType<typeof buildAIContext>;format:'text'|'json';model:string;approvedBody:string;cloudDisabled:boolean;origin:string;topLevel:boolean;signal:AbortSignal};
 export async function requestLocalSuggestions(input:LocalAIRequest,fetcher:typeof fetch=fetch){

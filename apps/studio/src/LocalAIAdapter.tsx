@@ -25,7 +25,7 @@ export function LocalAIAdapter({project,context,format,saved,onResult}:{project:
   finally{if(active.current===controller){active.current=null;setBusy(false);}}
  }
  function cancel(){active.current?.abort();}
- return <section className="local-ai-panel" {...newFeature('0.2.3')} aria-label="Optional local AI adapter">
+ return <section className="local-ai-panel" {...newFeature('0.2.3','0.2.4')} aria-label="Optional local AI adapter">
  <div className="section-title"><h3>Optional local AI</h3><span className="pill">Ollama · off by default</span></div>
  <p className="muted">Use an already installed local model at <code>{localAIEndpoint}</code>. No keys, model downloads or cloud fallback. Start Ollama in local-only mode (OLLAMA_NO_CLOUD=1), then restart it. The builder cannot independently verify your server's cloud configuration.</p>
  {!local&&<p className="warning">Live connection is disabled in file, hosted and embedded previews. Open the builder through a top-level localhost development server to use it. Manual export and import remain available.</p>}
@@ -35,7 +35,7 @@ export function LocalAIAdapter({project,context,format,saved,onResult}:{project:
  <label>Exact local request<textarea aria-label="Exact local AI request" readOnly value={body} placeholder="Choose a valid model and context to inspect the exact request." spellCheck={false}/></label>
  <p className="muted">One request at a time · 2,048 output token cap · 120-second timeout · 256 KB response cap. Only the reviewed context is sent, not full project files. A successful request replaces the current suggestion input/review, not the website. Model output remains untrusted.</p>
  <label className="ai-context-check"><input type="checkbox" checked={!!body&&approved===body} disabled={!eligible||busy} onChange={e=>setApproved(e.target.checked?body:'')}/> I reviewed this exact request and approve sending it to the local server once.</label>
- <div className="inline-options"><button className="primary" disabled={!eligible||approved!==body||busy} onClick={()=>void request()} {...newFeature('0.2.3')}>Request local suggestions</button><button className="secondary" disabled={!busy} onClick={cancel}>Cancel request</button></div>
+ <div className="inline-options"><button className="primary" disabled={!eligible||approved!==body||busy} onClick={()=>void request()} {...newFeature('0.2.3','0.2.4')}>Request local suggestions</button><button className="secondary" disabled={!busy} onClick={cancel}>Cancel request</button></div>
  {busy&&<p role="status">Waiting for local model…</p>}{notice&&<p role="status" className="ai-validation-result">{notice}</p>}{error&&<p role="alert" className="warning">{error}</p>}
  </section>;
 }

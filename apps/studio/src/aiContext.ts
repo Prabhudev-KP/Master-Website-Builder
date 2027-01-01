@@ -15,9 +15,13 @@ export const textFields:Partial<Record<TrialBlock['type'],readonly string[]>>={
 // This is intentionally a conservative field-level filter, not a claim of PII detection.
 // The default does not serialize any authored text, even if a pattern does not match.
 const suspicious=/(?:@|https?:|www\.|mailto:|tel:|data:|file:|ftp:|[\\/]{2}|\b(?:password|passwd|secret|token|credential|api[ _-]?key|authorization|bearer|private[ _-]?key|session[ _-]?id|account[ _-]?number|aadhaar|aadhar|passport)\b|\b(?:sk|pk|ghp|gho|xoxb|xoxp|AKIA)[_-][\w-]+|(?:\d[\s().+-]?){7,}|[a-z\d_+=-]{24,}|\b[a-z\d.-]+\.(?:com|net|org|in|io|dev|app|local)\b|[\u0000-\u001f\u007f])/i;
-function projectedText(value:string,include:boolean){
+function projectedText(value:string,include:boolean,protectedCopy:readonly string[]){
  if(!value)return '';
- return !include||value.length>240||suspicious.test(value)?withheld:value;
+ const normalized=value.trim().toLowerCase();
+ // Known project identity and route metadata can recur in visible copy (e.g. a logo label).
+ // Withhold the entire field rather than accidentally forwarding it in optional public-copy mode.
+ const repeatsMetadata=protectedCopy.some(v=>normalized===v||(v.length>=4&&normalized.includes(v)));
+ return !include||value.length>240||suspicious.test(value)||repeatsMetadata?withheld:value;
 }
 export const suggestionStyleFields=['padding','radius','borderWidth','align','background','foreground'] as const;
 const styleTypes=new Set<TrialBlock['type']>(['Header','Hero','Menu','Dish','Paragraph','Footer','Feature','Testimonial','FAQ','CTA','Image']);
@@ -42,6 +46,7 @@ export type ContextOptions={scope:ContextScope;activePage:string;selection:strin
 export function buildAIContext(input:WorkspaceProject,options:ContextOptions){
  if(!contextScopes.includes(options.scope)||!contextGoals.includes(options.goal)||typeof options.includeCopy!=='boolean'||!/^ctx-[a-f0-9-]{36}$/.test(options.contextId))throw Error('Invalid context request.');
  const project=validateProject(input),pages=pageList(project);
+ const protectedCopy=[project.brand.name,project.brand.tagline,project.projectName,project.id,project.exportOptions?.destination,siteOf(project).origin,...pages.flatMap(p=>[p.id,p.path==='/'?undefined:p.path,p.title,p.description]),...(project.media??[]).flatMap(a=>[a.id,a.name]),...(project.fonts??[]).flatMap(a=>[a.id,a.name])].filter((v):v is string=>typeof v==='string'&&!!v.trim()).map(v=>v.trim().toLowerCase());
  const groups=[...pages.map((p,i)=>({id:p.id,alias:'page-'+(i+1),kind:i===0?'home':'page',data:p.data})),...(siteOf(project).layout.content.length?[{id:'layout',alias:'shared-layout',kind:'shared',data:siteOf(project).layout}]:[])];
  const current=groups.find(p=>p.id===options.activePage);
  if(!current)throw Error('Choose an existing page.');
@@ -56,7 +61,7 @@ export function buildAIContext(input:WorkspaceProject,options:ContextOptions){
    if(descendants&&!descendants.has(r.id))return [];
    if(++count>contextMaxNodes)throw Error('Context exceeds 250 visible components. Choose a smaller scope.');
    const b=r.block,props=b.props as Record<string,unknown>,copy:Record<string,string>={};
-   for(const field of textFields[b.type]??[]){const v=props[field];if(typeof v!=='string')continue;const value=projectedText(v,options.includeCopy);if(value===withheld)redactedFields++;copy[field]=value;}
+   for(const field of textFields[b.type]??[]){const v=props[field];if(typeof v!=='string')continue;const value=projectedText(v,options.includeCopy,protectedCopy);if(value===withheld)redactedFields++;copy[field]=value;}
    const parent=rows.findIndex(e=>r.parent!=='root'&&e.id===r.parent.slice(0,r.parent.lastIndexOf(':')));
    const alias=g.alias+'/node-'+(i+1),locked=!!b.props.locked||r.ancestorLocked;
    targets.push({alias,pageId:g.id,nodeId:r.id,type:b.type,locked});

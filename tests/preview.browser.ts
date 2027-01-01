@@ -4,6 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import type {AddressInfo} from 'node:net';
 test('standalone release preview opens offline and new style studio is interactive',async()=>{
  const {version}=JSON.parse(await readFile('package.json','utf8'));
  const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
@@ -1063,7 +1065,7 @@ test('AI context defaults to selection, redacts copy and requires approval for e
   await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:'Open sample project'}).click();
   const frame=page.frameLocator('iframe');await frame.getByText('Masala dosa',{exact:true}).click();
   await page.locator('input[name=name]:visible').first().fill('Private sample dish');await frame.getByText('Private sample dish',{exact:true}).waitFor();await page.getByText('Draft saved locally',{exact:true}).waitFor();
-  const trigger=page.getByRole('button',{name:'AI context',exact:true});assert.equal(await trigger.getAttribute('data-release-new'),['0.2.0','0.2.1','0.2.2','0.2.3'].includes(version)?version:null);await trigger.click();
+  const trigger=page.getByRole('button',{name:'AI context',exact:true});assert.equal(await trigger.getAttribute('data-release-new'),['0.2.0','0.2.1','0.2.2','0.2.3','0.2.4'].includes(version)?version:null);await trigger.click();
   const panel=page.getByRole('dialog',{name:'AI context workspace'});await panel.waitFor();assert.equal(await panel.getByLabel('Context scope').inputValue(),'selection');
   const payload=panel.getByLabel('Exact context payload');const text=await payload.inputValue();assert.match(text,/mwb-ai-context/);assert.match(text,/"type": "Dish"/);assert.doesNotMatch(text,/Private sample dish|Filter coffee|Copperleaf/);
   const approval=panel.getByLabel('I reviewed this exact context and approve sharing it manually.');const down=panel.getByRole('button',{name:'Download context'});
@@ -1174,4 +1176,58 @@ test('optional local AI requires top-level loopback and separate exact consent; 
   mode='delay';await approval.check();await request.click();await local.getByText(/Waiting for local model/).waitFor();await local.getByRole('button',{name:'Cancel request'}).click();await local.getByRole('alert').filter({hasText:'cancelled or timed out'}).waitFor();
   await panel.getByRole('button',{name:'Close',exact:true}).click();await frame.getByText('Masala dosa',{exact:true}).waitFor();assert.equal(await frame.getByText('Local proposal',{exact:true}).count(),0);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
+});
+
+test('M4 final recovery: real loopback HTTP fixture, fresh-consent retry, AI commit storage failure and backup recovery, session reset revokes and cancels',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const html=await readFile(resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html'),'utf8');
+ const studio=createServer((_req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);});
+ await new Promise<void>((ok,fail)=>{studio.once('error',fail);studio.listen(0,'127.0.0.1',ok);});
+ const origin='http://127.0.0.1:'+(studio.address() as AddressInfo).port,base=origin+'/',endpoint='http://127.0.0.1:11434/api/chat';
+ let mode:'failure'|'valid'|'stall'='failure',calls=0,actual='',stalled=false,closed=false;const sent:string[]=[];
+ const localServer=createServer(async(req,res)=>{
+  res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type');res.setHeader('Access-Control-Allow-Private-Network','true');
+  if(req.method==='OPTIONS'){res.writeHead(204).end();return;}
+  if(req.method!=='POST'||req.url!=='/api/chat'||req.headers.origin!==origin){res.writeHead(403).end();return;}
+  const chunks:Buffer[]=[];for await(const chunk of req)chunks.push(Buffer.from(chunk));actual=Buffer.concat(chunks).toString();calls++;sent.push(actual);
+  if(mode==='failure'){res.writeHead(503,{'Content-Type':'application/json'}).end('{"error":"simulated unavailable model"}');return;}
+  if(mode==='stall'){res.writeHead(200,{'Content-Type':'application/json'});res.write('{"done":');stalled=true;res.on('close',()=>{closed=true;});return;}
+  const body=JSON.parse(actual),ctx=JSON.parse(body.messages[0].content);
+  const patch={schema:'mwb-ai-suggestions',version:1,contextId:ctx.contextId,baseRevision:ctx.baseRevision,changes:[{op:'setText',node:ctx.selectedComponent,field:'name',value:'Recovered AI dosa',reason:'SESSION_REASON_BROWSER_42'}]};
+  res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({done:true,message:{role:'assistant',content:JSON.stringify(patch)}}));
+ });
+ let browser:Awaited<ReturnType<typeof chromium.launch>>|undefined;
+ try{
+  await new Promise<void>((ok,fail)=>{localServer.once('error',fail);localServer.listen(11434,'127.0.0.1',ok);});
+  browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+  const page=await browser.newPage({viewport:{width:1600,height:1000},acceptDownloads:true});page.setDefaultTimeout(15000);
+  const errors:string[]=[],unexpected:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(base)&&r.url()!==endpoint)unexpected.push(r.url());});
+  await page.goto(base);await page.getByRole('button',{name:'Open sample project'}).click();const frame=page.frameLocator('iframe');
+  await frame.getByText('Masala dosa',{exact:true}).click();await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  const trigger=page.getByRole('button',{name:'AI context',exact:true});await trigger.click();const panel=page.getByRole('dialog',{name:'AI context workspace'});
+  const local=panel.getByRole('region',{name:'Optional local AI adapter'}),model=local.getByLabel('Installed local model'),attest=local.getByLabel(/I configured my local Ollama server/),approval=local.getByLabel(/I reviewed this exact request/),request=local.getByRole('button',{name:'Request local suggestions'}),paste=panel.getByLabel('Paste AI suggestion JSON'),validate=panel.getByRole('button',{name:'Validate suggestions'});
+  await panel.getByRole('button',{name:'JSON',exact:true}).click();await model.fill('llama3.2:3b');await attest.check();await approval.check();
+  const exact=await local.getByLabel('Exact local AI request').inputValue();await request.click();await local.getByRole('alert').filter({hasText:'HTTP 503'}).waitFor();
+  assert.equal(calls,1);assert.equal(actual,exact);assert.equal(await paste.inputValue(),'');assert.ok(await request.isDisabled());assert.equal(await frame.getByText('Recovered AI dosa',{exact:true}).count(),0);
+  mode='valid';await approval.check();await request.click();await local.getByText(/Local suggestions received and checked/).waitFor();
+  const raw=await paste.inputValue();assert.match(raw,/Recovered AI dosa/);assert.equal(calls,2);assert.equal(actual,exact);assert.equal(await frame.getByText('Recovered AI dosa',{exact:true}).count(),0);
+  await validate.click();await panel.getByText('1 suggestion validated. No changes applied.',{exact:true}).waitFor();await panel.getByRole('button',{name:'Approve all changed'}).click();
+  await page.evaluate(()=>{const original=IDBObjectStore.prototype.put;Object.defineProperty(window,'restorePut',{value:()=>{IDBObjectStore.prototype.put=original;},configurable:true});IDBObjectStore.prototype.put=function(){throw new DOMException('simulated quota','QuotaExceededError');};});
+  await panel.getByRole('button',{name:'Apply 1 approved change'}).click();await panel.getByText(/1 approved change applied as one edit/).waitFor();
+  await panel.getByRole('button',{name:'Close',exact:true}).click();await frame.getByText('Recovered AI dosa',{exact:true}).waitFor();await page.getByRole('alert').filter({hasText:'Browser storage is full'}).waitFor();
+  await frame.getByText('Recovered AI dosa',{exact:true}).click();await trigger.click();assert.ok(await panel.getByRole('button',{name:'Download context'}).isDisabled());await paste.fill(raw);assert.ok(await validate.isDisabled());await panel.getByRole('button',{name:'Close',exact:true}).click();
+  const [failedBackup]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download backup',exact:true}).click()]);const backup=await readFile((await failedBackup.path())!,'utf8');
+  assert.match(backup,/Recovered AI dosa/);assert.doesNotMatch(backup,/SESSION_REASON_BROWSER_42|mwb-ai-suggestions|llama3\.2:3b|127\.0\.0\.1:11434/);
+  await page.evaluate(()=>{(window as unknown as {restorePut:()=>void}).restorePut();});await page.getByRole('button',{name:'Retry save',exact:true}).click();await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  await trigger.click();await panel.getByRole('button',{name:'JSON',exact:true}).click();
+  const ctx=JSON.parse(await panel.getByLabel('Exact context payload').inputValue());const fresh=JSON.stringify({schema:'mwb-ai-suggestions',version:1,contextId:ctx.contextId,baseRevision:ctx.baseRevision,changes:[{op:'setText',node:ctx.selectedComponent,field:'name',value:'Must not appear'}]});
+  await panel.getByLabel('I reviewed this exact context and approve sharing it manually.').check();const d=page.waitForEvent('download');await panel.getByRole('button',{name:'Download context'}).click();await d;await paste.fill(fresh);await validate.click();await panel.getByText('1 suggestion validated. No changes applied.',{exact:true}).waitFor();
+  mode='stall';await model.fill('llama3.2:3b');await attest.check();await approval.check();await request.click();await local.getByText(/Waiting for local model/).waitFor();
+  for(let i=0;i<50&&!stalled;i++)await new Promise(ok=>setTimeout(ok,50));assert.ok(stalled);
+  await panel.getByRole('button',{name:'Reset AI session'}).click();await panel.getByText(/AI session reset. Previous context approvals were revoked/).waitFor();assert.equal(await model.inputValue(),'');assert.equal(await paste.inputValue(),'');
+  for(let i=0;i<50&&!closed;i++)await new Promise(ok=>setTimeout(ok,50));assert.ok(closed,'reset closed stalled response');
+  await paste.fill(fresh);await validate.click();await panel.getByRole('alert').filter({hasText:'Unknown context'}).waitFor();await panel.getByRole('button',{name:'Close',exact:true}).click();
+  await page.reload();await page.getByRole('button',{name:/Copperleaf.*Local draft/}).click();await frame.getByText('Recovered AI dosa',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');await out.getByText('Recovered AI dosa',{exact:true}).waitFor();assert.equal(await out.getByText('Must not appear',{exact:true}).count(),0);
+  assert.equal(calls,3);for(const body of sent)assert.doesNotMatch(body,/Recovered AI dosa|Masala dosa|Copperleaf|SESSION_REASON_BROWSER_42/);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
+ }finally{await browser?.close();localServer.closeAllConnections();studio.closeAllConnections();await Promise.all([new Promise<void>(ok=>localServer.close(()=>ok())),new Promise<void>(ok=>studio.close(()=>ok()))]);}
 });

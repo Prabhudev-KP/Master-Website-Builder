@@ -1,4 +1,4 @@
-# M6 · v0.4.4 reference acceptance and deletion lifecycle — candidate
+# M6 · v0.4.4 reference acceptance and deletion lifecycle — verified
 
 ## Scope
 M6 concludes the scoped local Reference Lab (P11), not an automated website copier. v0.4.0 inert HTML/prose, v0.4.1 isolated public HTTPS worker, v0.4.2 bounded local video, v0.4.3 user-approved structural blueprint and v0.4.4 data lifecycle. Existing M3 external and M4 live model-inference gates remain deferred/unverified. No production hosting, payment, account, external provider or schema changes.
@@ -16,6 +16,6 @@ The new Clear reference session button discards locally held source text/file se
 | Deletion/recovery | Clear and switch discard stale input, even delayed file completion; report and media object URL revocation; worker cancellation; leave/reopen and reload; original workspace project unchanged and approved drafts retained; inspect backup and browser workspace storage for synthetic source markers/token |
 | Regression | Full frozen CI, static/Studio/storage/pages/design/preview, pinned M2 rollback/re-upgrade, demo; four viewport widths for reference session plus prior responsive and Kannada checks |
 
-Acceptance must be confirmed by successful CI before marking verified. URL public-network interoperability, rendered visual viewport and dynamic hidden states, real complex recordings/unsupported codecs, automatic semantic inference, network logs, physical memory erasure and general security/accessibility certification are not verified. Approval is scoped to generic original sections, not licensed-source duplication. User can manually arrange and customise components.
+Full CI passed: 169 unit tests and 61 browser journeys across seven suites. M6 5/5 scoped local releases verified. URL public-network interoperability, rendered visual viewport and dynamic hidden states, real complex recordings/unsupported codecs, automatic semantic inference, network logs, physical memory erasure and general security/accessibility certification are not verified. Approval is scoped to generic original sections, not licensed-source duplication. User can manually arrange and customise components.
 
 Rollback v0.4.3: back up workspace/library as usual; no persisted reference state or changes to format. Independent approved drafts can be opened in v0.4.3. M7 must not start a hosted service or live transaction until user explicitly approves provider, region, security/ownership, budget, operational recovery and payment sandbox decisions.

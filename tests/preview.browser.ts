@@ -933,3 +933,123 @@ test('staging handoff is opt-in, shows file review and downloads a preview-only 
  const {unzipSync,strFromU8}=await import('fflate');const zip=unzipSync(await readFile((await artifact.path())!));assert.ok(zip['site/index.html']);assert.equal(JSON.parse(strFromU8(zip['staging-manifest.json']!)).branch,'mwb-staging');assert.deepEqual(external,[]);
  }finally{await browser.close();}
 });
+
+
+ 
+// M3 acceptance preparation: exercise the new-project path rather than the prebuilt sample.
+test('M3 pilot precheck: new restaurant, optional takeaway, and clean static export',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000},acceptDownloads:true});page.setDefaultTimeout(15000);
+  const errors:string[]=[],requests:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+  await page.goto(pathToFileURL(file).href);
+  await page.locator('.template-card').filter({hasText:'Food & Hospitality'}).click();
+  await page.getByPlaceholder('e.g. Copperleaf Café').fill('Pilot restaurant');
+  await page.getByPlaceholder('A short line that describes your brand').fill('Fresh food daily');
+  await page.getByRole('button',{name:/Create & open editor/}).click();
+  const frame=page.frameLocator('iframe');
+  await frame.getByText('Masala dosa',{exact:true}).click();
+  await page.locator('input[name=name]:visible').first().fill('Pilot dosa');
+  await frame.getByText('Pilot dosa',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Media library'}).click();
+  const media=page.getByRole('dialog',{name:'Media library'});
+  const image=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=48;const x=c.getContext('2d')!;x.fillStyle='#9c5522';x.fillRect(0,0,64,48);return c.toDataURL('image/png').split(',')[1]!;}),'base64');
+  await media.getByLabel('Upload image').setInputFiles({name:'pilot-dish.png',mimeType:'image/png',buffer:image});
+  await media.getByLabel('Alternative text').fill('Illustration of the pilot dish');
+  await media.getByRole('button',{name:'Add image to page'}).click();
+  await frame.getByAltText('Illustration of the pilot dish').waitFor();
+  await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  await page.reload();await page.getByRole('button',{name:/Pilot restaurant.*Local draft/}).click();
+  await frame.getByText('Pilot dosa',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Review & export'}).click();
+  const out=page.frameLocator('iframe[title="Generated website preview"]');
+  await page.getByLabel('Shopping basket').uncheck();
+  await out.getByAltText('Illustration of the pilot dish').waitFor();
+  assert.equal(await out.locator('[data-basket]').count(),0);
+  await page.getByRole('button',{name:'Mobile',exact:true}).click();
+  await out.getByText('Pilot dosa',{exact:true}).waitFor();
+  assert.equal(await out.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await page.getByLabel('WhatsApp enquiry').check();
+  await page.getByLabel('WhatsApp destination').fill('15550100100');
+  await out.getByRole('button',{name:'Add Pilot dosa'}).click();
+  await out.getByRole('button',{name:'Add Pilot dosa'}).click();
+  assert.match(await out.locator('[data-total]').innerText(),/240\.00/);
+  const {unzipSync,strFromU8}=await import('fflate');
+  const download=async()=>{const pending=page.waitForEvent('download');await page.getByRole('button',{name:/Download website ZIP/}).click();const d=await pending;return unzipSync(await readFile((await d.path())!));};
+  const withOrder=await download();
+  assert.ok(withOrder['assets/basket.js']);assert.ok(withOrder['assets/message.js']);
+  await page.getByLabel('Shopping basket').uncheck();
+  await out.getByText('Pilot dosa',{exact:true}).waitFor();
+  await out.getByRole('button',{name:'Add Pilot dosa'}).waitFor({state:'detached'});
+  const withoutOrder=await download();
+  assert.ok(withoutOrder['index.html']);assert.match(strFromU8(withoutOrder['index.html']!),/Pilot dosa/);
+  assert.match(strFromU8(withoutOrder['index.html']!),/Illustration of the pilot dish/);
+  assert.equal(Object.keys(withoutOrder).some(p=>p.endsWith('.js')),false);
+  assert.doesNotMatch(strFromU8(withoutOrder['index.html']!),/15550100100|data-basket|wa\.me/);
+  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+test('M3 pilot precheck: new portfolio, local imagery, independent routes, clean-context source restore',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000},acceptDownloads:true});page.setDefaultTimeout(15000);
+  const errors:string[]=[],requests:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+  await page.goto(pathToFileURL(file).href);
+  await page.locator('.template-card').filter({hasText:'Portfolio'}).click();
+  await page.getByPlaceholder('e.g. Copperleaf Café').fill('Pilot design studio');
+  await page.getByPlaceholder('A short line that describes your brand').fill('Original visual work');
+  await page.getByLabel('accent color').fill('#176747');
+  await page.getByRole('button',{name:/Create & open editor/}).click();
+  const frame=page.frameLocator('iframe');
+  await frame.getByText('Original visual work',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Media library'}).click();
+  const media=page.getByRole('dialog',{name:'Media library'});
+  const image=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=72;c.height=48;const x=c.getContext('2d')!;x.fillStyle='#176747';x.fillRect(0,0,72,48);return c.toDataURL('image/png').split(',')[1]!;}),'base64');
+  await media.getByLabel('Upload image').setInputFiles({name:'pilot-portfolio.png',mimeType:'image/png',buffer:image});
+  await media.getByLabel('Alternative text').fill('Original pilot portfolio artwork');
+  await media.getByRole('button',{name:'Add image to page'}).click();
+  await frame.getByAltText('Original pilot portfolio artwork').waitFor();
+  await page.getByRole('button',{name:'Pages & layout'}).click();
+  await page.getByLabel('Page type').selectOption('article');
+  await page.getByLabel('Page title',{exact:true}).fill('Pilot journal');
+  await page.getByLabel('SEO description').fill('Original photography journal.');
+  await page.getByRole('button',{name:'Create article'}).click();
+  await frame.getByRole('heading',{name:'Pilot journal'}).waitFor();
+  await page.getByRole('button',{name:'Pages & layout'}).click();
+  await page.getByRole('button',{name:'Enable shared header & footer'}).click();
+  await page.getByRole('button',{name:'Pages & layout'}).click();
+  await page.getByRole('button',{name:'Detach shared layout',exact:true}).click();
+  await page.getByRole('button',{name:'Confirm detach layout'}).click();
+  assert.equal(await page.getByLabel('Active page').locator('option').count(),2);
+  await page.getByRole('button',{name:'↶ Undo',exact:true}).click();
+  assert.equal(await page.getByLabel('Active page').locator('option').count(),3);
+  await page.getByRole('button',{name:'Review & export'}).click();
+  await page.getByLabel('Preview page').selectOption('home');
+  const out=page.frameLocator('iframe[title="Generated website preview"]');
+  await out.getByAltText('Original pilot portfolio artwork').waitFor();
+  await out.getByRole('link',{name:'Read article: Pilot journal'}).click();
+  await out.getByRole('heading',{name:'Pilot journal',exact:true}).waitFor();
+  assert.equal(await out.locator('meta[name=description]').getAttribute('content'),'Original photography journal.');
+  const {unzipSync}=await import('fflate');
+  const d=page.waitForEvent('download');await page.getByRole('button',{name:/Download website ZIP/}).click();const site=await d;
+  const zip=unzipSync(await readFile((await site.path())!));
+  assert.ok(zip['blog/pilot-journal/index.html']);assert.equal(Object.keys(zip).some(p=>p.endsWith('.js')),false);
+  const backup=page.waitForEvent('download');await page.getByRole('button',{name:'Download editable source ZIP'}).click();const source=await backup;
+  const bytes=await readFile((await source.path())!);
+  const clean=await browser.newPage({viewport:{width:1600,height:1000}});
+  clean.setDefaultTimeout(15000);clean.on('pageerror',e=>errors.push(e.message));clean.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+  await clean.goto(pathToFileURL(file).href);
+  await clean.getByLabel('Import source ZIP').setInputFiles({name:'pilot-source.zip',mimeType:'application/zip',buffer:bytes});
+  await clean.getByRole('button',{name:'Review & export'}).click();
+  const restored=clean.frameLocator('iframe[title="Generated website preview"]');
+  await restored.getByAltText('Original pilot portfolio artwork').waitFor();
+  await restored.getByRole('link',{name:'Read article: Pilot journal'}).click();
+  await restored.getByRole('heading',{name:'Pilot journal',exact:true}).waitFor();
+  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

@@ -1,0 +1,53 @@
+import {useEffect,useRef,useState} from 'react';
+import {fixturePrincipals,membershipRole,roleAllows,roleLabels,tenantAccess,tenantActions,tenantOriginAllowed,tenantRoles,type Principal,type TenantAction} from '../../../packages/tenant/policy.ts';
+import type {DraftSummary,TenantDraft,TenantRecovery} from '../../../packages/tenant/policy.ts';
+import {portfolio} from '../../../fixtures/projects.ts';
+import {newFeature} from './releasePreview.ts';
+import {download} from './ExportPanel.tsx';
+import {readDraft,readDrafts,readPrincipal,readRecovery,tenantRequest} from './tenantClient.ts';
+const mark=()=>newFeature('0.5.0');
+const actionLabels:Record<TenantAction,string>={'draft:list':'List drafts','draft:read':'Read draft','draft:create':'Create draft','draft:update':'Update draft','recovery:export':'Export recovery','recovery:restore':'Restore copies'};
+export function TenantLab(){
+ const [actor,setActor]=useState('alpha-editor'),[target,setTarget]=useState('alpha'),[action,setAction]=useState<TenantAction>('draft:read'),[decision,setDecision]=useState('');
+ const [token,setToken]=useState(''),[principal,setPrincipal]=useState<Principal|null>(null),[tenant,setTenant]=useState('alpha'),[drafts,setDrafts]=useState<DraftSummary[]>([]),[selected,setSelected]=useState(''),[draft,setDraft]=useState<TenantDraft|null>(null),[title,setTitle]=useState(''),[recovery,setRecovery]=useState<TenantRecovery|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState('');
+ const active=useRef<AbortController|null>(null),local=tenantOriginAllowed(window.location.origin,window.top===window);
+ useEffect(()=>()=>{active.current?.abort();active.current=null;},[]);
+ function clearData(){setDrafts([]);setSelected('');setDraft(null);setTitle('');setRecovery(null);setStatus('');setError('');}
+ function clearSession(){active.current?.abort();active.current=null;setToken('');setPrincipal(null);setBusy(false);clearData();}
+ async function run(operation:(signal:AbortSignal)=>Promise<void>){
+  if(active.current)return;const controller=new AbortController();active.current=controller;setError('');setStatus('');setBusy(true);
+  try{await operation(controller.signal);}catch(e){if(active.current===controller&&!controller.signal.aborted)setError(e instanceof Error?e.message:'Local fixture operation failed.');}
+  finally{if(active.current===controller){active.current=null;setBusy(false);}}
+ }
+ const route='/v1/tenants/'+tenant;
+ const request=(path:string,method:'GET'|'POST'|'PUT',signal:AbortSignal,body?:unknown)=>tenantRequest(path,token,method,signal,body);
+ function applyDraft(value:unknown){const next=readDraft(value);setDraft(next);setTitle(next.title);setSelected(next.id);setDrafts(prev=>[next,...prev.filter(p=>p.id!==next.id)].map(({id,title,revision,updatedAt})=>({id,title,revision,updatedAt})));}
+ return <section className="tenant-lab reference-lab" {...mark()}>
+ <header className="reference-heading"><div><h1>Tenant access lab</h1><p className="muted">Test isolated project access and private recovery before any hosted deployment.</p></div><span className="pill">v0.5.0 · Local fixture</span></header>
+ <div className="tenant-notice"><strong>Test environment only</strong><p>Offline checks illustrate the policy. The optional loopback worker enforces it on a server using temporary test identities and private in-memory SQLite. No hosted account, real customer data, payment or production authentication. Your current projects stay separate.</p></div>
+ <section className="reference-card tenant-matrix" {...mark()}><h2>Tenant permissions</h2><div className="tenant-table-wrap"><table><thead><tr><th>Operation</th>{tenantRoles.map(r=><th key={r}>{roleLabels[r]}</th>)}</tr></thead><tbody>{tenantActions.map(a=><tr key={a}><th>{actionLabels[a]}</th>{tenantRoles.map(r=><td key={r}><span className={roleAllows(r,a)?'tenant-allowed':'tenant-denied'}>{roleAllows(r,a)?'Allowed':'Denied'}</span></td>)}</tr>)}</tbody></table></div><small className="muted">Platform or catalogue administration alone grants no private tenant access. Publisher is review-only; site operation and actual publication are later releases.</small></section>
+ <div className="reference-grid tenant-panels">
+ <section className="reference-card" {...mark()}><h2>Offline policy check</h2><p className="muted">Choose synthetic identities and target workspaces to see expected access decisions. This does not authenticate anyone or read real data.</p>
+ <label>Fixture identity<select aria-label="Fixture identity" value={actor} onChange={e=>{setActor(e.target.value);setDecision('');}}>{fixturePrincipals.map(p=><option key={p.id} value={p.id}>{p.id}</option>)}</select></label>
+ <label>Target tenant<select aria-label="Fixture target tenant" value={target} onChange={e=>{setTarget(e.target.value);setDecision('');}}><option value="alpha">Alpha workshop</option><option value="beta">Beta workspace</option></select></label>
+ <label>Operation<select aria-label="Fixture operation" value={action} onChange={e=>{setAction(e.target.value as TenantAction);setDecision('');}}>{tenantActions.map(a=><option key={a} value={a}>{actionLabels[a]}</option>)}</select></label>
+ <button className="primary" onClick={()=>{const p=fixturePrincipals.find(p=>p.id===actor)!;const result=tenantAccess(p,target,action);setDecision(result==='allowed'?'Allowed — explicit tenant role permits this operation.':result==='not-found'?'Denied — no membership in this tenant.':'Denied — the tenant role does not permit this operation.');}}>Check access</button>
+ {decision&&<p className={decision.startsWith('Allowed')?'tenant-result allowed':'tenant-result denied'} role="status">{decision}</p>}
+ </section>
+ <section className="reference-card" {...mark()}><h2>Local server session</h2>
+ {!local?<div className="reference-url-notice"><strong>Offline preview</strong><p>Live test requests are disabled here. Run <code>pnpm dev</code> and <code>pnpm tenant:worker</code> in separate terminals, then open the local builder on port 5173.</p></div>:<p className="muted">Start <code>pnpm tenant:worker</code> and paste one temporary synthetic token printed in your terminal. Do not enter a real account credential.</p>}
+ <label>Temporary test token<input type="password" aria-label="Tenant session token" autoComplete="off" maxLength={64} disabled={!local||busy||!!principal} value={token} onChange={e=>setToken(e.target.value.trim())}/></label>
+ <div className="home-actions"><button className="primary" disabled={!local||busy||!!principal||!/^[a-f0-9]{64}$/.test(token)} onClick={()=>void run(async signal=>{const p=readPrincipal(await request('/v1/session','GET',signal));signal.throwIfAborted();setPrincipal(p);setStatus('Connected to local test identity.');})}>Connect test session</button><button className="secondary" onClick={clearSession}>Clear local session</button></div>
+ {principal&&<><p className="reference-provenance"><strong>{principal.id}</strong><small>{principal.memberships.map(m=>m.tenantId+' · '+roleLabels[m.role]).join(', ')||'No tenant membership'}</small></p>
+ <label>Request tenant<select aria-label="Request tenant" value={tenant} disabled={busy} onChange={e=>{setTenant(e.target.value);clearData();}}><option value="alpha">Alpha workshop</option><option value="beta">Beta workspace</option></select></label>
+ <small className="muted">Your membership: {membershipRole(principal,tenant)??'none'}. The server decides each request, including denied attempts.</small>
+ <div className="home-actions"><button className="secondary" disabled={busy} onClick={()=>void run(async signal=>{const list=readDrafts(await request(route+'/drafts','GET',signal));signal.throwIfAborted();setDrafts(list);setSelected('');setDraft(null);setTitle('');setStatus(list.length+' protected drafts listed.');})}>List protected drafts</button><button className="secondary" disabled={busy} onClick={()=>void run(async signal=>{const value=await request(route+'/drafts','POST',signal,{project:{...portfolio,title:'Original synthetic draft'}});signal.throwIfAborted();applyDraft(value);setStatus('Synthetic draft created in this tenant.');})}>Create sample draft</button></div>
+ {drafts.length>0&&<><label>Draft<select aria-label="Protected draft" value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setDraft(null);setTitle('');}}><option value="">Choose a protected draft</option>{drafts.map(d=><option key={d.id} value={d.id}>{d.title} · revision {d.revision}</option>)}</select></label><button className="secondary" disabled={!selected||busy} onClick={()=>void run(async signal=>{const value=await request(route+'/drafts/'+selected,'GET',signal);signal.throwIfAborted();applyDraft(value);setStatus('Protected draft loaded.');})}>Read selected draft</button></>}
+ {draft&&<><label>Draft title<input aria-label="Protected draft title" value={title} maxLength={120} disabled={busy} onChange={e=>setTitle(e.target.value)}/></label><button className="secondary" disabled={busy||!title.trim()} onClick={()=>void run(async signal=>{const value=await request(route+'/drafts/'+draft.id,'PUT',signal,{expectedRevision:draft.revision,project:{...draft.project,title:title.trim()}});signal.throwIfAborted();applyDraft(value);setStatus('Draft revision saved.');})}>Save new revision</button></>}
+ <div className="home-actions"><button className="secondary" disabled={busy} onClick={()=>void run(async signal=>{const value=readRecovery(await request(route+'/recovery','GET',signal),tenant);signal.throwIfAborted();setRecovery(value);setStatus('Private recovery bundle prepared: '+value.projects.length+' draft(s).');})}>Prepare recovery bundle</button>
+ {recovery&&<><button className="secondary" disabled={busy} onClick={()=>download('mwb-'+tenant+'-test-recovery.json',JSON.stringify(recovery,null,2),'application/json')}>Download test recovery</button><button className="secondary" disabled={busy} onClick={()=>void run(async signal=>{const restored=readDrafts(await request(route+'/recovery/restore','POST',signal,{bundle:recovery}));signal.throwIfAborted();setRecovery(null);setDrafts([]);setSelected('');setDraft(null);setStatus(restored.length+' independent recovery copies created.');})}>Restore recovery copies</button></>}</div>
+ <button className="secondary" disabled={busy} onClick={()=>void run(async signal=>{await request('/v1/session/logout','POST',signal);clearSession();})}>Revoke test session</button></>}
+ {busy&&<p role="status">Contacting local worker…</p>}{status&&<p role="status" className="tenant-result allowed">{status}</p>}{error&&<p role="alert" className="warning">{error}</p>}
+ </section>
+ </div></section>;
+}

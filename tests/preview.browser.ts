@@ -1636,3 +1636,37 @@ test('Reference session clears mode changes, stale file reads, report URLs and r
   for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:850});assert.ok(await page.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth),'Reference session width '+width);}
  }finally{await browser.close();}
 });
+
+test('Tenant access lab shows original offline policy matrix and enforces real local fixture sessions',async()=>{
+ const {TenantStore}=await import('../packages/tenant/store.ts');
+ const {TenantSessions}=await import('../packages/tenant/sessions.ts');
+ const {fixturePrincipals,tenantPort}=await import('../packages/tenant/policy.ts');
+ const {createTenantWorker}=await import('../packages/tenant/worker.ts');
+ const {portfolio,cafe}=await import('../fixtures/projects.ts');
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html'),bytes=await readFile(file);
+ const store=new TenantStore(),sessions=new TenantSessions(fixturePrincipals),editorToken=sessions.issue('alpha-editor'),ownerToken=sessions.issue('alpha-owner');
+ store.create(fixturePrincipals[0]!,'alpha',{...portfolio,title:'Alpha fixture'});store.create(fixturePrincipals[4]!,'beta',{...cafe,title:'Beta private fixture'});
+ const worker=createTenantWorker(store,sessions),studio=createServer((_req,res)=>{res.writeHead(200,{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'});res.end(bytes);});
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  await new Promise<void>((ok,fail)=>{worker.once('error',fail);worker.listen(tenantPort,'127.0.0.1',ok);});await new Promise<void>((ok,fail)=>{studio.once('error',fail);studio.listen(5173,'127.0.0.1',ok);});
+  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.setDefaultTimeout(15000);const requests:string[]=[],errors:string[]=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:/Tenant access lab/}).click();await page.getByRole('heading',{name:'Tenant access lab'}).waitFor();
+  if(version==='0.5.0')assert.equal(await page.getByRole('button',{name:/Tenant access lab/}).getAttribute('data-release-new'),version);
+  await page.getByRole('button',{name:'Check access'}).click();await page.getByText(/Allowed — explicit tenant role/).waitFor();await page.getByLabel('Fixture target tenant').selectOption('beta');await page.getByRole('button',{name:'Check access'}).click();await page.getByText(/Denied — no membership/).waitFor();
+  await page.getByLabel('Fixture target tenant').selectOption('alpha');await page.getByLabel('Fixture operation').selectOption('recovery:export');await page.getByRole('button',{name:'Check access'}).click();await page.getByText(/Denied — the tenant role/).waitFor();assert.equal(await page.getByRole('button',{name:'Connect test session'}).isDisabled(),true);assert.equal(requests.length,0);
+  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:850});assert.ok(await page.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth),'Tenant lab width '+width);}
+  await page.goto('http://127.0.0.1:5173/');await page.getByRole('button',{name:/Tenant access lab/}).click();
+  async function connect(token:string){await page.getByLabel('Tenant session token').fill(token);await page.getByRole('button',{name:'Connect test session'}).click();await page.getByText('Connected to local test identity.',{exact:true}).waitFor();}
+  await connect(editorToken);await page.getByRole('button',{name:'List protected drafts'}).click();await page.getByText('1 protected drafts listed.',{exact:true}).waitFor();
+  await page.getByLabel('Request tenant').selectOption('beta');await page.getByRole('button',{name:'List protected drafts'}).click();await page.getByRole('alert').filter({hasText:'404'}).waitFor();assert.equal(await page.getByText('Beta private fixture',{exact:true}).count(),0);
+  await page.getByLabel('Request tenant').selectOption('alpha');await page.getByRole('button',{name:'Prepare recovery bundle'}).click();await page.getByRole('alert').filter({hasText:'403'}).waitFor();
+  await page.getByRole('button',{name:'Create sample draft'}).click();await page.getByText('Synthetic draft created in this tenant.',{exact:true}).waitFor();await page.getByLabel('Protected draft title').fill('Alpha edited synthetic');await page.getByRole('button',{name:'Save new revision'}).click();await page.getByText('Draft revision saved.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Clear local session'}).click();assert.equal(await page.getByLabel('Tenant session token').inputValue(),'');await connect(ownerToken);await page.getByRole('button',{name:'Prepare recovery bundle'}).click();await page.getByText(/Private recovery bundle prepared: 2 draft/).waitFor();
+  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download test recovery'}).click();const json=await readFile((await (await downloaded).path())!,'utf8');assert.doesNotMatch(json,/Beta private fixture/);assert.equal(json.includes(ownerToken),false);
+  await page.getByRole('button',{name:'Restore recovery copies'}).click();await page.getByText('2 independent recovery copies created.',{exact:true}).waitFor();assert.equal(store.list(fixturePrincipals[0]!,'alpha').length,4);assert.equal(store.list(fixturePrincipals[4]!,'beta').length,1);
+  await page.getByRole('button',{name:'Revoke test session'}).click();await page.waitForFunction(()=>!(document.querySelector('input[aria-label="Tenant session token"]') as HTMLInputElement).value);assert.equal(sessions.authenticate(ownerToken),null);
+  await page.getByRole('button',{name:/Overview/}).click();await page.getByText('No projects yet',{exact:true}).waitFor();assert.ok(requests.every(url=>url.startsWith('http://127.0.0.1:5173/')||url.startsWith('http://127.0.0.1:'+tenantPort+'/v1/')));assert.deepEqual(errors,[]);
+ }finally{await browser.close();await new Promise<void>(r=>studio.close(()=>r()));await new Promise<void>(r=>worker.close(()=>r()));store.close();}
+});

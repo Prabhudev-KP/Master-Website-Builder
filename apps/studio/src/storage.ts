@@ -1,3 +1,4 @@
+import {referencesForProjects} from './catalogueImpact.ts';
 import {appendSnapshot,restoreSnapshot,validateSnapshots,type ProjectSnapshot} from './snapshots.ts';
 import {emptyLibrary,validateLibrary,type ReuseLibrary} from './reuse.ts';
 import {loadProjects,validateProject,validateProjects} from './projects.ts';
@@ -53,6 +54,21 @@ export class WorkspaceStore{
     const tx=this.db.transaction('projects','readonly');const done=completion(tx);
     const [rows]=await Promise.all([request(tx.objectStore('projects').getAll()),done]);
     return validateProjects(rows).sort((a,b)=>b.updated-a.updated);
+  }
+  async catalogueReferences(){
+    const tx=this.db.transaction(['projects','meta'],'readonly'),done=completion(tx);
+    const projects=validateProjects(await request(tx.objectStore('projects').getAll())),meta=tx.objectStore('meta');
+    const snapshots=(await Promise.all(projects.map(async p=>validateSnapshots((await request(meta.get('snapshots:'+p.id)))??[],p.id)))).flat();
+    await done;return referencesForProjects(projects,snapshots);
+  }
+  async addMigrationCopy(sourceId:string,expected:number,candidate:WorkspaceProject){
+    if(candidate.id!==sourceId)throw Error('Migration candidate belongs to another project.');
+    const copy=copyProject({...candidate,archived:false}),tx=this.db.transaction('projects','readwrite'),done=completion(tx),store=tx.objectStore('projects');
+    try{const source=await request(store.get(sourceId)) as WorkspaceProject|undefined;
+      if(!source||source.updated!==expected||source.archived)throw new StorageConflict();
+      if(await request(store.count())>=500)throw new Error('Workspace can hold up to 500 projects.');
+      await request(store.add(copy));await done;return copy;
+    }catch(e){try{tx.abort();}catch{/* completed */}await done.catch(()=>{});throw e;}
   }
   async readSnapshots(id:string):Promise<ProjectSnapshot[]>{
     const tx=this.db.transaction('meta','readonly'),done=completion(tx);

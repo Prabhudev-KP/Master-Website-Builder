@@ -11,7 +11,7 @@ import type {LocalPreset} from './featureStore.ts';
 export const adminCatalogueKey='mwb-admin-catalogue-v1';
 const label=z.string().trim().min(1).max(80);
 const id=z.string().regex(/^[a-zA-Z0-9-]{1,80}$/);
-const states=['draft','tested','approved','published','superseded','retired'] as const;
+const states=['draft','tested','approved','published','superseded','retired','disabled'] as const;
 const revisionSchema=z.strictObject({
  id,version:z.number().int().min(1).max(100),category:label,subtype:label,preset:label,
  sections:z.array(z.enum(mixSections)).max(mixSections.length),
@@ -84,18 +84,18 @@ export function testCatalogueRevision(row:CatalogueRevision){
  const html=previewHTML(portable,'home','',rendered).replace(/<script[\s\S]*?<\/script>/gi,'').replace(/ href="[^"]*"/g,'');
  return {html,pages:portable.pages.length,files:rendered.files.size+rendered.binaryFiles.size,features:rendered.features.map(f=>f.id)};
 }
-export type LifecycleAction='preview-test'|'approve'|'publish'|'retire'|'rollback';
+export type LifecycleAction='preview-test'|'approve'|'publish'|'retire'|'rollback'|'emergency-disable'|'recover';
 export function transitionCatalogue(storage:Pick<Storage,'getItem'|'setItem'>,expected:CatalogueRevision[],pin:CataloguePin,action:LifecycleAction):CatalogueRevision[]{
  const rows=readCatalogue(storage);
  if(JSON.stringify(rows)!==JSON.stringify(expected))throw Error('Catalogue changed in another tab. Reload before editing.');
  const row=rows.find(r=>r.id===pin.id&&r.version===pin.version);
  if(!row)throw Error('Catalogue revision not found');
  const required:Record<LifecycleAction,NonNullable<CatalogueRevision['status']>[]>={
-  'preview-test':['draft'],approve:['tested'],publish:['approved'],retire:['published'],rollback:['superseded','retired']
+  'preview-test':['draft'],approve:['tested'],publish:['approved'],retire:['published'],rollback:['superseded','retired'],'emergency-disable':['published','superseded','retired'],recover:['disabled']
  };
  if(!required[action].includes(row.status!))throw Error('Invalid catalogue lifecycle transition');
- if(action==='preview-test'||action==='publish'||action==='rollback')testCatalogueRevision(row);
- const target:Record<LifecycleAction,NonNullable<CatalogueRevision['status']>>={'preview-test':'tested',approve:'approved',publish:'published',retire:'retired',rollback:'published'};
+ if(action==='preview-test'||action==='publish'||action==='rollback'||action==='recover')testCatalogueRevision(row);
+ const target:Record<LifecycleAction,NonNullable<CatalogueRevision['status']>>={'preview-test':'tested',approve:'approved',publish:'published',retire:'retired',rollback:'published','emergency-disable':'disabled',recover:'retired'};
  const next=validateCatalogue(rows.map(r=>r.id!==pin.id?r:r.version===pin.version?{...r,status:target[action]}:(action==='publish'||action==='rollback')&&r.status==='published'?{...r,status:'superseded'}:r));
  storage.setItem(adminCatalogueKey,JSON.stringify(next));return next;
 }

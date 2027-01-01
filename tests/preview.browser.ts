@@ -1240,7 +1240,7 @@ test('catalogue admin adds a bakery subtype, opens its starter and preserves rev
   const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(12000);
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(pathToFileURL(file).href);
-  const admin=page.getByRole('button',{name:/Catalogue admin/});await admin.waitFor();assert.equal(await admin.getAttribute('data-release-new'),['0.3.0','0.3.1','0.3.2'].includes(version)?version:null);await admin.click();
+  const admin=page.getByRole('button',{name:/Catalogue admin/});await admin.waitFor();assert.equal(await admin.getAttribute('data-release-new'),['0.3.0','0.3.1','0.3.2','0.3.3'].includes(version)?version:null);await admin.click();
   await page.getByLabel('Subtype name').fill('Bakery');
   await page.getByLabel('Starter preset name').fill('Bakery storefront');
   await page.getByLabel('Menu & prices',{exact:true}).check();
@@ -1327,7 +1327,7 @@ test('catalogue lifecycle publishes only approved version, retires, rolls back a
   const admin=page.getByRole('button',{name:/Catalogue admin/});await admin.click();
   await page.getByLabel('Subtype name').fill('Lifecycle Bakery');await page.getByLabel('Starter preset name').fill('Versioned bakery');await page.getByLabel('Menu & prices',{exact:true}).check();
   await page.getByRole('button',{name:'Add catalogue subtype'}).click();
-  const release=page.getByLabel('Release v1 Lifecycle Bakery',{exact:true});assert.equal(await release.getAttribute('data-release-new'),version==='0.3.2'?version:null);
+  const release=page.getByLabel('Release v1 Lifecycle Bakery',{exact:true});assert.equal(await release.getAttribute('data-release-new'),['0.3.2','0.3.3'].includes(version)?version:null);
   assert.equal(await release.getByRole('button',{name:'Test v1'}).isEnabled(),false);
   await page.getByRole('button',{name:/Website catalogue/}).click();assert.equal(await page.getByRole('button',{name:'Use Lifecycle Bakery starter'}).count(),0);
   await admin.click();await publishCatalogueVersion(page,1);
@@ -1341,5 +1341,31 @@ test('catalogue lifecycle publishes only approved version, retires, rolls back a
   await page.reload();await page.getByRole('button',{name:/Website catalogue/}).click();await page.getByRole('button',{name:'Use Lifecycle Bakery starter'}).waitFor();
   await page.getByRole('button',{name:/Overview/}).click();const tile=page.locator('.project-card').filter({hasText:'Pinned Bakery'});await tile.getByText('Catalogue revision v1',{exact:true}).waitFor();await tile.click();await page.frameLocator('iframe').getByText('Masala dosa',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+ }finally{await browser.close();}
+});
+
+test('catalogue impact, independent migration, emergency disable and draft reference guard',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(12000);
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(pathToFileURL(file).href);
+  const admin=page.getByRole('button',{name:/Catalogue admin/});await admin.click();
+  await page.getByLabel('Subtype name').fill('Impact Bakery');await page.getByLabel('Starter preset name').fill('Impact starter');await page.getByLabel('Menu & prices',{exact:true}).check();await page.getByRole('button',{name:'Add catalogue subtype'}).click();await publishCatalogueVersion(page,1);
+  await page.getByRole('button',{name:/Website catalogue/}).click();await page.getByRole('button',{name:'Use Impact Bakery starter'}).click();await page.getByPlaceholder('e.g. Copperleaf Café').fill('Impact Source');await page.getByRole('button',{name:/Create & open editor/}).click();await page.frameLocator('iframe').getByText('Masala dosa',{exact:true}).waitFor();
+  await page.getByRole('button',{name:/Version history/}).click();const history=page.getByRole('dialog',{name:'Version history'});await history.getByLabel('Snapshot name').fill('Pinned origin');await history.getByRole('button',{name:'Save snapshot'}).click();await history.getByText('Snapshot saved locally.').waitFor();await history.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:'← Projects'}).click();await admin.click();await page.getByRole('button',{name:'Revise Impact Bakery'}).click();await page.getByLabel('Shopping basket',{exact:true}).check();await page.getByRole('button',{name:'Save next revision'}).click();await publishCatalogueVersion(page,2);
+  const panel=page.locator('details.plugin-registry').filter({hasText:'Catalogue impact & migration'});assert.equal(await panel.getAttribute('data-release-new'),version==='0.3.3'?version:null);await panel.getByText('Catalogue impact & migration',{exact:true}).click();
+  await panel.getByLabel('Analyse revision').selectOption({label:'Impact Bakery · v1 · superseded'});await panel.getByRole('button',{name:'Generate impact report'}).click();await panel.getByText('1 pinned project(s) · 1 snapshot(s)',{exact:true}).waitFor();
+  await panel.getByText(/Removal blocked: Only never-published/).waitFor();await panel.getByLabel('Project to migrate').selectOption({label:'Impact Source'});await panel.getByLabel('Apply target ordering features').check();await panel.getByRole('button',{name:'Review migration'}).click();await panel.getByRole('button',{name:'Create migrated copy'}).click();await panel.getByText('Migrated copy created. Original project is unchanged.').waitFor();
+  await page.getByRole('button',{name:'Revise Impact Bakery'}).click();await page.getByRole('button',{name:'Save next revision'}).click();await panel.getByLabel('Analyse revision').selectOption({label:'Impact Bakery · v3 · draft'});await panel.getByRole('button',{name:'Generate impact report'}).click();await panel.getByRole('button',{name:'Remove unused draft'}).click();await panel.getByRole('button',{name:'Confirm draft removal'}).click();await panel.getByText('Unused draft removed.').waitFor();
+  await page.getByRole('button',{name:'Emergency disable v2',exact:true}).click();await page.getByRole('button',{name:'Confirm emergency-disable v2',exact:true}).click();
+  await page.getByRole('button',{name:/Website catalogue/}).click();assert.equal(await page.getByRole('button',{name:'Use Impact Bakery starter'}).count(),0);
+  await page.getByRole('button',{name:/Overview/}).click();
+  const original=page.locator('.project-card').filter({hasText:'Impact Source'}).filter({hasText:'Catalogue revision v1'});await original.waitFor();
+  const migrated=page.locator('.project-card').filter({hasText:'Impact Source · migrated v2'});await migrated.getByText('Catalogue revision v2',{exact:true}).waitFor();
+  await migrated.click();await page.frameLocator('iframe').getByText('Masala dosa',{exact:true}).waitFor();await page.getByRole('button',{name:'Review & export'}).click();await page.frameLocator('iframe[title="Generated website preview"]').getByRole('heading',{name:'Your basket'}).waitFor();
+  assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

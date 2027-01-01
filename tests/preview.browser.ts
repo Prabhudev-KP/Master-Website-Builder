@@ -1476,3 +1476,37 @@ test('URL Reference Lab shows offline evidence and explicitly approved live loop
   await page.getByText('No reference analyzed',{exact:true}).waitFor();
  }finally{await browser.close();await new Promise<void>(r=>studio.close(()=>r()));await new Promise<void>(r=>worker.close(()=>r()));}
 });
+
+test('Video Reference Lab samples a real local silent recording, reviews timestamps and clears evidence offline',async()=>{
+ const {syntheticVideo}=await import('./fixtures/video-fixture.ts');
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.setDefaultTimeout(15000);
+  const requests:string[]=[],errors:string[]=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:/Reference Lab/}).click();
+  await page.getByLabel('Reference type').selectOption('video');
+  await page.getByRole('button',{name:'Try offline video example'}).click();
+  await page.getByText(/Synthetic offline example — no video file/).waitFor();
+  await page.getByRole('button',{name:'Review frame 00:00.000'}).click();
+  await page.getByLabel('Visible video section').selectOption('header');await page.getByLabel('Video evidence confidence').selectOption('observed');
+  await page.getByRole('button',{name:'Save frame review'}).click();await page.getByRole('alert').filter({hasText:'describe what is actually visible'}).waitFor();
+  await page.getByLabel('Video evidence note').fill('Header contains navigation links.');await page.getByRole('button',{name:'Save frame review'}).click();
+  await page.getByText(/Saved review: Header \/ navigation · User-observed/).waitFor();
+  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:850});assert.ok(await page.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth),'Video reference width '+width);}
+  await page.getByRole('button',{name:'Clear video & report'}).click();await page.getByText('No reference analyzed',{exact:true}).waitFor();
+  await page.getByLabel('Choose video recording').setInputFiles({name:'invalid.webm',mimeType:'video/webm',buffer:Buffer.from('not a video file')});await page.getByText(/file signature does not match/).waitFor();
+  await page.getByLabel('Choose video recording').setInputFiles({name:'synthetic.webm',mimeType:'video/webm',buffer:syntheticVideo});
+  await page.getByRole('button',{name:'Analyze video frames'}).click();await page.getByText('Timestamped frames ready for review.',{exact:true}).waitFor();
+  assert.equal(await page.locator('.reference-frame').count(),2);
+  await page.getByText(/2 timestamped frames · 0 reviewed · 1 detected pixel changes/).waitFor();
+  await page.getByLabel('Manual video timestamp').fill('0.5');await page.getByRole('button',{name:'Capture timestamp'}).click();await page.getByText('Manual timestamp captured.',{exact:true}).waitFor();
+  assert.equal(await page.locator('.reference-frame').count(),3);
+  await page.getByRole('button',{name:'Review frame 00:00.500'}).click();await page.getByLabel('Video evidence note').fill('Unknown intermediate state');await page.getByRole('button',{name:'Save frame review'}).click();await page.getByText(/Saved review: Unknown \/ other · Uncertain/).waitFor();
+  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download video report JSON'}).click();const d=await downloaded;assert.equal(d.suggestedFilename(),'mwb-video-reference-report.json');
+  const reportText=await readFile((await d.path())!,'utf8');assert.doesNotMatch(reportText,/data:image|base64|blob:/);const json=JSON.parse(reportText);assert.equal(json.frames.length,3);assert.equal(json.source.intake,'file');
+  await page.getByRole('button',{name:'Clear video & report'}).click();await page.getByText('No reference analyzed',{exact:true}).waitFor();assert.equal(await page.locator('.reference-frame').count(),0);
+  assert.equal(requests.length,0);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

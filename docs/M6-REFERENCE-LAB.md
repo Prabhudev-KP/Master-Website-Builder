@@ -1,4 +1,4 @@
-# M6 · Reference Lab — v0.4.0 candidate
+# M6 · Reference Lab — v0.4.0 verified
 
 ## Implemented scope
 
@@ -14,6 +14,6 @@ The scanner is deliberately conservative, not an HTML5 browser, CSS renderer or 
 - Existing project state remains unchanged; no schema migration.
 - Full previous regression suites, production/standalone builds, rollback journeys and demo.
 
-Local check: 148 unit tests, typecheck, lint and production/standalone builds passed. Local Chromium launcher is incomplete; browser acceptance must be provided by GitHub Actions. Candidate is not a verified release until full CI passes.
+Verified: 148 unit tests (4 new), 56 browser journeys across seven suites (1 new), existing 260 responsive matrix checks plus four new Reference Lab width checks and existing Kannada checks, typecheck/lint, production and standalone builds, pinned rollback/re-upgrade and demo passed. Local Chromium was unavailable; full GitHub Actions CI supplied browser evidence. [Application commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/9f32d21652735711b2959be85a999f0a1e13193e) · [Full CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/53153015844) · [Marked preview](https://chatgpt.com/library?file_id=libfile_1232fc408a408191beadec95bfbcb6e9&account_id=personal), 2,113,094 bytes, SHA-256 `dcb8182f86b213f5a26ade6616aa5eba36a03adb39bf551997395b026de2588b`. M6 1/5 scoped releases verified. Next v0.4.1 safe isolated URL analysis and evidence/confidence display. Rollback v0.3.4; no persisted reference or portable schema changes. Keep original M3 external follow-ups and M4 live inference unverified.
 
 Rollback: v0.3.4; no stored reference records or project schema change. Preserve existing workspace and administration backups as usual.

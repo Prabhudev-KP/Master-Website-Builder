@@ -150,3 +150,8 @@ v0.3.4 records successful local draft saves, test/approval/publication, retireme
 ### M6 local video observation v0.4.2
 
 v0.4.2 adds bounded local video sampling, timestamped visible evidence, similarity grouping, manual capture and user-reviewed visible sections. Source stays local; no audio, OCR, semantic AI or inferred click/scroll/navigation. Report metadata only; no recorded media or thumbnails in JSON. Complex user recordings and unsupported codecs remain unverified. No persisted reference or schema changes. See M6-VIDEO-ANALYSIS.md for thresholds, lifecycle and limits.
+
+
+### M6 selective original blueprint v0.4.3
+
+v0.4.3 adds selective structural blueprint candidates from inert HTML, a prose brief, isolated URL reports and manually user-observed video frames. Seven generic starter sections, evidence line/time, confidence, no uncertain video candidates. All initially unselected; independent brand name/tagline and three original themes; explicit review and approval bound to current report, selection and brand. New analysis/video review resets the blueprint, changes invalidate approval. Approved sections create an independent editable mix draft in canonical starter order, with generic placeholders and no imported source text, links, media, logo, scripts, CSS, review notes or backend behaviour. Form markers offer only generic CTA. Original reference and existing projects unchanged; no schema or dependency changes. No visual reconstruction, full hidden-ancestor detection, semantic AI or external network verification. See M6-REFERENCE-BLUEPRINT.md.

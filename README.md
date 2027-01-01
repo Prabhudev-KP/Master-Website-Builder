@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.4.2 · 1 January 2027** · M6 video Reference Lab (3/5 scoped subversions verified); M5 5/5 verified; M3 external gates deferred; M4 model inference unverified
+**v0.4.3 · 1 January 2027** · M6 selective reference blueprint (4/5 scoped subversions verified); M5 5/5 verified; M3 external gates deferred; M4 model inference unverified
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 

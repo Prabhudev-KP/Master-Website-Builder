@@ -14,6 +14,7 @@ const hints:[RegExp,string,string][]=[
  [/\b(pricing|plans?|packages?)\b/i,'Pricing','Editable pricing section'],
  [/\b(gallery|portfolio|images?)\b/i,'Gallery','Placeholder media grid'],
  [/\b(contact|enquir(?:y|ies)|sign.?up|booking)\b/i,'Contact / action','Reviewed contact or call-to-action section'],
+ [/\b(faq|frequently asked questions)\b/i,'FAQ','Original FAQ section'],
  [/\b(footer)\b/i,'Footer','Original footer block'],
  [/\b(cards?|grid)\b/i,'Repeated cards','Editable card grid'],
  [/\b(about|story)\b/i,'About','Editable text section']

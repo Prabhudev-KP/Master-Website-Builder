@@ -1510,3 +1510,32 @@ test('Video Reference Lab samples a real local silent recording, reviews timesta
   assert.equal(requests.length,0);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('Reference blueprint requires explicit approval, excludes uncertainty and creates a header-only original draft',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.setDefaultTimeout(15000);
+  const requests:string[]=[],errors:string[]=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:/Reference Lab/}).click();
+  const type=page.getByLabel('Reference type'),panel=page.getByRole('region',{name:'Selective component blueprint'}),submit=panel.getByRole('button',{name:'Create approved new draft'});
+  await type.selectOption('prose');await page.getByLabel('Reference source',{exact:true}).fill('Header\nHero\nFAQ');await page.getByRole('button',{name:'Analyze reference'}).click();await panel.getByLabel('Select Header & navigation').waitFor();assert.equal(await submit.isDisabled(),true);
+  await type.selectOption('url');await page.getByRole('button',{name:'Try offline URL example'}).click();await panel.getByLabel('Select Header & navigation').waitFor();
+  await type.selectOption('video');await page.getByRole('button',{name:'Try offline video example'}).click();await panel.getByText(/No eligible components/).waitFor();
+  await page.getByRole('button',{name:'Review frame 00:00.000'}).click();await page.getByLabel('Visible video section').selectOption('header');await page.getByLabel('Video evidence note').fill('Possible header');await page.getByRole('button',{name:'Save frame review'}).click();assert.equal(await panel.getByLabel('Select Header & navigation').count(),0);
+  await page.getByLabel('Video evidence confidence').selectOption('observed');await page.getByRole('button',{name:'Save frame review'}).click();await panel.getByLabel('Select Header & navigation').waitFor();
+  await type.selectOption('html');await page.getByLabel('Reference source',{exact:true}).fill('<header><nav>PRIVATE_NAV</nav></header><main class="hero"><h1>PRIVATE_HERO</h1></main><footer>PRIVATE_FOOTER</footer>');
+  await page.getByRole('button',{name:'Analyze reference'}).click();await panel.getByLabel('Select Header & navigation').waitFor();
+  assert.equal(await panel.getByLabel('Select Header & navigation').isChecked(),false);
+  await panel.getByLabel('Select Header & navigation').check();await panel.getByLabel('Blueprint brand name').fill('Original Blueprint');
+  assert.equal(await submit.isDisabled(),true);await panel.getByLabel('Approve selected blueprint').check();assert.equal(await submit.isDisabled(),false);
+  await panel.getByLabel('Blueprint original theme').selectOption('midnight');assert.equal(await submit.isDisabled(),true);
+  await panel.getByLabel('Select Hero').check();await panel.getByLabel('Select Hero').uncheck();await panel.getByLabel('Approve selected blueprint').check();
+  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:850});assert.ok(await page.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth),'Blueprint width '+width);}
+  await submit.click();await page.getByRole('button',{name:'Review & export'}).waitFor();await page.getByRole('button',{name:'Review & export'}).click();
+  const frame=page.frameLocator('iframe[title="Generated website preview"]');await frame.getByText('Original Blueprint',{exact:true}).waitFor();
+  assert.equal(await frame.locator('header').count(),1);assert.equal(await frame.locator('footer').count(),0);assert.equal(await frame.getByText(/PRIVATE_/).count(),0);
+  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

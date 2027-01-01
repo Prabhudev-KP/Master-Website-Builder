@@ -1,3 +1,4 @@
+import type {CataloguePin} from './cataloguePin.ts';
 import type {DesignSelection} from '../../../packages/design/index.ts';
 import {catalog} from '../../../packages/catalog/index.ts';
 import {resolveFeatures} from '../../../packages/resolver/index.ts';
@@ -6,7 +7,7 @@ import {defaultExportOptions,mixSections,newProject,validateOptions,type ExportO
 import {toPortable} from './portable.ts';
 import {pageList} from './pages.ts';
 import {walkTrial} from './trial.ts';
-export type LocalPreset={id:string;name:string;sections:MixSection[];theme?:DesignSelection;options:Pick<ExportOptions,'basket'|'message'>};
+export type LocalPreset={id:string;name:string;sections:MixSection[];theme?:DesignSelection;cataloguePin?:CataloguePin;options:Pick<ExportOptions,'basket'|'message'>};
 export const presetStorageKey='mwb-local-presets-v1';
 export function hasVisibleMenu(project:WorkspaceProject){return pageList(project).some(p=>walkTrial(p.data.content,true).some(n=>n.type==='Menu'));}
 export function selectOption(options:ExportOptions,key:'basket'|'message',checked:boolean):ExportOptions{

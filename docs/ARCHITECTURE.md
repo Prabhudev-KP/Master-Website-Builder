@@ -115,3 +115,8 @@ Aesthetic presets and hybrid/custom token resolution remain pure shared design f
 ### M5 local catalogue v0.3.0
 
 `apps/studio/src/adminCatalogue.ts` validates an append-only bounded record list in a separate browser local storage key. `AdminCatalogue.tsx` edits existing supported starter configuration and exposes revision history; the dashboard maps the latest entry to the normal custom mix setup. No runtime plugins or portable document changes. Existing projects are materialized copies, not live links. Storage validation and expected-snapshot comparison guard against malformed data and ordinary stale tab edits; not a cross-tab atomic transaction or hosted authorization boundary. Later M5 phases introduce registration, lifecycle, pins and migration.
+
+
+### M5 declarative registry v0.3.1
+
+`pluginRegistry.ts` defines the strict manifest schema and bounded local storage registry. Contributions refer to the existing starter section and design registries and only supported optional ordering capabilities. Exact dependencies must already be registered; compose the dependency closure, reject conflicts and validate effective permission declarations. `PluginRegistry.tsx` stages exact reviewed JSON and requires explicit approval before writing. Registered configuration is copied into the catalogue draft; theme is an optional validated design selection, not executable code or a plugin reference in the portable project. This is a local configuration contract and not a general plugin runtime. Older v0.3.0 catalogue validation rejects theme-bearing records; preserve raw local data before reverting. Future lifecycle and pins remain M5 work.

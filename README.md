@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.4.4 · 1 January 2027** · M6 reference acceptance (5/5 scoped local subversions verified); M5 5/5 verified; M3 external gates deferred; M4 model inference unverified
+**v0.5.0 · 1 January 2027** · M7 scoped local tenant foundation verified; hosted identity/storage unverified; ₹0 localhost first · M6 reference acceptance (5/5 scoped local subversions verified); M5 5/5 verified; M3 external gates deferred; M4 model inference unverified
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -13,6 +13,7 @@ Build a site by choosing its purpose, adding only the features it needs, editing
 5. [Approved additional features](docs/ADDONS.md)
 6. [Development progress and evidence](docs/PROGRESS.md)
 7. [Editor evaluation and screenshot](docs/EDITOR-TRIAL.md)
+8. [M7 local tenant foundation and pending hosted gates](docs/M7-TENANT-FOUNDATION.md)
 
 **First proof** — export a portfolio and a café menu using the same editor. Add a basket to the café, remove it, and prove the basket disappeared from the exported source and build. A visual toggle alone does not pass.
 

@@ -145,3 +145,8 @@ v0.3.4 records successful local draft saves, test/approval/publication, retireme
 ### M6 isolated URL reference v0.4.1
 
 `packages/reference/url.ts` contains browser-safe URL policy and strict report validation; `urlWorker.ts` and `scripts/reference-worker.ts` implement the separate opt-in loopback HTTPS worker. Bind only 127.0.0.1:47821, require exact Host/allowed local Origin, per-process token, JSON and explicit permission. Resolve IPv4, reject any private/reserved answer, connect to the validated literal with original hostname SNI/certificate verification; recheck redirects. No ambient headers, cookies, shared agent, scripts, subresources, proxy routing or credentials. Bound deadline, size, concurrent jobs and redirect count. The client sends only approved URL/permission plus loopback-only token and accepts a validated report matching the approved URL. Synthetic sample is no-network and clearly labelled. Observations are source evidence and inference, never visual/viewport or behavioural claims. No persistent records; clearing/leaving cancels and discards session input. See M6-URL-ANALYSIS.md for limits and tested synthetic upstream.
+
+
+### M6 local video observation v0.4.2
+
+v0.4.2 adds bounded local video sampling, timestamped visible evidence, similarity grouping, manual capture and user-reviewed visible sections. Source stays local; no audio, OCR, semantic AI or inferred click/scroll/navigation. Report metadata only; no recorded media or thumbnails in JSON. Complex user recordings and unsupported codecs remain unverified. No persisted reference or schema changes. See M6-VIDEO-ANALYSIS.md for thresholds, lifecycle and limits.

@@ -1,4 +1,4 @@
-# M6 · v0.4.1 URL Reference Lab — candidate
+# M6 · v0.4.1 URL Reference Lab — verified scoped local worker
 
 ## Run locally
 
@@ -18,6 +18,8 @@ Open the top-level local builder. Select Reference Lab → Public website URL. P
 
 ## Test gate
 
-Synthetic public-DNS and transport fixtures cover protected destinations, mixed DNS answers, pinned TLS connection options, redirect revalidation, loops/limits, non-HTML, non-UTF-8, compressed/oversized/blocked responses, cancellation, strict report provenance and exact client approval. Real loopback HTTP endpoint tests origin, Host, token, CORS and request consent. A browser journey opens the marked standalone example without requests, checks four widths, then uses real loopback HTTP with synthetic upstream HTML and confirms no requests to target/subresources. This intentionally does not claim live third-party network interoperability; the user can test an authorized public URL locally. Full GitHub CI required before marking verified.
+Synthetic public-DNS and transport fixtures cover protected destinations, mixed DNS answers, pinned TLS connection options, redirect revalidation, loops/limits, non-HTML, non-UTF-8, compressed/oversized/blocked responses, cancellation, strict report provenance and exact client approval. Real loopback HTTP endpoint tests origin, Host, token, CORS and request consent. A browser journey opens the marked standalone example without requests, checks four widths, then uses real loopback HTTP with synthetic upstream HTML and confirms no requests to target/subresources. This intentionally does not claim live third-party network interoperability; the user can test an authorized public URL locally. Full GitHub CI passed.
+
+156 unit tests (8 new), 57 browser journeys across seven suites (1 new), existing 260 responsive matrix checks, four v0.4.0 Reference Lab width checks, four new URL width checks and existing Kannada checks, typecheck/lint, production and standalone builds, CLI bind/token smoke, pinned rollback/re-upgrade and demo passed. The real loopback worker API and browser CORS/approval flow used a synthetic upstream; pinned outbound options and address/redirect security were independently tested. [Application commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/b451ad3560efc925566ec7fb9dfde1d3ee66f83e) · [Full CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/53154725644) · [Marked preview](https://chatgpt.com/library?file_id=libfile_aa5d33d3eb0481919329e3512f55f47a&account_id=personal), 2,125,113 bytes, SHA-256 `31dd37462bab89d79348d7c89c0dba6860f4b88c801006e2a230e9184377517a`. M6 2/5 scoped releases verified. Next v0.4.2 timestamped video observations and uncertain-state handling. Rollback v0.4.0; stop the worker first, retain usual project backups, no stored URL state or schema migration. M3 external follow-ups and M4 live inference remain open.
 
 Rollback: v0.4.0. Stop the worker before downgrade; no persisted URL data or schema migration. Keep previous workspace and catalogue backups. Next v0.4.2 timestamped video reference analysis.

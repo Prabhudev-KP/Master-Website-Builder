@@ -58,6 +58,7 @@ export function detachSharedLayout(input:WorkspaceProject):WorkspaceProject{
 }
 export type HistoryEntry={project:WorkspaceProject;scope:string;size:number};
 const historyBudget=24_000_000;
+export function canRecordHistory(project:WorkspaceProject){return JSON.stringify(project).length<=historyBudget;}
 export function historyEntry(project:WorkspaceProject,scope:string):HistoryEntry{return {project,scope,size:JSON.stringify(project).length};}
 export function pushHistory(stack:HistoryEntry[],entry:HistoryEntry){
  if(entry.size>historyBudget){stack.length=0;return;}

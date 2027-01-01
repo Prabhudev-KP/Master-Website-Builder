@@ -935,7 +935,6 @@ test('staging handoff is opt-in, shows file review and downloads a preview-only 
 });
 
 
- 
 // M3 acceptance preparation: exercise the new-project path rather than the prebuilt sample.
 test('M3 pilot precheck: new restaurant, optional takeaway, and clean static export',async()=>{
  const {version}=JSON.parse(await readFile('package.json','utf8'));
@@ -1054,7 +1053,6 @@ test('M3 pilot precheck: new portfolio, local imagery, independent routes, clean
  }finally{await browser.close();}
 });
 
-
 test('AI context defaults to selection, redacts copy and requires approval for exact offline download',async()=>{
  const {version}=JSON.parse(await readFile('package.json','utf8'));
  const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
@@ -1065,7 +1063,7 @@ test('AI context defaults to selection, redacts copy and requires approval for e
   await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:'Open sample project'}).click();
   const frame=page.frameLocator('iframe');await frame.getByText('Masala dosa',{exact:true}).click();
   await page.locator('input[name=name]:visible').first().fill('Private sample dish');await frame.getByText('Private sample dish',{exact:true}).waitFor();await page.getByText('Draft saved locally',{exact:true}).waitFor();
-  const trigger=page.getByRole('button',{name:'AI context',exact:true});assert.equal(await trigger.getAttribute('data-release-new'),['0.2.0','0.2.1'].includes(version)?version:null);await trigger.click();
+  const trigger=page.getByRole('button',{name:'AI context',exact:true});assert.equal(await trigger.getAttribute('data-release-new'),['0.2.0','0.2.1','0.2.2'].includes(version)?version:null);await trigger.click();
   const panel=page.getByRole('dialog',{name:'AI context workspace'});await panel.waitFor();assert.equal(await panel.getByLabel('Context scope').inputValue(),'selection');
   const payload=panel.getByLabel('Exact context payload');const text=await payload.inputValue();assert.match(text,/mwb-ai-context/);assert.match(text,/"type": "Dish"/);assert.doesNotMatch(text,/Private sample dish|Filter coffee|Copperleaf/);
   const approval=panel.getByLabel('I reviewed this exact context and approve sharing it manually.');const down=panel.getByRole('button',{name:'Download context'});
@@ -1080,7 +1078,6 @@ test('AI context defaults to selection, redacts copy and requires approval for e
   assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
-
 
 test('AI suggestion importer requires an approved scoped context, validates JSON files and rejects stale revisions without editing',async()=>{
  const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
@@ -1106,6 +1103,40 @@ test('AI suggestion importer requires an approved scoped context, validates JSON
   await panel.getByRole('button',{name:'Close',exact:true}).click();await frame.getByText('Masala dosa',{exact:true}).click();await page.locator('input[name=name]:visible').first().fill('Updated local dosa');await frame.getByText('Updated local dosa',{exact:true}).waitFor();await page.getByText('Draft saved locally',{exact:true}).waitFor();
   await trigger.click();await panel.getByLabel('Paste AI suggestion JSON').fill(raw);await validate.click();await panel.getByRole('alert').filter({hasText:'Stale project revision'}).waitFor();await panel.getByRole('button',{name:'Close',exact:true}).click();
   await page.reload();await page.getByRole('button',{name:/Copperleaf.*Local draft/}).click();await trigger.click();await panel.getByLabel('Paste AI suggestion JSON').fill(raw);await validate.click();await panel.getByRole('alert').filter({hasText:'Unknown context'}).waitFor();
+  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+ }finally{await browser.close();}
+});
+
+test('AI review compares actual values, requires every decision, applies selected changes in one transaction and supports undo redo and persistence',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000},acceptDownloads:true});page.setDefaultTimeout(15000);
+  const requests:string[]=[],errors:string[]=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:'Open sample project'}).click();
+  const frame=page.frameLocator('iframe');await frame.getByText('Masala dosa',{exact:true}).click();await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'AI context',exact:true}).click();const panel=page.getByRole('dialog',{name:'AI context workspace'});
+  await panel.getByRole('button',{name:'JSON',exact:true}).click();const ctx=JSON.parse(await panel.getByLabel('Exact context payload').inputValue()),node=ctx.selectedComponent;
+  await panel.getByLabel('I reviewed this exact context and approve sharing it manually.').check();const d=page.waitForEvent('download');await panel.getByRole('button',{name:'Download context'}).click();await d;
+  const raw=JSON.stringify({schema:'mwb-ai-suggestions',version:1,contextId:ctx.contextId,baseRevision:ctx.baseRevision,changes:[{op:'setText',node,field:'name',value:'Reviewed dosa'},{op:'setText',node,field:'description',value:'Rejected description'},{op:'setStyle',node,field:'padding',value:24}]});
+  const paste=panel.getByLabel('Paste AI suggestion JSON'),validate=panel.getByRole('button',{name:'Validate suggestions'});
+  await paste.fill(raw);await validate.click();await panel.getByText('3 suggestions validated. No changes applied.',{exact:true}).waitFor();
+  assert.equal(await panel.locator('.ai-diff-before').first().textContent(),'Masala dosa');assert.equal(await panel.locator('.ai-diff-after').first().textContent(),'Reviewed dosa');
+  await panel.getByRole('button',{name:'Approve all changed'}).click();assert.ok(await panel.getByRole('button',{name:'Apply 3 approved changes'}).isEnabled());
+  await panel.getByRole('button',{name:'Reject all'}).click();assert.ok(await panel.getByRole('button',{name:'Apply 0 approved changes'}).isDisabled());
+  await validate.click();await panel.getByRole('group',{name:'Review change 1'}).getByRole('button',{name:'✓ Approve'}).click();assert.ok(await panel.getByRole('button',{name:'Apply 1 approved change'}).isDisabled());
+  await panel.getByRole('group',{name:'Review change 2'}).getByRole('button',{name:'× Reject'}).click();
+  await panel.getByRole('group',{name:'Review change 3'}).getByRole('button',{name:'✓ Approve'}).click();
+  assert.equal(await frame.getByText('Reviewed dosa',{exact:true}).count(),0);
+  await panel.getByRole('button',{name:'Apply 2 approved changes'}).click();await panel.getByText(/2 approved changes applied as one edit/).waitFor();
+  await panel.getByRole('button',{name:'Close',exact:true}).click();await frame.getByText('Reviewed dosa',{exact:true}).waitFor();assert.equal(await frame.getByText('Rejected description',{exact:true}).count(),0);
+  await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  const undo=page.locator('.editor-history').getByRole('button',{name:'↶ Undo'}),redo=page.locator('.editor-history').getByRole('button',{name:'↷ Redo'});
+  await undo.click();await frame.getByText('Masala dosa',{exact:true}).waitFor();assert.equal(await frame.getByText('Reviewed dosa',{exact:true}).count(),0);assert.ok(await undo.isDisabled());
+  await redo.click();await frame.getByText('Reviewed dosa',{exact:true}).waitFor();await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'AI context',exact:true}).click();await paste.fill(raw);await validate.click();await panel.getByRole('alert').filter({hasText:'Stale project revision'}).waitFor();await panel.getByRole('button',{name:'Close',exact:true}).click();
+  await page.reload();await page.getByRole('button',{name:/Copperleaf.*Local draft/}).click();await page.frameLocator('iframe').getByText('Reviewed dosa',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');await out.getByText('Reviewed dosa',{exact:true}).waitFor();assert.equal(await out.getByText('Rejected description',{exact:true}).count(),0);
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
  }finally{await browser.close();}
 });

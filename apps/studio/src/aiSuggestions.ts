@@ -36,7 +36,11 @@ export function parseSuggestions(raw:string):AISuggestions{
  if(!parsed.success){const issue=parsed.error.issues[0];throw Error('Unsupported suggestion format at '+(issue?.path.join('.')||'response')+'. Allowed operations: setText and setStyle only.');}
  return parsed.data;
 }
-export type ValidatedSuggestion={change:AISuggestions['changes'][number];target:ContextTarget};
+export type ValidatedSuggestion={change:AISuggestions['changes'][number];target:ContextTarget;before:string|number|null;after:string|number|null};
+function fieldValue(block:ReturnType<typeof layerEntries>[number]['block'],change:AISuggestions['changes'][number]){
+ const value=change.op==='setText'?(block.props as Record<string,unknown>)[change.field]:block.props.design?.[change.field];
+ return typeof value==='string'||typeof value==='number'?value:null;
+}
 // Full validation on a private clone only. No project mutation, persistence or application here.
 export function validateSuggestions(input:WorkspaceProject,raw:string,receipts:readonly AIReceipt[]){
  const patch=parseSuggestions(raw),receipt=receipts.find(r=>r.contextId===patch.contextId);
@@ -52,6 +56,7 @@ export function validateSuggestions(input:WorkspaceProject,raw:string,receipts:r
   if(!row||row.block.type!==target.type)throw Error('Context component no longer exists.');
   if(target.locked||row.ancestorLocked||row.block.props.locked||row.ancestorHidden||row.block.props.hidden)throw Error('Hidden or locked components cannot be modified.');
   const key=change.node+'/'+change.op+'/'+change.field;if(seen.has(key))throw Error('Duplicate change to the same field.');seen.add(key);
+  const before=fieldValue(row.block,change);
   if(change.op==='setText'){
    if(!permittedTextFields(row.block).includes(change.field))throw Error('Text field is not permitted for this component.');
    (row.block.props as Record<string,unknown>)[change.field]=change.value;
@@ -61,9 +66,29 @@ export function validateSuggestions(input:WorkspaceProject,raw:string,receipts:r
    if(!result.success)throw Error('Style value is outside the supported property limits.');
    row.block.props.design=result.data;
   }
-  resolved.push({change,target:{...target}});
+  resolved.push({change,target:{...target},before,after:fieldValue(row.block,change)});
  }
  // Verify supported document constraints and protected layers using the same editor validators.
  const valid=validateProject(prospective);assertProjectLocks(project,valid);
- return {patch,resolved};
+ // Compare with the normalized document rather than displaying untrusted raw values.
+ for(const row of resolved){const node=layerEntries(pageData(valid,row.target.pageId)).find(e=>e.id===row.target.nodeId)!;row.after=fieldValue(node.block,row.change);}
+ return {patch,resolved,prospective:valid};
+}
+
+// Local review token binds the exact validated response and its before/after values.
+// It is not a signature or provider authentication and is never exported.
+export function reviewSuggestions(input:WorkspaceProject,raw:string,receipts:readonly AIReceipt[]){
+ const {patch,resolved}=validateSuggestions(input,raw,receipts);
+ const token=JSON.stringify({projectId:input.id,revision:input.updated,patch,resolved});
+ return {rows:resolved,token};
+}
+export function prepareSuggestionApplication(input:WorkspaceProject,raw:string,receipts:readonly AIReceipt[],token:string,approved:readonly number[]){
+ // Revalidate the whole original response against the live draft, including rejected rows.
+ const review=reviewSuggestions(input,raw,receipts);
+ if(review.token!==token)throw Error('The reviewed changes no longer match the current draft. Validate again.');
+ if(!approved.length||new Set(approved).size!==approved.length||approved.some(i=>!Number.isInteger(i)||i<0||i>=review.rows.length||review.rows[i]!.before===review.rows[i]!.after))throw Error('Choose at least one distinct changed suggestion to apply.');
+ const patch=parseSuggestions(raw);
+ const selected=patch.changes.filter((_,i)=>approved.includes(i));
+ const result=validateSuggestions(input,JSON.stringify({...patch,changes:selected}),receipts);
+ return {project:result.prospective,count:selected.length};
 }

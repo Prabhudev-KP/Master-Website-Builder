@@ -46,7 +46,7 @@ test('approved header-only draft is independent, uses fresh brand and exports no
  assert.notEqual(draft.id,other.id);assert.notEqual(draft.id,existing.id);assert.equal(JSON.stringify(existing),before);assert.equal(JSON.stringify(r),sourceBefore);
  assert.deepEqual(draft.data.content.map(c=>c.type),['Header']);assert.equal(draft.brand.name,choices.name);assert.equal(draft.brand.logo,'');assert.deepEqual(draft.exportOptions,{basket:false,message:false,destination:''});
  const portable=toPortable(draft);assert.deepEqual(Object.values(portable.nodes).map(n=>n.type).sort(),['header','logo','navItem']);assert.doesNotMatch(JSON.stringify(portable),/PRIVATE_|private-reference|private\.invalid/);
- const rendered=renderStatic(portable);assert.doesNotMatch(JSON.stringify(rendered),/PRIVATE_|private-reference|private\.invalid/);
+ const rendered=renderStatic(portable);assert.doesNotMatch([...rendered.files.values()].join('\n'),/PRIVATE_|private-reference|private\.invalid/);assert.equal(rendered.binaryFiles.size,0);
  const mixed={...choices,selected:['footer','hero','header'] as const,theme:'midnight' as const};
  const newDraft=createReferenceDraft(r,mixed,blueprintApprovalKey(r,mixed));assert.deepEqual(newDraft.data.content.map(c=>c.type),['Header','Hero','Footer']);assert.equal(newDraft.brand.mode,'dark');
 });

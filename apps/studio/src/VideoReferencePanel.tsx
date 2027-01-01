@@ -1,7 +1,6 @@
 import {useEffect,useRef,useState,type Dispatch,type SetStateAction} from 'react';
 import {captureManualVideoFrame,offlineVideoExample,sampleLocalVideo,validateVideoFile} from './videoReference.ts';
 import {removeVideoReview,reviewVideoFrame,timestamp,videoLimits,videoPatterns,type ReviewConfidence,type VideoPattern,type VideoSession} from '../../../packages/reference/video.ts';
-import {download} from './ExportPanel.tsx';
 import {newFeature} from './releasePreview.ts';
 const mark=()=>newFeature('0.4.2');
 const patternLabels:Record<VideoPattern,string>={unknown:'Unknown / other',header:'Header / navigation',hero:'Hero',intro:'Introduction',feature:'Features / cards',faq:'FAQ',cta:'Call to action',footer:'Footer'};
@@ -44,7 +43,7 @@ export function VideoReferencePanel({session,onSession}:{session:VideoSession|nu
  <small className="muted">100 MB · 0.5 s–5 min · up to 24 samples + 4 manual frames · browser-supported codecs only · no audio analysis.</small>
  </div>;
 }
-export function VideoReportView({session,onSession}:{session:VideoSession;onSession:(value:VideoSession)=>void}){
+export function VideoReportView({session,onSession,downloadReport}:{session:VideoSession;onSession:(value:VideoSession)=>void;downloadReport:(name:string,data:string)=>void}){
  const {report,thumbnails}=session;
  const [selected,setSelected]=useState(report.frames[0]?.id??''),[pattern,setPattern]=useState<VideoPattern>('unknown'),[confidence,setConfidence]=useState<ReviewConfidence>('uncertain'),[note,setNote]=useState(''),[error,setError]=useState('');
  const frame=report.frames.find(row=>row.id===selected)??report.frames[0]!;
@@ -64,6 +63,6 @@ export function VideoReportView({session,onSession}:{session:VideoSession;onSess
  {frame.review&&<p role="status">Saved review: {patternLabels[frame.review.pattern]} · {frame.review.confidence==='observed'?'User-observed':'Uncertain'}{frame.review.note?' · '+frame.review.note:''}</p>}
  {error&&<p role="alert" className="warning">{error}</p>}</div>
  <h3>Limits & missing evidence</h3><ul>{report.limitations.map(t=><li key={t}>{t}</li>)}</ul>
- <button className="secondary" onClick={()=>download('mwb-video-reference-report.json',JSON.stringify(report,null,2),'application/json')}>Download video report JSON</button><small className="muted">No original video or thumbnail embedded in the report. Notes may contain visible text; review before sharing.</small>
+ <button className="secondary" onClick={()=>downloadReport('mwb-video-reference-report.json',JSON.stringify(report,null,2))}>Download video report JSON</button><small className="muted">No original video or thumbnail embedded in the report. Notes may contain visible text; review before sharing.</small>
  </div>;
 }

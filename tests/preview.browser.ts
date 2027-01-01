@@ -1539,3 +1539,100 @@ test('Reference blueprint requires explicit approval, excludes uncertainty and c
   assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('M6 acceptance creates only approved headers from all four inputs and preserves saved projects after reference deletion',async()=>{
+ const {createReferenceWorker,newReferenceWorkerToken,inspectPublicURL}=await import('../packages/reference/urlWorker.ts');
+ const {referenceWorkerPort}=await import('../packages/reference/url.ts');
+ const {syntheticVideo}=await import('./fixtures/video-fixture.ts');
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const bytes=await readFile(resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html'));
+ const token=newReferenceWorkerToken();let upstream=0,slowStarted=false,slowCancelled=false;
+ const worker=createReferenceWorker(token,async(url,signal)=>inspectPublicURL(url,signal,{resolve:async()=>['8.8.8.8'],get:async(target,_ip,abort)=>{
+  upstream++;if(target.includes('slow-reference')){slowStarted=true;await new Promise<void>((_ok,fail)=>{const timer=setTimeout(()=>fail(Error('Slow fixture timed out')),10000);const cancel=()=>{clearTimeout(timer);slowCancelled=true;fail(Error('Cancelled'));};if(abort.aborted)cancel();else abort.addEventListener('abort',cancel,{once:true});});}
+  return {status:200,contentType:'text/html',body:new TextEncoder().encode('<header><nav>M6_PRIVATE_URL</nav></header><main class="hero"><h1>M6_PRIVATE_URL_HEADING</h1><script>window.__m6Executed=true;fetch("https://blocked.invalid")</script></main><footer>Fixture footer</footer>')};
+ }}));
+ const studio=createServer((_req,res)=>{res.writeHead(200,{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'});res.end(bytes);});
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  await new Promise<void>((ok,fail)=>{worker.once('error',fail);worker.listen(referenceWorkerPort,'127.0.0.1',ok);});
+  await new Promise<void>((ok,fail)=>{studio.once('error',fail);studio.listen(5173,'127.0.0.1',ok);});
+  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.setDefaultTimeout(15000);
+  const requests:string[]=[],errors:string[]=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('http://127.0.0.1:5173/');
+  await page.getByRole('button',{name:'Open sample project'}).click();await page.locator('.topline .status').filter({hasText:'Draft saved locally'}).waitFor();await page.getByRole('button',{name:'← Projects'}).click();
+  async function backup(){const p=page.waitForEvent('download');await page.getByRole('button',{name:'Download workspace backup'}).click();return JSON.parse(await readFile((await (await p).path())!,'utf8'));}
+  const initial=await backup();assert.equal(initial.projects.length,1);
+  await page.getByRole('button',{name:/Reference Lab/}).click();
+  const kind=page.getByLabel('Reference type'),panel=page.getByRole('region',{name:'Selective component blueprint'}),clear=page.getByRole('button',{name:'Clear reference session'});
+  if(version==='0.4.4')assert.equal(await clear.getAttribute('data-release-new'),version);
+  const names=['M6 Original HTML','M6 Original Prose','M6 Original URL','M6 Original Video'];
+  async function createHeader(name:string){
+   await panel.getByLabel('Select Header & navigation').check();await panel.getByLabel('Blueprint brand name').fill(name);await panel.getByLabel('Approve selected blueprint').check();
+   await panel.getByRole('button',{name:'Create approved new draft'}).click();await page.getByRole('button',{name:'Review & export'}).waitFor();
+   await page.locator('.topline .status').filter({hasText:'Draft saved locally'}).waitFor();
+   await page.getByRole('button',{name:'Review & export'}).click();const frame=page.frameLocator('iframe[title="Generated website preview"]');await frame.getByText(name,{exact:true}).waitFor();
+   assert.equal(await frame.locator('header').count(),1);assert.equal(await frame.locator('footer').count(),0);assert.equal(await frame.getByText(/M6_PRIVATE_/).count(),0);
+   const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:/Save editable project JSON/}).click();const portable=JSON.parse(await readFile((await (await downloaded).path())!,'utf8'));
+   assert.deepEqual(Object.values(portable.nodes).map(n=>(n as {type:string}).type).sort(),['header','logo','navItem']);assert.doesNotMatch(JSON.stringify(portable),/M6_PRIVATE_|sample\.example/);
+   await page.getByRole('button',{name:/Back to editor/}).click();await page.getByRole('button',{name:'← Projects'}).click();await page.getByText('No reference analyzed',{exact:true}).waitFor();
+   assert.equal(await page.getByLabel('Reference source',{exact:true}).inputValue(),'');
+  }
+  await page.getByLabel('Choose reference file').setInputFiles({name:'M6_PRIVATE_HTML.html',mimeType:'text/html',buffer:Buffer.from('<header><nav>M6_PRIVATE_NAV</nav></header><main class="hero"><h1>M6_PRIVATE_HEADER</h1><script>window.__m6Executed=true</script></main><footer>Do not copy</footer>')});
+  await page.waitForFunction(()=>!(document.querySelector('textarea[aria-label="Reference source"]') as HTMLTextAreaElement).disabled&&!!(document.querySelector('textarea[aria-label="Reference source"]') as HTMLTextAreaElement).value);
+  await page.getByRole('button',{name:'Analyze reference'}).click();await createHeader(names[0]!);
+  await kind.selectOption('prose');await page.getByLabel('Reference source',{exact:true}).fill('Header M6_PRIVATE_PROSE\nHero\nFooter');await page.getByRole('button',{name:'Analyze reference'}).click();await createHeader(names[1]!);
+  async function requestURL(path:string){await kind.selectOption('url');await page.getByLabel('Public HTTPS URL').fill('https://example.com/'+path);await page.getByLabel('Local worker session token').fill(token);await page.getByLabel(/I have permission to inspect/).check();await page.getByRole('button',{name:'Analyze public URL'}).click();}
+  await requestURL('M6_PRIVATE_URL');await page.getByText('Captured public HTML',{exact:true}).waitFor();await createHeader(names[2]!);
+  await kind.selectOption('video');await page.getByLabel('Choose video recording').setInputFiles({name:'M6_PRIVATE_VIDEO.webm',mimeType:'video/webm',buffer:syntheticVideo});await page.getByRole('button',{name:'Analyze video frames'}).click();await page.getByText('Timestamped frames ready for review.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Review frame 00:00.000'}).click();await page.getByLabel('Visible video section').selectOption('header');await page.getByLabel('Video evidence confidence').selectOption('observed');await page.getByLabel('Video evidence note').fill('Top band visible M6_PRIVATE_NOTE');await page.getByRole('button',{name:'Save frame review'}).click();await createHeader(names[3]!);
+  // Clear during a real loopback request; no late response may reappear.
+  await new Promise(r=>setTimeout(r,1050));await requestURL('slow-reference');
+  for(let i=0;i<100&&!slowStarted;i++)await new Promise(r=>setTimeout(r,25));assert.equal(slowStarted,true);
+  await clear.click();await page.getByText('No reference analyzed',{exact:true}).waitFor();assert.equal(await page.getByLabel('Public HTTPS URL').inputValue(),'');assert.equal(await page.getByLabel('Local worker session token').inputValue(),'');
+  for(let i=0;i<100&&!slowCancelled;i++)await new Promise(r=>setTimeout(r,25));assert.equal(slowCancelled,true);assert.equal(await panel.count(),0);assert.equal(upstream,2);
+  assert.equal(await page.evaluate(()=>Object.hasOwn(window,'__m6Executed')),false);
+  await page.getByRole('button',{name:/Overview/}).click();const final=await backup();assert.equal(final.projects.length,5);assert.deepEqual(final.projects.find((p:{id:string})=>p.id===initial.projects[0].id),initial.projects[0]);assert.doesNotMatch(JSON.stringify(final),/M6_PRIVATE_|sample\.example/);assert.equal(JSON.stringify(final).includes(token),false);assert.equal(new Set(final.projects.map((p:{id:string})=>p.id)).size,5);
+  await page.reload();await page.getByRole('heading',{name:'Your projects'}).waitFor();for(const name of names)await page.getByRole('button',{name:new RegExp(name+'.*Local draft')}).waitFor();
+  const stored=await page.evaluate(async()=>{
+   const db=await new Promise<IDBDatabase>((ok,fail)=>{const q=indexedDB.open('mwb-workspace');q.onsuccess=()=>ok(q.result);q.onerror=()=>fail(q.error);});
+   try{const records=await Promise.all(Array.from(db.objectStoreNames).map(name=>new Promise<unknown[]>((ok,fail)=>{const q=db.transaction(name,'readonly').objectStore(name).getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>fail(q.error);})));return JSON.stringify({records,local:{...localStorage},session:{...sessionStorage}});}finally{db.close();}
+  });assert.doesNotMatch(stored,/M6_PRIVATE_|sample\.example/);assert.equal(stored.includes(token),false);
+  assert.ok(requests.every(url=>url.startsWith('http://127.0.0.1:5173/')||url.startsWith('http://127.0.0.1:'+referenceWorkerPort+'/v1/reference')));assert.deepEqual(errors,[]);
+ }finally{await browser.close();await new Promise<void>(r=>studio.close(()=>r()));await new Promise<void>(r=>worker.close(()=>r()));}
+});
+
+test('Reference session clears mode changes, stale file reads, report URLs and real video object URLs',async()=>{
+ const {syntheticVideo}=await import('./fixtures/video-fixture.ts');
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.setDefaultTimeout(15000);
+  await page.addInitScript(()=>{
+   const created:Record<string,string>={},revoked:string[]=[];const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);
+   URL.createObjectURL=(blob)=>{const url=create(blob);created[url]=blob instanceof Blob?blob.type:'other';return url;};URL.revokeObjectURL=(url)=>{revoked.push(url);revoke(url);};
+   Object.assign(window,{__referenceURLTracking:{created,revoked}});
+  });
+  await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:/Reference Lab/}).click();
+  const kind=page.getByLabel('Reference type'),source=page.getByLabel('Reference source',{exact:true}),clear=page.getByRole('button',{name:'Clear reference session'}),panel=page.getByRole('region',{name:'Selective component blueprint'});
+  await source.fill('<header>PRIVATE_SESSION</header><footer>Other</footer>');await page.getByRole('button',{name:'Analyze reference'}).click();
+  await panel.getByLabel('Select Header & navigation').check();await panel.getByLabel('Blueprint brand name').fill('Unsubmitted brand');await panel.getByLabel('Approve selected blueprint').check();
+  const download=page.waitForEvent('download');await page.getByRole('button',{name:'Download report JSON'}).click();await download;
+  await clear.click();assert.equal(await source.inputValue(),'');await page.getByText('No reference analyzed',{exact:true}).waitFor();assert.equal(await panel.count(),0);
+  const tracked=()=>page.evaluate(()=> (window as unknown as {__referenceURLTracking:{created:Record<string,string>;revoked:string[]}}).__referenceURLTracking);
+  let trace=await tracked();const reportURLs=Object.keys(trace.created).filter(url=>trace.created[url]==='application/json');assert.ok(reportURLs.length>0);assert.ok(reportURLs.every(url=>trace.revoked.includes(url)));
+  await source.fill('PRIVATE_SWITCH');await kind.selectOption('prose');assert.equal(await source.inputValue(),'');await source.fill('Header PRIVATE_BRIEF');await kind.selectOption('url');await kind.selectOption('html');assert.equal(await source.inputValue(),'');
+  // Force a late file completion after clear. It must neither reinsert text nor change type.
+  await page.evaluate(()=>{
+   const native=window.FileReader;class HeldReader extends EventTarget{static LOADING=1;readyState=0;result:ArrayBuffer|null=null;readAsArrayBuffer(){this.readyState=1;setTimeout(()=>{this.result=new TextEncoder().encode('PRIVATE_LATE_FILE').buffer;this.readyState=2;this.dispatchEvent(new Event('load'));},400);}abort(){this.readyState=2;this.dispatchEvent(new Event('abort'));}}
+   Object.assign(window,{FileReader:HeldReader,__nativeReferenceReader:native});
+  });
+  await page.getByLabel('Choose reference file').setInputFiles({name:'late.md',mimeType:'text/plain',buffer:Buffer.from('Header private')});await clear.click();await page.waitForTimeout(550);assert.equal(await source.inputValue(),'');assert.equal(await kind.inputValue(),'html');
+  await page.evaluate(()=>{window.FileReader=(window as unknown as {__nativeReferenceReader:typeof FileReader}).__nativeReferenceReader;});
+  await kind.selectOption('video');await page.getByLabel('Choose video recording').setInputFiles({name:'private-recording.webm',mimeType:'video/webm',buffer:syntheticVideo});await page.getByRole('button',{name:'Analyze video frames'}).click();await page.getByText('Timestamped frames ready for review.',{exact:true}).waitFor();
+  await clear.click();await page.getByText('No reference analyzed',{exact:true}).waitFor();assert.equal(await page.locator('.reference-frame').count(),0);assert.equal(await page.getByRole('button',{name:'Analyze video frames'}).isDisabled(),true);
+  trace=await tracked();const mediaURLs=Object.keys(trace.created).filter(url=>trace.created[url]==='video/webm');assert.ok(mediaURLs.length>0);assert.ok(mediaURLs.every(url=>trace.revoked.includes(url)));
+  await kind.selectOption('html');await source.fill('<header>PRIVATE_LEAVE</header>');await page.getByRole('button',{name:'Analyze reference'}).click();await page.getByRole('button',{name:/Overview/}).click();await page.getByRole('button',{name:/Reference Lab/}).click();assert.equal(await source.inputValue(),'');await page.getByText('No reference analyzed',{exact:true}).waitFor();
+  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:850});assert.ok(await page.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth),'Reference session width '+width);}
+ }finally{await browser.close();}
+});

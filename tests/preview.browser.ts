@@ -1065,7 +1065,7 @@ test('AI context defaults to selection, redacts copy and requires approval for e
   await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:'Open sample project'}).click();
   const frame=page.frameLocator('iframe');await frame.getByText('Masala dosa',{exact:true}).click();
   await page.locator('input[name=name]:visible').first().fill('Private sample dish');await frame.getByText('Private sample dish',{exact:true}).waitFor();await page.getByText('Draft saved locally',{exact:true}).waitFor();
-  const trigger=page.getByRole('button',{name:'AI context',exact:true});assert.equal(await trigger.getAttribute('data-release-new'),version==='0.2.0'?version:null);await trigger.click();
+  const trigger=page.getByRole('button',{name:'AI context',exact:true});assert.equal(await trigger.getAttribute('data-release-new'),['0.2.0','0.2.1'].includes(version)?version:null);await trigger.click();
   const panel=page.getByRole('dialog',{name:'AI context workspace'});await panel.waitFor();assert.equal(await panel.getByLabel('Context scope').inputValue(),'selection');
   const payload=panel.getByLabel('Exact context payload');const text=await payload.inputValue();assert.match(text,/mwb-ai-context/);assert.match(text,/"type": "Dish"/);assert.doesNotMatch(text,/Private sample dish|Filter coffee|Copperleaf/);
   const approval=panel.getByLabel('I reviewed this exact context and approve sharing it manually.');const down=panel.getByRole('button',{name:'Download context'});
@@ -1078,5 +1078,34 @@ test('AI context defaults to selection, redacts copy and requires approval for e
   await panel.getByRole('button',{name:'Close',exact:true}).click();await frame.getByText('Private sample dish',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');await out.getByText('Private sample dish',{exact:true}).waitFor();assert.equal(await out.getByText('AI context workspace',{exact:true}).count(),0);
   assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+
+test('AI suggestion importer requires an approved scoped context, validates JSON files and rejects stale revisions without editing',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000},acceptDownloads:true});page.setDefaultTimeout(15000);
+  const errors:string[]=[],requests:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+  await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:'Open sample project'}).click();
+  const frame=page.frameLocator('iframe');await frame.getByText('Masala dosa',{exact:true}).click();await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  const trigger=page.getByRole('button',{name:'AI context',exact:true});await trigger.click();
+  const panel=page.getByRole('dialog',{name:'AI context workspace'});await panel.getByRole('button',{name:'JSON',exact:true}).click();
+  const context=JSON.parse(await panel.getByLabel('Exact context payload').inputValue());assert.equal(context.pages[0].nodes.length,1);
+  const node=context.selectedComponent;
+  const patch={schema:'mwb-ai-suggestions',version:1,contextId:context.contextId,baseRevision:context.baseRevision,changes:[{op:'setText',node,field:'name',value:'Proposed dosa'},{op:'setStyle',node,field:'padding',value:24}]};
+  const raw=JSON.stringify(patch);const paste=panel.getByLabel('Paste AI suggestion JSON');const validate=panel.getByRole('button',{name:'Validate suggestions'});
+  await paste.fill(raw);await validate.click();await panel.getByRole('alert').filter({hasText:'Unknown context'}).waitFor();
+  await panel.getByLabel('I reviewed this exact context and approve sharing it manually.').check();const d=page.waitForEvent('download');await panel.getByRole('button',{name:'Download context'}).click();await d;
+  await validate.click();await panel.getByText('2 suggestions validated. No changes applied.',{exact:true}).waitFor();
+  await paste.fill(JSON.stringify({...patch,changes:[{op:'setText',node:'page-1/node-999',field:'name',value:'Bad'}]}));await validate.click();await panel.getByRole('alert').filter({hasText:'outside the approved context'}).waitFor();
+  await panel.getByLabel('Upload suggestion JSON').setInputFiles({name:'suggestion.json',mimeType:'application/json',buffer:Buffer.from(raw)});await validate.click();await panel.getByText('2 suggestions validated. No changes applied.',{exact:true}).waitFor();
+  await panel.getByRole('button',{name:'Close',exact:true}).click();await frame.getByText('Masala dosa',{exact:true}).waitFor();assert.equal(await frame.getByText('Proposed dosa',{exact:true}).count(),0);
+  await trigger.click();await panel.getByLabel('Paste AI suggestion JSON').fill(raw);await validate.click();await panel.getByText('2 suggestions validated. No changes applied.',{exact:true}).waitFor();
+  await panel.getByRole('button',{name:'Close',exact:true}).click();await frame.getByText('Masala dosa',{exact:true}).click();await page.locator('input[name=name]:visible').first().fill('Updated local dosa');await frame.getByText('Updated local dosa',{exact:true}).waitFor();await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  await trigger.click();await panel.getByLabel('Paste AI suggestion JSON').fill(raw);await validate.click();await panel.getByRole('alert').filter({hasText:'Stale project revision'}).waitFor();await panel.getByRole('button',{name:'Close',exact:true}).click();
+  await page.reload();await page.getByRole('button',{name:/Copperleaf.*Local draft/}).click();await trigger.click();await panel.getByLabel('Paste AI suggestion JSON').fill(raw);await validate.click();await panel.getByRole('alert').filter({hasText:'Unknown context'}).waitFor();
+  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
  }finally{await browser.close();}
 });

@@ -1,20 +1,22 @@
+import {AISuggestionPanel} from './AISuggestionPanel.tsx';
+import {createAIReceipt,type AIReceipt} from './aiSuggestions.ts';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {buildAIContext,contextChoices,contextGoals,type ContextGoal,type ContextScope} from './aiContext.ts';
 import {newFeature} from './releasePreview.ts';
 import {download} from './ExportPanel.tsx';
 import type {WorkspaceProject} from './projects.ts';
-export function AIContextPanel({project,activePage,initialSelection,saved,onClose}:{project:WorkspaceProject;activePage:string;initialSelection:string;saved:boolean;onClose:()=>void}){
+export function AIContextPanel({project,activePage,initialSelection,saved,receipts,onReceipt,onClose}:{project:WorkspaceProject;activePage:string;initialSelection:string;saved:boolean;receipts:readonly AIReceipt[];onReceipt:(receipt:AIReceipt)=>void;onClose:()=>void}){
  const choices=useMemo(()=>contextChoices(project,activePage),[project,activePage]);
  const [scope,setScope]=useState<ContextScope>('selection'),[selection,setSelection]=useState(()=>choices.some(c=>c.id===initialSelection)?initialSelection:'');
  const [goal,setGoal]=useState<ContextGoal>('improve-layout'),[includeCopy,setIncludeCopy]=useState(false),[format,setFormat]=useState<'text'|'json'>('text');
- const [contextId]=useState(()=> 'ctx-'+crypto.randomUUID()),[approved,setApproved]=useState(''),[notice,setNotice]=useState('');
+ const contextId=useMemo(()=> 'ctx-'+crypto.randomUUID(),[project.id,project.updated,activePage,scope,selection,goal,includeCopy]);const [approved,setApproved]=useState(''),[notice,setNotice]=useState('');
  const box=useRef<HTMLDivElement>(null);
  useEffect(()=>{const prior=document.activeElement as HTMLElement|null;box.current?.querySelector('button')?.focus();return()=>prior?.focus();},[]);
  const result=useMemo(()=>{try{return {context:buildAIContext(project,{scope,activePage,selection,goal,includeCopy,contextId}),error:''};}catch(e){return {error:e instanceof Error?e.message:'Context unavailable.'};}},[project,activePage,scope,selection,goal,includeCopy,contextId]);
  const payload=result.context?(format==='text'?result.context.brief:result.context.json):'';
  const canShare=saved&&!!payload&&approved===payload;
  function reset(){setApproved('');setNotice('');}
- async function copy(){if(!canShare)return;try{await navigator.clipboard.writeText(payload);setNotice('Copied the reviewed context. Paste it only where you intend to share it.');}catch{setNotice('Clipboard unavailable. Use Download context and copy the saved file manually.');}}
+ async function copy(){if(!canShare||!result.context)return;const receipt=createAIReceipt(project,result.context);try{await navigator.clipboard.writeText(payload);onReceipt(receipt);setNotice('Copied the reviewed context. Paste it only where you intend to share it.');}catch{setNotice('Clipboard unavailable. Use Download context and copy the saved file manually.');}}
  return <div ref={box} className="pages-panel ai-context-panel" role="dialog" aria-modal="true" aria-label="AI context workspace" onKeyDown={e=>{if(e.key==='Escape')onClose();}} {...newFeature('0.2.0')}>
  <div className="pages-panel-head"><div><h2>AI context workspace</h2><p className="muted">Prepare a minimal, local context for manual AI collaboration. No account or network connection.</p></div><button className="secondary" onClick={onClose}>Close</button></div>
  <div className="ai-context-grid"><section className="ai-context-settings">
@@ -23,7 +25,7 @@ export function AIContextPanel({project,activePage,initialSelection,saved,onClos
  <label>Design goal<select aria-label="Design goal" value={goal} onChange={e=>{setGoal(e.target.value as ContextGoal);reset();}}>{contextGoals.map(g=><option key={g} value={g}>{({ 'improve-layout':'Improve layout','improve-readability':'Improve readability','review-accessibility':'Review accessibility','review-structure':'Review structure'})[g]}</option>)}</select></label>
  <label className="ai-context-check"><input type="checkbox" checked={includeCopy} onChange={e=>{setIncludeCopy(e.target.checked);reset();}}/> Include reviewed public copy (optional)</label>
  <p className="muted">By default all authored copy is replaced by placeholders. Hidden layers, media, fonts, raw IDs, project/page metadata, URL fields, account settings and destinations are omitted. Optional public copy uses a conservative filter; private names or unidentified secrets can still remain. Review the exact payload before sharing.</p>
- <p className="muted">No project files, image bytes or credentials are sent. AI response import and applying suggestions are planned for later releases.</p>
+ <p className="muted">No project files, image bytes or credentials are sent. Suggestion import validates approved local contexts; applying suggestions is deferred to the next release.</p>
  {!saved&&<p className="warning" role="alert">Wait for the draft to save successfully before sharing context.</p>}
  </section><section className="ai-context-review">
  <div className="section-title"><h3>Exact payload review</h3><div className="inline-options"><button className={format==='text'?'primary':'secondary'} aria-pressed={format==='text'} onClick={()=>{setFormat('text');reset();}}>Text</button><button className={format==='json'?'primary':'secondary'} aria-pressed={format==='json'} onClick={()=>{setFormat('json');reset();}}>JSON</button></div></div>
@@ -31,7 +33,7 @@ export function AIContextPanel({project,activePage,initialSelection,saved,onClos
  {result.context&&<p className="muted">{result.context.nodeCount} components · {new TextEncoder().encode(payload).length.toLocaleString()} bytes · {result.context.redactedFields} copy fields omitted · saved revision {project.updated}</p>}
  <textarea readOnly aria-label="Exact context payload" value={payload} spellCheck={false} {...newFeature('0.2.0')}/>
  <label className="ai-context-check"><input type="checkbox" disabled={!payload||!saved} checked={!!payload&&approved===payload&&saved} onChange={e=>{setApproved(e.target.checked?payload:'');setNotice('');}}/> I reviewed this exact context and approve sharing it manually.</label>
- <div className="inline-options"><button className="secondary" disabled={!canShare} onClick={()=>void copy()} {...newFeature('0.2.0')}>Copy context</button><button className="primary" disabled={!canShare} onClick={()=>{download('mwb-ai-context.'+(format==='json'?'json':'txt'),payload,format==='json'?'application/json':'text/plain');setNotice('Downloaded the reviewed context. No network request was made.');}} {...newFeature('0.2.0')}>Download context</button></div>
+ <div className="inline-options"><button className="secondary" disabled={!canShare} onClick={()=>void copy()} {...newFeature('0.2.0')}>Copy context</button><button className="primary" disabled={!canShare} onClick={()=>{if(!canShare||!result.context)return;download('mwb-ai-context.'+(format==='json'?'json':'txt'),payload,format==='json'?'application/json':'text/plain');onReceipt(createAIReceipt(project,result.context));setNotice('Downloaded the reviewed context. No network request was made.');}} {...newFeature('0.2.0')}>Download context</button></div>
  {notice&&<p role="status" className="muted">{notice}</p>}
- </section></div></div>;
+ </section></div><AISuggestionPanel project={project} saved={saved} receipts={receipts}/></div>;
 }

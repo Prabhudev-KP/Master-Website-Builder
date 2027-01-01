@@ -1391,3 +1391,44 @@ test('administration audit persists successful actions, filters and exports with
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('Reference Lab analyzes HTML and prose offline without executing source or changing projects',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+  const requests:string[]=[],errors:string[]=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(file).href);await page.getByText('No projects yet',{exact:true}).waitFor();
+  await page.getByRole('button',{name:/Reference Lab/}).click();
+  await page.getByRole('heading',{name:'Reference Lab'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:/Reference Lab/}).getAttribute('data-release-new'),'0.4.0');
+  const source='<script>window.__referenceExecuted=true;fetch("https://reference.invalid")</script>\n<header>Brand</header>\n<main class="hero"><h1>Reference title</h1><img src="https://reference.invalid/x" onerror="window.__referenceExecuted=true"></main>';
+  await page.getByLabel('Choose reference file').setInputFiles({name:'synthetic.html',mimeType:'text/html',buffer:Buffer.from(source)});
+  await page.waitForFunction(()=>document.querySelector<HTMLInputElement>('input[aria-label="Reference source name"]')?.value==='synthetic.html');
+  await page.getByRole('button',{name:'Analyze reference'}).click();
+  await page.locator('.reference-observation').filter({hasText:'Reference title'}).waitFor();
+  await page.getByText('Line 3',{exact:true}).first().waitFor();
+  assert.equal(await page.evaluate(()=>Object.hasOwn(window,'__referenceExecuted')),false);
+  assert.equal(await page.locator('.reference-observations img, .reference-observations script').count(),0);
+  const downloadPromise=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Download report JSON'}).click();
+  assert.equal((await downloadPromise).suggestedFilename(),'mwb-reference-report.json');
+  await page.getByRole('button',{name:'Clear source & report'}).click();
+  await page.getByText('No reference analyzed',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Reference source',{exact:true}).inputValue(),'');
+  await page.getByLabel('Reference type').selectOption('prose');
+  await page.getByLabel('Reference source',{exact:true}).fill('Hero\n- pricing\nContact');
+  await page.getByRole('button',{name:'Analyze reference'}).click();
+  assert.equal(await page.getByText('Inferred',{exact:true}).count(),3);
+  for(const width of [320,390,768,1440]){
+   await page.setViewportSize({width,height:850});
+   assert.ok(await page.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth),'Reference Lab width '+width);
+  }
+  await page.getByRole('button',{name:/Overview/}).click();
+  await page.getByText('No projects yet',{exact:true}).waitFor();
+  await page.getByRole('button',{name:/Reference Lab/}).click();
+  await page.getByText('No reference analyzed',{exact:true}).waitFor();
+  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

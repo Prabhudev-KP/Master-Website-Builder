@@ -922,3 +922,14 @@ test('named local snapshot comparison and safe restoration survive reload, and s
  await page.getByLabel('Import source ZIP').setInputFiles({name:'source.zip',mimeType:'application/zip',buffer:bytes});await frame.getByText('Masala dosa',{exact:true}).waitFor();await history.click();await panel.getByText('0/10 snapshots',{exact:false}).waitFor();
  }finally{await browser.close();}
 });
+
+test('staging handoff is opt-in, shows file review and downloads a preview-only package without cloud requests',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});page.setDefaultTimeout(15000);const external:string[]=[];page.on('request',r=>{if(r.url().startsWith('http'))external.push(r.url());});
+ await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:'Open sample project'}).click();await page.getByRole('button',{name:'Review & export'}).click();
+ await page.getByLabel('GitHub target repository').fill('example/staging-site');await page.getByLabel('Cloudflare Pages project').fill('example-site');await page.getByRole('button',{name:'Review staging changes'}).click();await page.getByRole('heading',{name:'File review'}).waitFor();
+ const button=page.getByRole('button',{name:'Download staging handoff ZIP'});assert.equal(await button.isDisabled(),true);await page.getByLabel('I reviewed the target and website files. Prepare the handoff only.').check();const d=page.waitForEvent('download');await button.click();const artifact=await d;assert.equal(artifact.suggestedFilename(),'mwb-staging-handoff.zip');
+ const {unzipSync,strFromU8}=await import('fflate');const zip=unzipSync(await readFile((await artifact.path())!));assert.ok(zip['site/index.html']);assert.equal(JSON.parse(strFromU8(zip['staging-manifest.json']!)).branch,'mwb-staging');assert.deepEqual(external,[]);
+ }finally{await browser.close();}
+});

@@ -14,15 +14,15 @@ test('a cleared reference generation cannot accept late callbacks even after a s
  const third=f.invalidate();assert.equal(f.accepts(first),false);assert.equal(f.accepts(second),false);assert.equal(f.accepts(third),true);
 });
 test('reference file reading aborts promptly and discards a delayed result',async()=>{
- const native=globalThis.FileReader;let aborted=0;let held:HeldReader|undefined;
+ const native=globalThis.FileReader;let aborted=0;let finishLate:(()=>void)|undefined;
  class HeldReader extends EventTarget{
   static LOADING=1;readyState=0;result:ArrayBuffer|null=null;
-  readAsArrayBuffer(){held=this;this.readyState=1;}
+  readAsArrayBuffer(){finishLate=()=>this.finish();this.readyState=1;}
   abort(){aborted++;this.readyState=2;this.dispatchEvent(new Event('abort'));}
   finish(){this.readyState=2;this.result=new TextEncoder().encode('M6_PRIVATE_LATE').buffer;this.dispatchEvent(new Event('load'));}
  }
  globalThis.FileReader=HeldReader as unknown as typeof FileReader;
- try{const controller=new AbortController(),pending=readReferenceText(new File(['fixture'],'test.html'),controller.signal);controller.abort();assert.equal(aborted,1);held!.finish();await assert.rejects(pending,/cancelled/);}
+ try{const controller=new AbortController(),pending=readReferenceText(new File(['fixture'],'test.html'),controller.signal);controller.abort();assert.equal(aborted,1);finishLate!();await assert.rejects(pending,/cancelled/);}
  finally{if(native===undefined)Reflect.deleteProperty(globalThis,'FileReader');else globalThis.FileReader=native;}
 });
 test('all four supported reference report types generate a selected header-only portable and actual static export without source material',()=>{

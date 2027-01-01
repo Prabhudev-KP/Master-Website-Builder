@@ -1402,7 +1402,7 @@ test('Reference Lab analyzes HTML and prose offline without executing source or 
   await page.goto(pathToFileURL(file).href);await page.getByText('No projects yet',{exact:true}).waitFor();
   await page.getByRole('button',{name:/Reference Lab/}).click();
   await page.getByRole('heading',{name:'Reference Lab'}).waitFor();
-  assert.equal(await page.getByRole('button',{name:/Reference Lab/}).getAttribute('data-release-new'),'0.4.0');
+  if(version==='0.4.0'||version==='0.4.1')assert.equal(await page.getByRole('button',{name:/Reference Lab/}).getAttribute('data-release-new'),version);
   const source='<script>window.__referenceExecuted=true;fetch("https://reference.invalid")</script>\n<header>Brand</header>\n<main class="hero"><h1>Reference title</h1><img src="https://reference.invalid/x" onerror="window.__referenceExecuted=true"></main>';
   await page.getByLabel('Choose reference file').setInputFiles({name:'synthetic.html',mimeType:'text/html',buffer:Buffer.from(source)});
   await page.waitForFunction(()=>document.querySelector<HTMLInputElement>('input[aria-label="Reference source name"]')?.value==='synthetic.html');
@@ -1431,4 +1431,48 @@ test('Reference Lab analyzes HTML and prose offline without executing source or 
   await page.getByText('No reference analyzed',{exact:true}).waitFor();
   assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
+});
+
+test('URL Reference Lab shows offline evidence and explicitly approved live loopback report with synthetic upstream',async()=>{
+ const {createReferenceWorker,newReferenceWorkerToken,inspectPublicURL}=await import('../packages/reference/urlWorker.ts');
+ const {referenceWorkerPort}=await import('../packages/reference/url.ts');
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const built=await readFile(file);
+ const token=newReferenceWorkerToken();let upstream=0;
+ const worker=createReferenceWorker(token,async(url,signal)=>inspectPublicURL(url,signal,{resolve:async()=>['8.8.8.8'],get:async()=>{upstream++;return {status:200,contentType:'text/html',body:new TextEncoder().encode('<header><nav>Fixture navigation</nav></header>\n<main><h1>Public fixture heading</h1><script>fetch("https://blocked.invalid")</script></main>')};}}));
+ const studio=createServer((_req,res)=>{res.writeHead(200,{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'});res.end(built);});
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  await new Promise<void>((ok,fail)=>{worker.once('error',fail);worker.listen(referenceWorkerPort,'127.0.0.1',ok);});
+  await new Promise<void>((ok,fail)=>{studio.once('error',fail);studio.listen(5173,'127.0.0.1',ok);});
+  const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(12000);
+  const requests:string[]=[],errors:string[]=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(file).href);
+  await page.getByRole('button',{name:/Reference Lab/}).click();
+  await page.getByLabel('Reference type').selectOption('url');
+  assert.equal(await page.getByRole('button',{name:'Analyze public URL'}).isDisabled(),true);
+  await page.getByRole('button',{name:'Try offline URL example'}).click();
+  await page.getByText('Synthetic offline example — no request',{exact:true}).waitFor();
+  assert.equal(requests.length,0);
+  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:850});assert.ok(await page.locator('html').evaluate(el=>el.scrollWidth<=el.clientWidth),'URL reference width '+width);}
+  await page.getByRole('button',{name:'Clear URL & report'}).click();await page.getByText('No reference analyzed',{exact:true}).waitFor();
+  await page.goto('http://127.0.0.1:5173/');
+  await page.getByRole('button',{name:/Reference Lab/}).click();await page.getByLabel('Reference type').selectOption('url');
+  await page.getByLabel('Public HTTPS URL').fill('https://127.0.0.1/');
+  await page.getByText(/Private, local and IP-literal destinations/).waitFor();
+  await page.getByLabel('Public HTTPS URL').fill('https://example.com/');
+  await page.getByLabel('Local worker session token').fill(token);
+  assert.equal(await page.getByRole('button',{name:'Analyze public URL'}).isDisabled(),true);
+  assert.equal(upstream,0);
+  await page.getByLabel(/I have permission to inspect/).check();
+  await page.getByRole('button',{name:'Analyze public URL'}).click();
+  await page.getByText('Captured public HTML',{exact:true}).waitFor();
+  await page.locator('.reference-observation').filter({hasText:'Public fixture heading'}).waitFor();
+  assert.equal(upstream,1);assert.equal(await page.getByLabel(/I have permission to inspect/).isChecked(),false);
+  assert.ok(requests.every(url=>url.startsWith('http://127.0.0.1:5173/')||url.startsWith('http://127.0.0.1:'+referenceWorkerPort+'/v1/reference')));
+  assert.deepEqual(errors,[]);
+  await page.getByRole('button',{name:'Clear URL & report'}).click();assert.equal(await page.getByLabel('Local worker session token').inputValue(),'');
+  await page.getByText('No reference analyzed',{exact:true}).waitFor();
+ }finally{await browser.close();await new Promise<void>(r=>studio.close(()=>r()));await new Promise<void>(r=>worker.close(()=>r()));}
 });

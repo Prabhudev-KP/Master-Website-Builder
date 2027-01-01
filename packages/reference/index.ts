@@ -4,7 +4,7 @@ export const referenceLimit=2_500_000;
 const observationLimit=100, tagLimit=40_000;
 export type ReferenceKind='html'|'prose';
 export type Observation={pattern:string; evidence:string; line:number; confidence:'observed'|'inferred'; proposal:string};
-export type ReferenceReport={schemaVersion:1;source:{kind:ReferenceKind;name:string;bytes:number;lines:number;intake:'paste'|'file'};observations:Observation[];limitations:string[];ignored:{activeContainers:number;eventAttributes:number;resourceAttributes:number};};
+export type ReferenceReport={schemaVersion:1;source:{kind:ReferenceKind;name:string;bytes:number;lines:number;intake:'paste'|'file'|'url'};observations:Observation[];limitations:string[];ignored:{activeContainers:number;eventAttributes:number;resourceAttributes:number};};
 const patterns:Record<string,string>={header:'Header / navigation',nav:'Navigation',main:'Main content',section:'Content section',article:'Article or card',aside:'Sidebar',footer:'Footer',form:'Form',button:'Button',img:'Image placeholder',video:'Video placeholder',table:'Table',ul:'List',ol:'List',h1:'Heading',h2:'Heading',h3:'Heading',h4:'Heading',h5:'Heading',h6:'Heading'};
 const hints:[RegExp,string,string][]=[
  [/\b(hero|banner|masthead)\b/i,'Hero','Original hero block'],

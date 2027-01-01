@@ -1053,3 +1053,30 @@ test('M3 pilot precheck: new portfolio, local imagery, independent routes, clean
   assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+
+test('AI context defaults to selection, redacts copy and requires approval for exact offline download',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000},acceptDownloads:true});page.setDefaultTimeout(15000);
+  const requests:string[]=[],errors:string[]=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:'Open sample project'}).click();
+  const frame=page.frameLocator('iframe');await frame.getByText('Masala dosa',{exact:true}).click();
+  await page.locator('input[name=name]:visible').first().fill('Private sample dish');await frame.getByText('Private sample dish',{exact:true}).waitFor();await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  const trigger=page.getByRole('button',{name:'AI context',exact:true});assert.equal(await trigger.getAttribute('data-release-new'),version==='0.2.0'?version:null);await trigger.click();
+  const panel=page.getByRole('dialog',{name:'AI context workspace'});await panel.waitFor();assert.equal(await panel.getByLabel('Context scope').inputValue(),'selection');
+  const payload=panel.getByLabel('Exact context payload');const text=await payload.inputValue();assert.match(text,/mwb-ai-context/);assert.match(text,/"type": "Dish"/);assert.doesNotMatch(text,/Private sample dish|Filter coffee|Copperleaf/);
+  const approval=panel.getByLabel('I reviewed this exact context and approve sharing it manually.');const down=panel.getByRole('button',{name:'Download context'});
+  assert.ok(await down.isDisabled());assert.ok(await panel.getByRole('button',{name:'Copy context'}).isDisabled());await approval.check();assert.ok(await down.isEnabled());
+  await panel.getByRole('button',{name:'JSON',exact:true}).click();assert.ok(await down.isDisabled());
+  const exact=await payload.inputValue();const parsed=JSON.parse(exact);assert.equal(parsed.pages[0].nodes.length,1);assert.equal(parsed.scope,'selection');
+  await approval.check();const d=page.waitForEvent('download');await down.click();const result=await d;assert.equal(result.suggestedFilename(),'mwb-ai-context.json');assert.equal(await readFile((await result.path())!,'utf8'),exact);
+  await panel.getByLabel('Context scope').selectOption('project');assert.ok(await down.isDisabled());assert.match(await payload.inputValue(),/"scope": "project"/);assert.doesNotMatch(await payload.inputValue(),/Private sample dish/);
+  await panel.getByLabel('Include reviewed public copy (optional)').check();assert.match(await payload.inputValue(),/Private sample dish/);assert.ok(await down.isDisabled());
+  await panel.getByRole('button',{name:'Close',exact:true}).click();await frame.getByText('Private sample dish',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');await out.getByText('Private sample dish',{exact:true}).waitFor();assert.equal(await out.getByText('AI context workspace',{exact:true}).count(),0);
+  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

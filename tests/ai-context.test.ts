@@ -1,0 +1,46 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {newProject} from '../apps/studio/src/projects.ts';
+import {defaultBrand} from '../apps/studio/src/branding.ts';
+import {addStaticPost} from '../apps/studio/src/pages.ts';
+import {walkTrial} from '../apps/studio/src/trial.ts';
+import {buildAIContext,contextChoices,type ContextOptions} from '../apps/studio/src/aiContext.ts';
+const options:ContextOptions={scope:'selection',activePage:'home',selection:'hero',goal:'improve-layout',includeCopy:false,contextId:'ctx-12345678-1234-4234-8234-123456789abc'};
+test('AI context defaults to allowlisted structure and excludes private values, raw IDs, hidden content and unrelated pages',()=>{
+ let p=newProject('cafe',{...defaultBrand,name:'PrivateClient',tagline:'private customer name',logo:'data:image/png;base64,QUJD'});
+ p={...p,exportOptions:{basket:true,message:true,destination:'15550100100'}};
+ const hero=walkTrial(p.data.content).find(x=>x.type==='Hero')!;
+ if(hero.type!=='Hero')throw Error('fixture');
+ hero.props.title='sk-private-credential123456789';hero.props.description='Private contact private@example.com';
+ const hidden=walkTrial(p.data.content).find(x=>x.type==='Dish')!;hidden.props.hidden=true;
+ p=addStaticPost(p,'Private roadmap','/blog/private-roadmap','private@example.com','private-page').project;
+ const {json,brief,envelope}=buildAIContext(p,options);
+ assert.equal(envelope.pages.length,1);assert.equal(envelope.pages[0]!.nodes.length,1);assert.equal(envelope.pages[0]!.nodes[0]!.type,'Hero');assert.equal(envelope.baseRevision,p.updated);
+ for(const value of ['PrivateClient','private customer name','QUJD','15550100100','sk-private','private@example.com','Private roadmap','private-page',p.id,'private-roadmap','"hero"'])assert.ok(!json.includes(value),value);
+ assert.ok(brief.includes(json));assert.ok(json.includes('[private copy omitted]'));
+ const whole=buildAIContext(p,{...options,scope:'project'});
+ assert.equal(whole.envelope.pages.length,2);assert.ok(!whole.json.includes('Private roadmap'));assert.ok(!whole.json.includes('private-page'));assert.equal(whole.envelope.pages[0]!.nodes.filter(n=>n.type==='Dish').length,1);
+ assert.ok(!contextChoices(p,'home').some(c=>c.id===hidden.props.id));assert.throws(()=>buildAIContext(p,{...options,selection:hidden.props.id}),/visible component/);
+});
+test('optional copy is bounded and conservatively withheld for apparent contacts, links, credentials and long content',()=>{
+ const p=newProject('portfolio',defaultBrand);
+ const hero=walkTrial(p.data.content).find(x=>x.type==='Hero')!;
+ if(hero.type!=='Hero')throw Error('fixture');
+ hero.props.eyebrow='Original public copy';hero.props.title='Contact 555-123-4321';hero.props.description='https://example.com/private?token=xyz';
+ const ctx=buildAIContext(p,{...options,includeCopy:true});
+ assert.match(ctx.json,/Original public copy/);assert.doesNotMatch(ctx.json,/555-123-4321|example.com|token=xyz/);
+ assert.equal(ctx.redactedFields,2);
+ hero.props.eyebrow='a'.repeat(241);assert.doesNotMatch(buildAIContext(p,{...options,includeCopy:true}).json,/a{241}/);
+ assert.throws(()=>buildAIContext(p,{...options,scope:'selection',selection:''}),/Select a visible/);
+ assert.throws(()=>buildAIContext(p,{...options,activePage:'missing'}),/existing page/);
+});
+test('AI context scope maintains hierarchy, honors locks and fails closed on size limits without broadening selection',()=>{
+ const p=newProject('blank',defaultBrand);
+ p.data.content=[{type:'Group',props:{id:'container',locked:true,layout:{mode:'stack',columns:2,gap:12,align:'start'},children:[{type:'Paragraph',props:{id:'nested',text:'Scoped'}}]}}];
+ const a=buildAIContext(p,{...options,selection:'container'});
+ assert.equal(a.nodeCount,2);assert.equal(a.envelope.pages[0]!.nodes[1]!.parent,a.envelope.pages[0]!.nodes[0]!.alias);assert.ok(a.envelope.pages[0]!.nodes[1]!.locked);
+ const b=buildAIContext(p,{...options,selection:'nested'});assert.equal(b.nodeCount,1);assert.equal(b.envelope.pages[0]!.nodes[0]!.parent,null);assert.equal(b.envelope.pages[0]!.nodes[0]!.depth,0);
+ for(let i=0;i<3;i++)p.data.content.push({type:'Group',props:{id:'group-'+i,layout:{mode:'stack',columns:2,gap:12,align:'start'},children:Array.from({length:90},(_,j)=>({type:'Paragraph',props:{id:'p-'+i+'-'+j,text:'Public'}}))}});
+ assert.throws(()=>buildAIContext(p,{...options,scope:'project'}),/250 visible/);
+ assert.equal(buildAIContext(p,{...options,selection:'nested'}).nodeCount,1);
+});

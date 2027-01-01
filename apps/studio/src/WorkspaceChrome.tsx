@@ -18,7 +18,7 @@ import {makeTable,makeShape,basicShapeKinds,advancedShapeKinds,isLineShape,shape
 import {isReleasePreview,newFeature} from './releasePreview.ts';
 import {validateTrial,type TrialData,type TrialProps} from './trial.ts';
 const useEditor=createUsePuck<Config<TrialProps>>();
-type Chrome={paragraphStyles:import('../../../packages/design/index.ts').NamedParagraphStyle[];changeParagraphStyles:(styles:import('../../../packages/design/index.ts').NamedParagraphStyle[])=>void;fonts:import('../../../packages/design/index.ts').FontAsset[];openFonts:()=>void;media:import('../../../packages/media/index.ts').MediaAsset[];navigation:ReactNode;clipboard:ElementClipboard|null;setClipboard:(c:ElementClipboard)=>void;blocked:boolean;shared:boolean;undo:()=>void;redo:()=>void;canUndo:boolean;canRedo:boolean;lock:(id:string)=>void;openPosition:(id:string,multi?:boolean)=>void;scope:string;save:(d:TrialData)=>void};
+type Chrome={paragraphStyles:import('../../../packages/design/index.ts').NamedParagraphStyle[];changeParagraphStyles:(styles:import('../../../packages/design/index.ts').NamedParagraphStyle[])=>void;fonts:import('../../../packages/design/index.ts').FontAsset[];openFonts:()=>void;media:import('../../../packages/media/index.ts').MediaAsset[];navigation:ReactNode;clipboard:ElementClipboard|null;setClipboard:(c:ElementClipboard)=>void;setAISelection:(id:string)=>void;blocked:boolean;shared:boolean;undo:()=>void;redo:()=>void;canUndo:boolean;canRedo:boolean;lock:(id:string)=>void;openPosition:(id:string,multi?:boolean)=>void;scope:string;save:(d:TrialData)=>void};
 export const ChromeContext=createContext<Chrome|null>(null);
 function useChrome(){const c=useContext(ChromeContext);if(!c)throw Error('Editor navigation unavailable');return c;}
 export function WorkspaceDrawer({children}:{children:ReactNode}){const {navigation}=useChrome();const plugin=useEditor(s=>s.appState.ui.plugin.current);return <>{(!plugin||plugin==='blocks')&&navigation}{children}</>;}
@@ -63,6 +63,7 @@ export function EditorRibbon(){
  const menuRef=useRef<HTMLDivElement>(null),prior=useRef<HTMLElement|null>(null);
  const rows=layerEntries(data),selected=rows.find(r=>r.id===selectedId),ids=multi.length?multi:[...(selectedId?[selectedId]:[])],chosen=rows.filter(r=>ids.includes(r.id)),one=chosen.length===1?chosen[0]:undefined,valid=chosen.length>0&&chosen.length===ids.length&&chosen.every(r=>editable(r)&&r.parent===chosen[0]!.parent);
  useEffect(()=>setMulti([]),[selectedId,c.scope]);
+ useEffect(()=>c.setAISelection(selectedId),[selectedId,c.setAISelection]);
  useEffect(()=>{if(c.blocked){setMenu(null);setHelp(false);}},[c.blocked]);
  useEffect(()=>{if(isReleasePreview){document.documentElement.classList.toggle('mwb-hide-release-marks',!marks);return ()=>document.documentElement.classList.remove('mwb-hide-release-marks');}},[marks]);
  const select=(id:string|null)=>{const s=id?get().getSelectorForId(id):null;dispatch({type:'setUi',ui:{itemSelector:s??null}});};

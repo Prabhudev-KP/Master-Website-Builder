@@ -5,8 +5,8 @@ import type {WorkspaceProject} from './projects.ts';
 import {newFeature} from './releasePreview.ts';
 type Decision='pending'|'approved'|'rejected';
 function display(value:ValidatedSuggestion['before']){return value===null?'Not set (inherits default)':value===''?'(Empty text)':String(value);}
-export function AISuggestionPanel({project,saved,receipts,onApply}:{project:WorkspaceProject;saved:boolean;receipts:readonly AIReceipt[];onApply:(raw:string,token:string,approved:number[])=>number}){
- const [raw,setRaw]=useState(''),[error,setError]=useState(''),[validated,setValidated]=useState<{raw:string;revision:number;rows:ValidatedSuggestion[];token:string}>(),[loading,setLoading]=useState(false);
+export function AISuggestionPanel({project,saved,receipts,onApply,initialRaw=''}:{initialRaw?:string;project:WorkspaceProject;saved:boolean;receipts:readonly AIReceipt[];onApply:(raw:string,token:string,approved:number[])=>number}){
+ const [raw,setRaw]=useState(initialRaw),[error,setError]=useState(''),[validated,setValidated]=useState<{raw:string;revision:number;rows:ValidatedSuggestion[];token:string}>(),[loading,setLoading]=useState(false);
  const [decisions,setDecisions]=useState<Decision[]>([]),[notice,setNotice]=useState('');
  const generation=useRef(0),applying=useRef(false);
  function reset(value:string){generation.current++;setLoading(false);setRaw(value);setError('');setValidated(undefined);setDecisions([]);setNotice('');}
@@ -29,7 +29,7 @@ export function AISuggestionPanel({project,saved,receipts,onApply}:{project:Work
  }
  return <section className="ai-suggestion-panel" {...newFeature('0.2.1','0.2.2')}>
  <div className="section-title"><h3>Import AI suggestions</h3><span className="pill">Manual review</span></div>
- <p className="muted">Copy or download an approved context first. Keep this editor session open while obtaining suggestions. Closing the context panel is safe; leaving the project or reloading clears its local context receipts. A changed draft requires a fresh context.</p>
+ <p className="muted">Copy or download an approved context first, or obtain suggestions through the optional local adapter. Keep this editor session open while obtaining suggestions. Closing the context panel is safe; leaving the project or reloading clears its local context receipts. A changed draft requires a fresh context.</p>
  <p className="muted">{receipts.filter(r=>r.projectId===project.id&&r.baseRevision===project.updated).length} approved context(s) for this revision. Suggestions change the website only when you explicitly apply them.</p>
  <label className="secondary import-button">Upload suggestion JSON<input aria-label="Upload suggestion JSON" type="file" accept=".json,application/json" onChange={e=>{const f=e.target.files?.[0];e.target.value='';void load(f);}}/></label>
  <label>Paste AI suggestion JSON<textarea aria-label="Paste AI suggestion JSON" value={raw} spellCheck={false} maxLength={contextMaxBytes+1} onChange={e=>reset(e.target.value)} {...newFeature('0.2.1')}/></label>

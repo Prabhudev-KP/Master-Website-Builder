@@ -1063,7 +1063,7 @@ test('AI context defaults to selection, redacts copy and requires approval for e
   await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:'Open sample project'}).click();
   const frame=page.frameLocator('iframe');await frame.getByText('Masala dosa',{exact:true}).click();
   await page.locator('input[name=name]:visible').first().fill('Private sample dish');await frame.getByText('Private sample dish',{exact:true}).waitFor();await page.getByText('Draft saved locally',{exact:true}).waitFor();
-  const trigger=page.getByRole('button',{name:'AI context',exact:true});assert.equal(await trigger.getAttribute('data-release-new'),['0.2.0','0.2.1','0.2.2'].includes(version)?version:null);await trigger.click();
+  const trigger=page.getByRole('button',{name:'AI context',exact:true});assert.equal(await trigger.getAttribute('data-release-new'),['0.2.0','0.2.1','0.2.2','0.2.3'].includes(version)?version:null);await trigger.click();
   const panel=page.getByRole('dialog',{name:'AI context workspace'});await panel.waitFor();assert.equal(await panel.getByLabel('Context scope').inputValue(),'selection');
   const payload=panel.getByLabel('Exact context payload');const text=await payload.inputValue();assert.match(text,/mwb-ai-context/);assert.match(text,/"type": "Dish"/);assert.doesNotMatch(text,/Private sample dish|Filter coffee|Copperleaf/);
   const approval=panel.getByLabel('I reviewed this exact context and approve sharing it manually.');const down=panel.getByRole('button',{name:'Download context'});
@@ -1138,5 +1138,40 @@ test('AI review compares actual values, requires every decision, applies selecte
   await page.reload();await page.getByRole('button',{name:/Copperleaf.*Local draft/}).click();await page.frameLocator('iframe').getByText('Reviewed dosa',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Review & export'}).click();const out=page.frameLocator('iframe[title="Generated website preview"]');await out.getByText('Reviewed dosa',{exact:true}).waitFor();assert.equal(await out.getByText('Rejected description',{exact:true}).count(),0);
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+ }finally{await browser.close();}
+});
+
+test('optional local AI requires top-level loopback and separate exact consent; valid simulated response stages without editing, invalid or cancelled responses fail closed',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html'),html=await readFile(file,'utf8');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:1000},acceptDownloads:true});page.setDefaultTimeout(15000);
+  const errors:string[]=[],unexpected:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  const address='http://127.0.0.1:5173/',endpoint='http://127.0.0.1:11434/api/chat';
+  page.on('request',r=>{if(/^https?:/.test(r.url())&&r.url()!==address&&r.url()!==endpoint)unexpected.push(r.url());});
+  await page.route(address,r=>r.fulfill({contentType:'text/html',body:html}));
+  let calls=0,mode:'valid'|'invalid'|'delay'='valid',actual='';
+  await page.route(endpoint,async r=>{
+   const headers={'access-control-allow-origin':'http://127.0.0.1:5173','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type'};
+   if(r.request().method()==='OPTIONS'){await r.fulfill({status:204,headers});return;}
+   calls++;actual=r.request().postData()??'';const body=JSON.parse(actual),ctx=JSON.parse(body.messages[0].content);
+   const patch={schema:'mwb-ai-suggestions',version:1,contextId:ctx.contextId,baseRevision:ctx.baseRevision,changes:[{op:'setText',node:mode==='invalid'?'page-1/node-999':ctx.selectedComponent,field:'name',value:'Local proposal'}]};
+   if(mode==='delay')await new Promise(ok=>setTimeout(ok,1500));
+   try{await r.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({done:true,message:{role:'assistant',content:JSON.stringify(patch)}})});}catch{/* Cancelled request. */}
+  });
+  await page.goto(pathToFileURL(file).href);await page.getByRole('button',{name:'Open sample project'}).click();await page.getByRole('button',{name:'AI context',exact:true}).click();
+  const local=page.getByRole('region',{name:'Optional local AI adapter'});await local.getByText(/Live connection is disabled/).waitFor();assert.ok(await local.getByRole('button',{name:'Request local suggestions'}).isDisabled());assert.equal(calls,0);
+  await page.goto(address);await page.getByRole('button',{name:'Open sample project'}).click();const frame=page.frameLocator('iframe');await frame.getByText('Masala dosa',{exact:true}).click();await page.getByText('Draft saved locally',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'AI context',exact:true}).click();const panel=page.getByRole('dialog',{name:'AI context workspace'});await panel.getByRole('button',{name:'JSON',exact:true}).click();
+  const model=local.getByLabel('Installed local model'),attest=local.getByLabel(/I configured my local Ollama server/),approval=local.getByLabel(/I reviewed this exact request/),request=local.getByRole('button',{name:'Request local suggestions'});
+  await model.fill('llama3.2:3b');assert.ok(await request.isDisabled());await attest.check();assert.ok(await request.isDisabled());await approval.check();assert.ok(await request.isEnabled());
+  const first=await local.getByLabel('Exact local AI request').inputValue();assert.doesNotMatch(first,/Masala dosa|Copperleaf/);
+  await model.fill('qwen2.5:3b');assert.ok(await request.isDisabled());assert.equal(calls,0);await attest.check();await approval.check();
+  const exact=await local.getByLabel('Exact local AI request').inputValue();await request.click();await local.getByText(/Local suggestions received and checked/).waitFor();assert.equal(calls,1);assert.equal(actual,exact);assert.ok(await request.isDisabled());
+  const paste=panel.getByLabel('Paste AI suggestion JSON');assert.match(await paste.inputValue(),/Local proposal/);assert.equal(await frame.getByText('Local proposal',{exact:true}).count(),0);
+  await panel.getByRole('button',{name:'Validate suggestions'}).click();await panel.getByText('1 suggestion validated. No changes applied.',{exact:true}).waitFor();
+  mode='invalid';await approval.check();await request.click();await local.getByRole('alert').filter({hasText:'outside the approved context'}).waitFor();assert.equal(calls,2);
+  mode='delay';await approval.check();await request.click();await local.getByText(/Waiting for local model/).waitFor();await local.getByRole('button',{name:'Cancel request'}).click();await local.getByRole('alert').filter({hasText:'cancelled or timed out'}).waitFor();
+  await panel.getByRole('button',{name:'Close',exact:true}).click();await frame.getByText('Masala dosa',{exact:true}).waitFor();assert.equal(await frame.getByText('Local proposal',{exact:true}).count(),0);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

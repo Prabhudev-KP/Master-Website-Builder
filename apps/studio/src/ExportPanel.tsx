@@ -1,3 +1,4 @@
+import {buildSourceArchive} from './sourceArchive.ts';
 import {FeatureOptions,FeaturePlan} from './FeatureStore.tsx';
 import {newFeature} from './releasePreview.ts';
 import {walkTrial} from './trial.ts';
@@ -42,10 +43,10 @@ export function ExportPanel({project,options,onChange,onClose}:{project:Workspac
     if(e.data?.type==='mwb-preview-quality'&&e.data.key===probeKey&&Number.isInteger(e.data.width)&&Number.isInteger(e.data.scroll)&&e.data.width>0&&e.data.width<=10000&&e.data.scroll>=e.data.width&&e.data.scroll<=1000000)setMeasurement({key:probeKey,width:e.data.width,scroll:e.data.scroll});
   };window.addEventListener('message',listener);return ()=>window.removeEventListener('message',listener);},[project,probeKey]);
   const files=result.rendered?[...result.rendered.files,...result.rendered.binaryFiles].sort(([a],[b])=>a.localeCompare(b)):[];
-  async function handleExport(kind:'zip'|'manifest'){
-    if(!result.p||blocking)return;
+  async function handleExport(kind:'zip'|'manifest'|'source'){
+    if(kind!=='source'&&(!result.p||blocking))return;
     setBusy(true);setNotice('');
-    try{const built=await buildWebsite(result.p);const name=slug(project.brand.name);
+    try{const name=slug(project.brand.name);if(kind==='source'){download(name+'-source.zip',await buildSourceArchive({...project,exportOptions:options}),'application/zip');setNotice('Editable source archive prepared.');return;}const built=await buildWebsite(result.p!);
       if(kind==='zip')download(name+'-website.zip',built.zip,'application/zip');
       else download(name+'-manifest.json',JSON.stringify(built.manifest,null,2),'application/json');
       setNotice('Download prepared successfully.');
@@ -59,11 +60,12 @@ export function ExportPanel({project,options,onChange,onClose}:{project:Workspac
   {!hasMenu&&<p className="muted">No visible menu; ordering is omitted from this export.</p>}
   {result.features&&<div className="feature-tags">{result.features.map(f=><span key={f}>{f}</span>)}</div>}
   {result.error&&<p className="warning" role="alert">{result.error}</p>}
-  </section><QualityPanel audit={result.audit} draft={draft} measurement={measurement?.key===probeKey?measurement:undefined} onDownload={()=>download(slug(project.brand.name)+'-quality.json',JSON.stringify({...(result.audit??{}),draftFindings:draft,buildError:result.error,previewMeasurement:measurement?.key===probeKey?measurement:undefined},null,2),'application/json')}/><section className="export-card"><h2>Export files</h2><ul className="file-list">{files.map(([path,content])=><li key={path}><code>{path}</code><small>{Math.ceil((typeof content==='string'?new TextEncoder().encode(content).length:content.byteLength)/102.4)/10} KB</small></li>)}</ul>
+  </section><QualityPanel audit={result.audit} draft={draft} measurement={measurement?.key===probeKey?measurement:undefined} onDownload={()=>download(slug(project.brand.name)+'-quality.json',JSON.stringify({...(result.audit??{}),draftFindings:draft,buildError:result.error,previewMeasurement:measurement?.key===probeKey?measurement:undefined},null,2),'application/json')}/><section className="export-card" {...newFeature("0.1.4")}><h2>Export files</h2><ul className="file-list">{files.map(([path,content])=><li key={path}><code>{path}</code><small>{Math.ceil((typeof content==='string'?new TextEncoder().encode(content).length:content.byteLength)/102.4)/10} KB</small></li>)}</ul>
   <button className="primary full" disabled={busy||blocking} onClick={()=>void handleExport('zip')}>Download website ZIP <span>↓</span></button>
+  <button className="secondary full" disabled={busy} onClick={()=>void handleExport('source')} {...newFeature("0.1.4")}>Download editable source ZIP <span>↓</span></button>
   <button className="secondary full" disabled={!result.p} onClick={()=>result.p&&download(slug(project.brand.name)+'-project.json',JSON.stringify(result.p,null,2),'application/json')}>Save editable project JSON <span>↓</span></button>
   <button className="secondary full" disabled={busy||blocking} onClick={()=>void handleExport('manifest')}>Download build report <span>↓</span></button>
-  {notice&&<p role="status" className="muted">{notice}</p>}<p className="muted">ZIP contains deployable files only. Store the project JSON separately for re-import. Hosting is a separate step.</p>
+  {notice&&<p role="status" className="muted">{notice}</p>}<p className="muted">Website ZIP contains deployable files only. Editable source ZIP preserves the full private draft for re-import, including incomplete settings. Hosting is a separate step.</p>
   </section></aside><main className="export-card exported-preview"><div className="section-title"><div><h2>Generated website</h2><p className="muted">Interactive isolated preview. External enquiry links are disabled here.</p></div><div className="preview-switch"><select aria-label="Preview page" value={pageId} onChange={e=>{setAnchor('');setPageId(e.target.value);}}>{pageList(project).map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select>{(['desktop','tablet','mobile','narrow'] as const).map(v=><button key={v} aria-pressed={viewport===v} className={viewport===v?'selected':''} onClick={()=>setViewport(v)}>{({desktop:'Desktop',tablet:'Tablet',mobile:'Mobile',narrow:'Narrow'})[v]}</button>)}</div></div>
   {html?<iframe ref={iframe} title="Generated website preview" sandbox="allow-scripts" srcDoc={html} style={{width:({desktop:'100%',tablet:'min(900px, 100%)',mobile:'min(390px, 100%)',narrow:'min(320px, 100%)'})[viewport]}}/>:<div className="export-empty">Resolve the export issue to preview your website.</div>}</main></div></div>;
 }

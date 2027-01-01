@@ -1,3 +1,4 @@
+import {appendSnapshot,restoreSnapshot,validateSnapshots,type ProjectSnapshot} from './snapshots.ts';
 import {emptyLibrary,validateLibrary,type ReuseLibrary} from './reuse.ts';
 import {loadProjects,validateProject,validateProjects} from './projects.ts';
 import type {WorkspaceProject} from './projects.ts';
@@ -53,6 +54,24 @@ export class WorkspaceStore{
     const [rows]=await Promise.all([request(tx.objectStore('projects').getAll()),done]);
     return validateProjects(rows).sort((a,b)=>b.updated-a.updated);
   }
+  async readSnapshots(id:string):Promise<ProjectSnapshot[]>{
+    const tx=this.db.transaction('meta','readonly'),done=completion(tx);
+    const [value]=await Promise.all([request(tx.objectStore('meta').get('snapshots:'+id)),done]);return validateSnapshots(value??[],id);
+  }
+  async editSnapshots(id:string,expected:number,action:{kind:'create';name:string}|{kind:'delete'|'restore';snapshotId:string}){
+    const tx=this.db.transaction(['projects','meta'],'readwrite'),done=completion(tx),projects=tx.objectStore('projects'),meta=tx.objectStore('meta'),key='snapshots:'+id;
+    try{
+      const current=await request(projects.get(id)) as WorkspaceProject|undefined;
+      if(!current||current.updated!==expected)throw new StorageConflict();
+      let snapshots=validateSnapshots((await request(meta.get(key)))??[],id);let project:WorkspaceProject|undefined;
+      if(action.kind==='create')snapshots=appendSnapshot(snapshots,current,action.name);
+      else {const selected=snapshots.find(s=>s.id===action.snapshotId);if(!selected)throw new Error('Snapshot no longer exists. Reopen version history.');
+        if(action.kind==='delete')snapshots=snapshots.filter(s=>s.id!==selected.id);
+        else {snapshots=appendSnapshot(snapshots,current,'Before restoring '+selected.name.slice(0,80));project=restoreSnapshot(current,selected);await request(projects.put(project));}
+      }
+      await request(meta.put(snapshots,key));await done;return {snapshots,project};
+    }catch(e){try{tx.abort();}catch{/* completed */}await done.catch(()=>{});throw e;}
+  }
   async readLibrary():Promise<ReuseLibrary>{
     const tx=this.db.transaction('meta','readonly'),done=completion(tx);
     const [value]=await Promise.all([request(tx.objectStore('meta').get('reuse-library-v1')),done]);
@@ -84,8 +103,8 @@ export class WorkspaceStore{
     catch(e){try{tx.abort();}catch{/* already completed */}await done.catch(()=>{});throw e;}
   }
   async remove(id:string,expected:number){
-    const tx=this.db.transaction('projects','readwrite');const done=completion(tx);const store=tx.objectStore('projects');
-    try{const existing=await request(store.get(id)) as WorkspaceProject|undefined;if(existing?.updated!==expected)throw new StorageConflict();await request(store.delete(id));await done;}
+    const tx=this.db.transaction(['projects','meta'],'readwrite');const done=completion(tx);const store=tx.objectStore('projects');
+    try{const existing=await request(store.get(id)) as WorkspaceProject|undefined;if(existing?.updated!==expected)throw new StorageConflict();await request(store.delete(id));await request(tx.objectStore('meta').delete('snapshots:'+id));await done;}
     catch(e){try{tx.abort();}catch{/* already completed */}await done.catch(()=>{});throw e;}
   }
 }

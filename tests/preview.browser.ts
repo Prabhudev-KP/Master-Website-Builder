@@ -901,3 +901,24 @@ test('release review filters findings and creates real responsive media candidat
  const d=page.waitForEvent('download');await page.getByRole('button',{name:'Download quality report'}).click();const downloaded=await d;const report=JSON.parse(await readFile((await downloaded.path())!,'utf8'));assert.ok(report.metrics.responsiveVariants>0);assert.ok(Array.isArray(report.draftFindings));
  }finally{await browser.close();}
 });
+
+test('named local snapshot comparison and safe restoration survive reload, and source ZIP imports an independent draft',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{const page=await browser.newPage({viewport:{width:1600,height:1000},acceptDownloads:true});page.setDefaultTimeout(15000);await page.goto(pathToFileURL(file).href);
+ await page.getByRole('button',{name:'Open sample project'}).click();const frame=page.frameLocator('iframe');
+ const history=page.getByRole('button',{name:/Version history/});assert.equal(await history.getAttribute('data-release-new'),version==='0.1.4'?version:null);
+ await history.click();const panel=page.getByRole('dialog',{name:'Version history'});
+ await panel.getByLabel('Snapshot name').fill('Original menu');await panel.getByRole('button',{name:'Save snapshot'}).click();await panel.getByText('Snapshot saved locally.').waitFor();await panel.getByRole('button',{name:'Close',exact:true}).click();
+ await frame.getByText('Masala dosa',{exact:true}).click();await page.locator('input[name=name]:visible').first().fill('Updated dosa');await frame.getByText('Updated dosa',{exact:true}).waitFor();await page.getByText('Draft saved locally',{exact:true}).waitFor();
+ await page.reload();await page.getByRole('button',{name:/Copperleaf.*Local draft/}).click();await history.click();await panel.getByRole('button',{name:/Original menu/}).click();
+ await panel.getByLabel('Comparison viewport').selectOption('768');
+ await page.frameLocator('iframe[title="Saved version preview"]').getByText('Masala dosa',{exact:true}).waitFor();await page.frameLocator('iframe[title="Current draft preview"]').getByText('Updated dosa',{exact:true}).waitFor();
+ assert.equal(await page.frameLocator('iframe[title="Saved version preview"]').locator('html').evaluate(el=>el.clientWidth),768);
+ await panel.getByRole('button',{name:'Restore selected snapshot'}).click();await panel.getByRole('button',{name:'Confirm restore'}).click();await panel.waitFor({state:'hidden'});await frame.getByText('Masala dosa',{exact:true}).waitFor();
+ await history.click();await panel.getByRole('button',{name:/Before restoring Original menu/}).click();await page.frameLocator('iframe[title="Saved version preview"]').getByText('Updated dosa',{exact:true}).waitFor();await panel.getByRole('button',{name:'Close',exact:true}).click();
+ await page.getByRole('button',{name:'Review & export'}).click();const downloading=page.waitForEvent('download');await page.getByRole('button',{name:'Download editable source ZIP'}).click();const source=await downloading;const bytes=await readFile((await source.path())!);
+ await page.getByRole('button',{name:'Back to editor'}).click();await page.getByRole('button',{name:'Projects',exact:false}).first().click();
+ await page.getByLabel('Import source ZIP').setInputFiles({name:'source.zip',mimeType:'application/zip',buffer:bytes});await frame.getByText('Masala dosa',{exact:true}).waitFor();await history.click();await panel.getByText('0/10 snapshots',{exact:false}).waitFor();
+ }finally{await browser.close();}
+});

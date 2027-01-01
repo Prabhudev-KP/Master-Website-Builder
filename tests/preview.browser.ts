@@ -1231,3 +1231,41 @@ test('M4 final recovery: real loopback HTTP fixture, fresh-consent retry, AI com
   assert.equal(calls,3);for(const body of sent)assert.doesNotMatch(body,/Recovered AI dosa|Masala dosa|Copperleaf|SESSION_REASON_BROWSER_42/);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  }finally{await browser?.close();localServer.closeAllConnections();studio.closeAllConnections();await Promise.all([new Promise<void>(ok=>localServer.close(()=>ok())),new Promise<void>(ok=>studio.close(()=>ok()))]);}
 });
+
+test('catalogue admin adds a bakery subtype, opens its starter and preserves revision history',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(12000);
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(file).href);
+  const admin=page.getByRole('button',{name:/Catalogue admin/});await admin.waitFor();assert.equal(await admin.getAttribute('data-release-new'),version==='0.3.0'?version:null);await admin.click();
+  await page.getByLabel('Subtype name').fill('Bakery');
+  await page.getByLabel('Starter preset name').fill('Bakery storefront');
+  await page.getByLabel('Menu & prices',{exact:true}).check();
+  await page.getByLabel('Shopping basket',{exact:true}).check();
+  await page.getByRole('button',{name:'Add catalogue subtype'}).click();
+  await page.getByText('Catalogue revision saved on this device.').waitFor();
+  await page.getByRole('button',{name:/Website catalogue/}).click();
+  await page.getByRole('button',{name:'Use Bakery starter'}).click();
+  await page.getByPlaceholder('e.g. Copperleaf Café').fill('Test Bakery');
+  await page.getByRole('button',{name:/Create & open editor/}).click();
+  await page.frameLocator('iframe').getByText('Masala dosa',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'← Projects'}).click();
+  await admin.click();
+  await page.getByRole('button',{name:'Revise Bakery'}).click();
+  await page.getByLabel('Menu & prices',{exact:true}).uncheck();
+  await page.getByRole('button',{name:'Save next revision'}).click();
+  await page.reload();await admin.click();
+  await page.getByText('Bakery storefront · v2',{exact:true}).waitFor();
+  await page.getByText('Revision history',{exact:true}).click();
+  await page.getByText('v1 · Bakery',{exact:true}).waitFor();
+  await page.getByRole('button',{name:/Overview/}).click();
+  await page.locator('.project-card').filter({hasText:'Test Bakery'}).click();
+  await page.frameLocator('iframe').getByText('Masala dosa',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Review & export'}).click();
+  const out=page.frameLocator('iframe[title="Generated website preview"]');await out.getByText('Masala dosa',{exact:true}).waitFor();
+  assert.equal(await out.locator('[data-release-new]').count(),0);assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

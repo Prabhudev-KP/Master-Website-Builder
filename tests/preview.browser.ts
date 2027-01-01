@@ -1280,7 +1280,7 @@ test('reviewed plugin registration validates manifest then creates a themed cata
   const errors:string[]=[],requests:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
   await page.goto(pathToFileURL(file).href);
   const admin=page.getByRole('button',{name:/Catalogue admin/});await admin.click();
-  const registry=page.locator('.plugin-registry');assert.equal(await registry.getAttribute('data-release-new'),version==='0.3.1'?version:null);
+  const registry=page.locator('.plugin-registry').filter({hasText:'Plugin & capability registry'});assert.equal(await registry.getAttribute('data-release-new'),version==='0.3.1'?version:null);
   await registry.getByText('Plugin & capability registry',{exact:true}).click();
   await registry.getByRole('button',{name:'Load example manifest'}).click();
   const input=registry.getByLabel('Plugin manifest JSON');const example=await input.inputValue();

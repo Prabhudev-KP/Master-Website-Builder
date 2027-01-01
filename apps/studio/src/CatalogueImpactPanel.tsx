@@ -8,8 +8,8 @@ const mark=()=>newFeature('0.3.3');
 export type CatalogueImpactActions={
  projects:WorkspaceProject[];
  readReferences:()=>Promise<CatalogueReference[]>;
- removeDraft:(pin:CataloguePin)=>Promise<void>;
- migrate:(source:WorkspaceProject,target:CataloguePin,choices:MigrationChoices)=>Promise<void>;
+ removeDraft:(pin:CataloguePin)=>Promise<string>;
+ migrate:(source:WorkspaceProject,target:CataloguePin,choices:MigrationChoices)=>Promise<string>;
 };
 export function CatalogueImpactPanel({rows,actions}:{rows:CatalogueRevision[];actions:CatalogueImpactActions}){
  const [selected,setSelected]=useState(''),[refs,setRefs]=useState<CatalogueReference[]|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[sourceId,setSourceId]=useState(''),[choices,setChoices]=useState<MigrationChoices>({theme:false,features:false}),[review,setReview]=useState<{source:WorkspaceProject;target:CataloguePin;choices:MigrationChoices;report:ReturnType<typeof planCatalogueMigration>}|null>(null),[confirm,setConfirm]=useState(false);
@@ -20,8 +20,8 @@ export function CatalogueImpactPanel({rows,actions}:{rows:CatalogueRevision[];ac
  function clear(){setRefs(null);setReview(null);setConfirm(false);setError('');setNotice('');setSourceId('');}
  async function refresh(){setBusy(true);setError('');setNotice('');setReview(null);setConfirm(false);try{setRefs(await actions.readReferences());}catch(e){setRefs(null);setError(e instanceof Error?e.message:'References unavailable');}finally{setBusy(false);}}
  function plan(){if(!impact?.target)return;try{const source=actions.projects.find(p=>p.id===sourceId);if(!source)throw Error('Choose a project.');const target={id:impact.target.id,version:impact.target.version};setReview({source,target,choices:{...choices},report:planCatalogueMigration(rows,source,target,choices)});setError('');}catch(e){setReview(null);setError(e instanceof Error?e.message:'Migration blocked');}}
- async function migrate(){if(!review)return;setBusy(true);setError('');try{await actions.migrate(review.source,review.target,review.choices);setNotice('Migrated copy created. Original project is unchanged.');setReview(null);setRefs(await actions.readReferences());}catch(e){setError(e instanceof Error?e.message:'Migration failed');}finally{setBusy(false);}}
- async function remove(){if(!pin||!confirm)return;setBusy(true);setError('');try{await actions.removeDraft(pin);setSelected('');clear();setNotice('Unused draft removed.');}catch(e){setError(e instanceof Error?e.message:'Removal blocked');}finally{setBusy(false);setConfirm(false);}}
+ async function migrate(){if(!review)return;setBusy(true);setError('');try{const warning=await actions.migrate(review.source,review.target,review.choices);setNotice('Migrated copy created. Original project is unchanged.'+warning);setReview(null);setRefs(await actions.readReferences());}catch(e){setError(e instanceof Error?e.message:'Migration failed');}finally{setBusy(false);}}
+ async function remove(){if(!pin||!confirm)return;setBusy(true);setError('');try{const warning=await actions.removeDraft(pin);setSelected('');clear();setNotice('Unused draft removed.'+warning);}catch(e){setError(e instanceof Error?e.message:'Removal blocked');}finally{setBusy(false);setConfirm(false);}}
  return <details className="plugin-registry" {...mark()}><summary>Catalogue impact & migration</summary>
  <p className="muted">Inspect local projects and snapshots before changing a release. Migrate as an independent copy, never overwrite the original.</p>
  <div className="preset-form"><label>Analyse revision<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);clear();}}><option value="">Choose revision</option>{rows.map(r=><option key={r.id+':'+r.version} value={r.id+':'+r.version}>{r.subtype} · v{r.version} · {r.status}</option>)}</select></label>

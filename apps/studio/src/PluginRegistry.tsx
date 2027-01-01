@@ -1,3 +1,4 @@
+import {recordAudit} from './adminAudit.ts';
 import {useState} from 'react';
 import {presets} from '../../../packages/design/index.ts';
 import {mixLabels} from './projects.ts';
@@ -12,7 +13,7 @@ export function PluginRegistry({onUse}:{onUse:(configuration:Configuration)=>voi
  const [rows,setRows]=useState(initial.rows),[source,setSource]=useState(''),[review,setReview]=useState<{manifest:PluginManifest;configuration:Configuration}|null>(null),[approval,setApproval]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  function change(value:string){setSource(value);setReview(null);setApproval(false);setError('');setNotice('');}
  function inspect(){try{const manifest=parseManifest(source);const configuration=composeManifest(manifest,rows);setReview({manifest,configuration});setApproval(false);setError('');setNotice('');}catch(e){setReview(null);setApproval(false);setError(e instanceof Error?e.message:'Invalid manifest');}}
- function register(){if(!review||!approval)return;try{setRows(registerManifest(localStorage,rows,review.manifest));change('');setNotice('Manifest reviewed and registered locally.');}catch(e){setError(e instanceof Error?e.message:'Registration failed');setReview(null);setApproval(false);}}
+ function register(){if(!review||!approval)return;try{setRows(registerManifest(localStorage,rows,review.manifest));const warning=recordAudit({action:'register-manifest',target:review.manifest.id,version:review.manifest.version});change('');setNotice('Manifest reviewed and registered locally.'+warning);}catch(e){setError(e instanceof Error?e.message:'Registration failed');setReview(null);setApproval(false);}}
  return <details className="plugin-registry" {...mark()}><summary>Plugin & capability registry</summary>
  <p className="muted">Register declarative bundles of supported blocks, themes and features. Nothing executes, downloads or installs external code.</p>
  {initial.error?<p role="alert" className="warning">Registry unavailable: {initial.error}. Stored data is unchanged.</p>:<div className="preset-store-grid">

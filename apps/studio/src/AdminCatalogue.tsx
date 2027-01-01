@@ -1,3 +1,5 @@
+import {AdminAuditPanel} from './AdminAuditPanel.tsx';
+import {recordAudit} from './adminAudit.ts';
 import {useState} from 'react';
 import {CatalogueImpactPanel,type CatalogueImpactActions} from './CatalogueImpactPanel.tsx';
 import {CatalogueLifecycle} from './CatalogueLifecycle.tsx';
@@ -14,10 +16,10 @@ export function AdminCatalogue({rows,error:onReadError,onSave,impactActions}:{ro
  const [draft,setDraft]=useState(initial),[editing,setEditing]=useState<string|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
  function reset(){setDraft(initial());setEditing(null);}
  function edit(row:CatalogueRevision){setDraft({category:row.category,subtype:row.subtype,preset:row.preset,sections:[...row.sections],options:{...row.options},...(row.theme?{theme:structuredClone(row.theme)}:{})});setEditing(row.id);setError('');setNotice('');}
- function save(){try{const next=saveCatalogueRevision(localStorage,rows,draft,editing??crypto.randomUUID());onSave(next);setNotice('Catalogue revision saved on this device.');setError('');reset();}catch(e){setError(e instanceof Error?e.message:'Unable to save catalogue');}}
+ function save(){try{const id=editing??crypto.randomUUID();const next=saveCatalogueRevision(localStorage,rows,draft,id);const saved=currentCatalogue(next).find(r=>r.id===id)!;const warning=recordAudit({action:'save-draft',target:id,version:saved.version});onSave(next);setNotice('Catalogue revision saved on this device.'+warning);setError('');reset();}catch(e){setError(e instanceof Error?e.message:'Unable to save catalogue');}}
  function option(key:'basket'|'message',checked:boolean){setDraft(d=>{const {basket,message}=selectOption({...d.options,destination:''},key,checked);return {...d,options:{basket,message}};});}
  function section(id:MixSection,checked:boolean){setDraft(d=>{const sections=checked?[...d.sections,id]:d.sections.filter(s=>s!==id);return {...d,sections,options:sections.includes('menu')?d.options:{basket:false,message:false}};});}
- return <section className="home-section admin-catalogue" aria-label="Catalogue administration" {...newFeature('0.3.0','0.3.1','0.3.2','0.3.3')}>
+ return <section className="home-section admin-catalogue" aria-label="Catalogue administration" {...newFeature('0.3.0','0.3.1','0.3.2','0.3.3','0.3.4')}>
  <div className="section-title"><div><h1>Catalogue administration</h1><p className="muted">Save drafts, review synthetic previews, test and approve before publishing. Local workspace only.</p></div><span className="pill">{rows.length} revisions</span></div>
  {onReadError?<p role="alert" className="warning">Catalogue unavailable: {onReadError}. Stored data has not been overwritten.</p>:<div className="preset-store-grid">
  <div className="preset-form" {...mark()}><h2>{editing?'Create next revision':'Add subtype & preset'}</h2>
@@ -33,6 +35,7 @@ export function AdminCatalogue({rows,error:onReadError,onSave,impactActions}:{ro
  </div><div className="preset-list"><h2>Catalogue revisions</h2>{!rows.length&&<p className="muted">No custom subtypes yet.</p>}{currentCatalogue(rows).map(row=><article className="feature-row" key={row.id} {...mark()}><strong>{row.category} / {row.subtype}</strong><small>{row.preset} · v{row.version}{row.theme?' · '+presets[row.theme.aesthetic].name:''}</small><small>{row.sections.map(s=>mixLabels[s]).join(' · ')||'Empty canvas'}</small><button className="secondary" onClick={()=>edit(row)}>Revise {row.subtype}</button><CatalogueLifecycle key={row.version} row={row} rows={rows} onSave={onSave}/><details {...newFeature('0.3.0','0.3.2','0.3.3')}><summary>Revision history</summary>{rows.filter(r=>r.id===row.id).map(r=><div key={r.version}><b>v{r.version} · {r.subtype}</b><small>{r.category} / {r.preset} · {r.sections.map(s=>mixLabels[s]).join(', ')||'Empty canvas'} · {r.options.message?'Basket + enquiry':r.options.basket?'Basket':'No ordering'}</small>{r.version!==row.version&&<CatalogueLifecycle row={r} rows={rows} onSave={onSave}/>}</div>)}</details></article>)}</div></div>}
  {!onReadError&&<CatalogueImpactPanel rows={rows} actions={impactActions}/>}
  <PluginRegistry onUse={configuration=>{setDraft(d=>({...d,...configuration,theme:configuration.theme}));setNotice('Registered configuration copied. Save the subtype to use it.');setError('');}}/>
+ <AdminAuditPanel/>
  </section>;
 }
 export function CatalogueStarters({rows,query,onUse}:{rows:CatalogueRevision[];query:string;onUse:(p:LocalPreset)=>void}){

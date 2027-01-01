@@ -1,3 +1,4 @@
+import {recordAudit} from './adminAudit.ts';
 import {useState} from 'react';
 import {testCatalogueRevision,transitionCatalogue,type CatalogueRevision,type LifecycleAction} from './adminCatalogue.ts';
 import {newFeature} from './releasePreview.ts';
@@ -7,7 +8,7 @@ export function CatalogueLifecycle({rows,row,onSave}:{rows:CatalogueRevision[];r
  const [preview,setPreview]=useState<ReturnType<typeof testCatalogueRevision>|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[confirm,setConfirm]=useState<LifecycleAction|null>(null);
  const pin={id:row.id,version:row.version};
  function action(kind:LifecycleAction){try{
-  const next=transitionCatalogue(localStorage,rows,pin,kind);onSave(next);setError('');setConfirm(null);setNotice(kind==='preview-test'?'Synthetic build test passed.':kind==='approve'?'Revision approved.':kind==='publish'?'Revision published.':kind==='retire'?'Revision retired.':kind==='emergency-disable'?'Revision disabled for new projects.':kind==='recover'?'Revision recovered to retired status.':'Previous revision restored.');
+  const next=transitionCatalogue(localStorage,rows,pin,kind);const warning=recordAudit({action:kind,target:row.id,version:row.version});onSave(next);setError('');setConfirm(null);setNotice((kind==='preview-test'?'Synthetic build test passed.':kind==='approve'?'Revision approved.':kind==='publish'?'Revision published.':kind==='retire'?'Revision retired.':kind==='emergency-disable'?'Revision disabled for new projects.':kind==='recover'?'Revision recovered to retired status.':'Previous revision restored.')+warning);
  }catch(e){setError(e instanceof Error?e.message:'Unable to change release');setConfirm(null);}}
  function inspect(){try{setPreview(testCatalogueRevision(row));setError('');}catch(e){setError(e instanceof Error?e.message:'Preview failed');}}
  const destructive=row.status==='published'?'retire':row.status==='superseded'||row.status==='retired'?'rollback':null;

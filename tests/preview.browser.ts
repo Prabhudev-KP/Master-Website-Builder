@@ -1240,7 +1240,7 @@ test('catalogue admin adds a bakery subtype, opens its starter and preserves rev
   const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(12000);
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(pathToFileURL(file).href);
-  const admin=page.getByRole('button',{name:/Catalogue admin/});await admin.waitFor();assert.equal(await admin.getAttribute('data-release-new'),['0.3.0','0.3.1','0.3.2','0.3.3'].includes(version)?version:null);await admin.click();
+  const admin=page.getByRole('button',{name:/Catalogue admin/});await admin.waitFor();assert.equal(await admin.getAttribute('data-release-new'),['0.3.0','0.3.1','0.3.2','0.3.3','0.3.4'].includes(version)?version:null);await admin.click();
   await page.getByLabel('Subtype name').fill('Bakery');
   await page.getByLabel('Starter preset name').fill('Bakery storefront');
   await page.getByLabel('Menu & prices',{exact:true}).check();
@@ -1366,6 +1366,28 @@ test('catalogue impact, independent migration, emergency disable and draft refer
   const original=page.locator('.project-card').filter({hasText:'Impact Source'}).filter({hasText:'Catalogue revision v1'});await original.waitFor();
   const migrated=page.locator('.project-card').filter({hasText:'Impact Source · migrated v2'});await migrated.getByText('Catalogue revision v2',{exact:true}).waitFor();
   await migrated.click();await page.frameLocator('iframe').getByText('Masala dosa',{exact:true}).waitFor();await page.getByRole('button',{name:'Review & export'}).click();await page.frameLocator('iframe[title="Generated website preview"]').getByRole('heading',{name:'Your basket'}).waitFor();
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
+
+test('administration audit persists successful actions, filters and exports without private content',async()=>{
+ const {version}=JSON.parse(await readFile('package.json','utf8'));
+ const file=resolve('apps/studio/preview-dist','Master-Website-Builder-v'+version+'-preview.html');
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{})});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});page.setDefaultTimeout(12000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(file).href);const admin=page.getByRole('button',{name:/Catalogue admin/});await admin.click();
+  const audit=page.locator('.admin-audit');assert.equal(await audit.getAttribute('data-release-new'),version==='0.3.4'?version:null);
+  await page.getByLabel('Subtype name').fill('Private Bakery Name');await page.getByLabel('Starter preset name').fill('Private preset');await page.getByRole('button',{name:'Add catalogue subtype'}).click();
+  await publishCatalogueVersion(page,1);await page.getByRole('button',{name:'Emergency disable v1',exact:true}).click();await page.getByRole('button',{name:'Confirm emergency-disable v1',exact:true}).click();
+  await page.getByRole('button',{name:'Recover disabled v1',exact:true}).click();await page.getByRole('button',{name:'Confirm recover v1',exact:true}).click();
+  await page.getByRole('button',{name:'Rollback to v1',exact:true}).click();await page.getByRole('button',{name:'Confirm rollback v1',exact:true}).click();
+  await page.reload();await admin.click();await audit.getByText('Administration audit trail',{exact:true}).click();
+  await audit.getByText('7 of 7 recorded events',{exact:true}).waitFor();await audit.getByLabel('Filter audit action').selectOption('rollback');await audit.getByText('1 of 7 recorded events',{exact:true}).waitFor();
+  const downloadPromise=page.waitForEvent('download');await audit.getByRole('button',{name:'Export audit JSON'}).click();const exported=await downloadPromise;
+  const data=JSON.parse(await readFile((await exported.path())!,'utf8'));assert.equal(data.events.length,7);assert.equal(data.events[6].action,'rollback');assert.doesNotMatch(JSON.stringify(data),/Private Bakery Name|Private preset/);
+  await page.evaluate(()=>localStorage.setItem('mwb-admin-audit-v1','broken'));await audit.getByRole('button',{name:'Refresh audit'}).click();await audit.getByRole('alert').waitFor();
+  await page.getByRole('button',{name:'Revise Private Bakery Name'}).click();await page.getByRole('button',{name:'Save next revision'}).click();await page.getByText(/Change saved, but the local audit record could not be written/).waitFor();assert.equal(await page.evaluate(()=>localStorage.getItem('mwb-admin-audit-v1')),'broken');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

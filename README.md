@@ -1,6 +1,6 @@
 # Master Website Builder
 
-**v0.1.5 · 1 January 2027** · M3 pilot in progress (5/7 fully verified; staging acceptance pending)
+**v0.2.0 · 1 January 2027** · M3 local pilot complete with external gates deferred; M4 AI bridge (1/5 verified)
 
 Build a site by choosing its purpose, adding only the features it needs, editing real components and exporting an independent project. Start from a preset, a blank canvas or an approved reference. Reopen the same project without an AI account.
 
@@ -220,3 +220,10 @@ Review & export adds an opt-in staging deployment handoff for a dedicated GitHub
 ## M3 acceptance preparation
 
 See the [pilot acceptance checklist](docs/M3-PILOT-ACCEPTANCE.md) and [progress](docs/PROGRESS.md). Two fresh-project synthetic browser journeys are now part of `pnpm test:preview`. Live staging acceptance and human pilot measurements are pending; application version remains v0.1.5.
+
+
+## Manual AI context · v0.2.0
+
+The top editor AI context workspace exports a manual text brief or JSON envelope from the saved draft revision. Selection (visible subtree) is the default; choose active page/shared layout or entire visible project explicitly. The current canvas selection initializes the picker; no selection does not silently broaden scope. Context carries a random per-panel correlation ID, project/page/component aliases, base revision, goal, selected primitive design tokens, component hierarchy, locked state, optional menu capability flags and constraints. No raw project/page/node IDs, routes, project/page metadata, media or fonts, destination numbers, hidden layers, customer backups or provider keys are serialized by the structure-only default. Optional public copy is bounded and conservatively filtered at field level for common contacts, links and credential-like strings; it can still contain unidentified private material, so review is required. The exact text/JSON payload, bytes and omitted-field count are shown before opt-in; changing scope, format, goal or copy policy invalidates approval, and saving/errors block share actions. Browser clipboard may be unavailable in restricted environments; the download fallback preserves the reviewed bytes. No account, network request, model execution, suggestion import or project mutation is introduced. Maximum 250 visible nodes and 64 KB; over-limit requests fail closed. Aliases and context IDs are not yet an authenticated import binding; v0.2.1 must validate project/revision and scope before accepting suggestions. Context is not embedded in generated site output.
+
+108 unit tests (3 new), 46 browser journeys across seven suites (1 new), existing 260 responsive matrix checks plus Kannada preview checks, typecheck/lint, production and standalone builds, pinned rollback/re-upgrade and demo passed. New browser verifies actual selection, default omission, exact JSON download and consent reset, project scope, no external requests, and no context controls in the generated site. [Application commit](https://github.com/Prabhudev-KP/Master-Website-Builder/commit/696ad0f7379af5a4250aeb75ed3a5c946bf90088) · [Full CI](https://github.com/Prabhudev-KP/Master-Website-Builder/actions/runs/53105614920) · [Marked preview](https://chatgpt.com/library?file_id=libfile_534bbf1e83388191904a93e28b8e36af&account_id=personal), 2,040,510 bytes, SHA-256 `986083266ae49dad68e1657712161fa44bb888b9e3942f3233915c3e6ece090e`. M4 1/5 scoped implementations verified. Next v0.2.1 typed suggested-change import and stale-revision validation.
